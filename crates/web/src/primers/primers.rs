@@ -78,7 +78,7 @@ pub fn PrimerPanel(
         ),
         Result<(), String>,
     >,
-    pair_draft: RwSignal<crate::primers::primer_pair_model::PairDraft>,
+    pair_draft: crate::workspace::drafts::State<crate::primers::primer_pair_model::PairDraft>,
     pair_selection: Callback<(), Result<crate::primers::primer_pair_model::SelectionSeed, String>>,
     anchor_available: Callback<collagene_core::material::lineage::EventBinding, bool>,
     resolve_source: Callback<

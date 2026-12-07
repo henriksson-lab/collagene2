@@ -20,7 +20,7 @@ use wasm_bindgen_futures::spawn_local;
 #[component]
 pub(crate) fn SavedProductContinuation(
     event: EventBinding,
-    draft: RwSignal<Draft>,
+    draft: crate::workspace::drafts::State<Draft>,
     epoch: RwSignal<u64>,
     snapshot: Callback<(), Result<Workspace, String>>,
     validate: Callback<Workspace, Result<(), String>>,

@@ -35,7 +35,7 @@ pub(crate) mod source_import;
 #[cfg(any(target_arch = "wasm32", test))]
 pub(crate) mod sbol_native_export;
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 pub(crate) mod migration;
 
 #[cfg(target_arch = "wasm32")]

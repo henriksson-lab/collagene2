@@ -446,6 +446,17 @@ pub(crate) fn ChatPanel(
                         import_proposal.run(());
                     }
                 }
+                Ok(wire::Response::NativeProposal { proposal, .. }) => {
+                    messages.update(|messages| {
+                        messages.push(wire::Message {
+                            role: wire::Role::Assistant,
+                            content: "Workflow proposal available. AI summary unavailable.".into(),
+                        })
+                    });
+                    pending_proposal.set(Some(Arc::new(proposal)));
+                    saved_proposal.set(None);
+                    import_proposal.run(());
+                }
                 outcome => {
                     tools.update(|tools| ToolTrace::stop(tools, "Analysis did not finish."));
                     messages.update(|messages| {

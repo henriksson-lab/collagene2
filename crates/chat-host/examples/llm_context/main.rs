@@ -415,6 +415,10 @@ async fn run() -> Result<(), String> {
             let proposal_file = if let collagene_chat_protocol::Response::Answer {
                 proposal: Some(proposal),
                 ..
+            }
+            | collagene_chat_protocol::Response::NativeProposal {
+                proposal,
+                ..
             } = &response
             {
                 let filename = format!("{label}.cg2workflow");
@@ -439,10 +443,12 @@ async fn run() -> Result<(), String> {
             } else {
                 None
             };
-            let mut response = response;
             // Preserve the exact attachment as a canonical file, not a byte-array JSON dump.
-            if let collagene_chat_protocol::Response::Answer { proposal, .. } = &mut response {
-                *proposal = None;
+            let mut response = serde_json::to_value(response).map_err(|error| error.to_string())?;
+            for kind in ["Answer", "NativeProposal"] {
+                if let Some(fields) = response.get_mut(kind).and_then(Value::as_object_mut) {
+                    fields.remove("proposal");
+                }
             }
             let events = trace
                 .lock()

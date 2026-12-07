@@ -477,6 +477,44 @@ pub fn record_run(
     input_bindings: Vec<InputEventBinding>,
     allow_incomplete: bool,
 ) -> Result<RunCommit, Error> {
+    capture_run(
+        w,
+        plan,
+        target_binding,
+        input_bindings,
+        allow_incomplete,
+        None,
+    )
+}
+/// Capture a same-pass native evaluation only under its exact bound target.
+/// Standalone declarations enter through `record_run` and are always verified.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn record_evaluated_run(
+    w: &Workspace,
+    plan: &DesignPlan,
+    target_binding: EventBinding,
+    input_bindings: Vec<InputEventBinding>,
+    allow_incomplete: bool,
+    evaluation: verification::engine::Evaluation,
+) -> Result<RunCommit, Error> {
+    capture_run(
+        w,
+        plan,
+        target_binding,
+        input_bindings,
+        allow_incomplete,
+        Some(evaluation),
+    )
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn capture_run(
+    w: &Workspace,
+    plan: &DesignPlan,
+    target_binding: EventBinding,
+    input_bindings: Vec<InputEventBinding>,
+    allow_incomplete: bool,
+    evaluation: Option<verification::engine::Evaluation>,
+) -> Result<RunCommit, Error> {
     crate::material::capsule::plan_preflight(plan)?;
     crate::material::capsule::validate_plan_origins(w, plan)?;
     crate::material::capsule::validate_input_origins(plan, &input_bindings)?;
@@ -504,7 +542,18 @@ pub fn record_run(
         }
         inputs.push(b.clone());
     }
-    let mut report = verification::engine::verify(plan, target);
+    let mut report = match evaluation {
+        Some(evaluation) => {
+            if evaluation.report.plan_revision != plan.revision()
+                || evaluation.report.target_revision != target.revision()
+                || evaluation.report.target_revision != plan.target_revision
+            {
+                return Err(bad("native capture evaluation target changed"));
+            }
+            evaluation.report
+        }
+        None => verification::engine::verify(plan, target),
+    };
     report.validate_documentary()?;
     report.validate_for_plan(plan)?;
     let physical_graphs = std::mem::take(&mut report.physical_processing_reports);
@@ -521,7 +570,7 @@ pub fn record_run(
         || (report.status == Status::Incomplete && !allow_incomplete)
     {
         return Err(bad(
-            "capture requires a complete reconstruction matching the independent target",
+            "capture requires a complete reconstruction matching the bound target",
         ));
     }
     let mut r = RunRecord {

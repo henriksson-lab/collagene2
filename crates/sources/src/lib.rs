@@ -25,9 +25,15 @@ pub mod benchling;
 mod native;
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::SourceClient;
+#[cfg(not(target_arch = "wasm32"))]
+mod processing;
+#[cfg(not(target_arch = "wasm32"))]
+pub use processing::Processing;
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum SourceError {
+    #[error("Sequence processing failed")]
+    ProcessingFailed,
     #[error(
         "Enter an NCBI accession/version, ena:/ddbj: accession, Addgene ID/page URL, or HTTPS sequence-file URL"
     )]

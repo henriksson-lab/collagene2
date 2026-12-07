@@ -118,7 +118,10 @@ async fn complete_public_records_preserve_identity_roundtrips_and_independent_di
         ("ena:J02482.1", "ENA"),
         ("ddbj:J02482.1", "DDBJ"),
     ] {
-        let result = match client.import_url(source).await {
+        let result = match client
+            .import_url(source, collagene_sources::Processing::new(()))
+            .await
+        {
             Ok(report) => validate(&report, provider),
             Err(error) => Err(error.to_string()),
         };

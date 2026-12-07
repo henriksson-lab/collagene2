@@ -36,7 +36,7 @@ pub(super) fn PreparedPoolSection(
     source_revisions: Memo<Option<Vec<String>>>,
     target: Memo<String>,
     target_info: Memo<TargetContext>,
-    config: RwSignal<MethodsState>,
+    config: crate::cloning::preparation::editor::Editor,
     epoch: RwSignal<u64>,
     on_candidate: Callback<Candidate>,
     #[prop(optional_no_strip)] on_finalize: Option<Callback<Candidate, Result<(), String>>>,
@@ -261,7 +261,7 @@ impl PoolReceipt {
 /// A projection into the saved draft. Reading or editing options never stores
 /// scientific evidence, and restoring a draft cannot restore a successful receipt.
 #[derive(Clone, Copy)]
-struct PoolSettings(RwSignal<MethodsState>);
+struct PoolSettings(crate::cloning::preparation::editor::Editor);
 impl PoolSettings {
     fn get(&self) -> PoolForm {
         self.0.with(MethodsState::pool_form)
@@ -273,7 +273,7 @@ impl PoolSettings {
         self.0.with(|c| f(&c.pool_form()))
     }
     fn update(&self, f: impl FnOnce(&mut PoolForm)) {
-        self.0.update(|c| {
+        self.0.edit(|c| {
             let mut next = c.pool_form();
             f(&mut next);
             c.golden_gate_pool = Some(next);
@@ -288,7 +288,7 @@ struct PoolEvidence {
 #[component]
 fn PreparedPool(
     proof: Arc<PoolContext>,
-    config: RwSignal<MethodsState>,
+    config: crate::cloning::preparation::editor::Editor,
     guard: Callback<Arc<PoolContext>, Result<(), String>>,
     capture: Callback<Arc<PoolContext>, Result<(Vec<PlanInput>, Molecule), String>>,
     epoch: RwSignal<u64>,

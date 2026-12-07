@@ -53,7 +53,7 @@ fn current_entry(frame: &Workspace, expected: &model::Entry) -> Result<model::En
 
 #[component]
 pub(crate) fn SavedDesigns(
-    draft: RwSignal<Draft>,
+    draft: crate::workspace::drafts::State<Draft>,
     epoch: RwSignal<u64>,
     busy: Memo<bool>,
     snapshot: Callback<(), Result<Workspace, String>>,

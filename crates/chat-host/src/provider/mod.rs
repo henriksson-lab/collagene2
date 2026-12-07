@@ -7,7 +7,7 @@ use reqwest::{
 };
 use serde_json::{Value, json};
 use std::{
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicBool, AtomicU64, Ordering},
     time::Duration,
 };
 
@@ -26,6 +26,7 @@ pub struct Provider {
     next_call: AtomicU64,
     secrets: Vec<String>,
     validity: crate::validity::Validity,
+    authorization_rejected: AtomicBool,
 }
 impl Provider {
     pub fn from_environment(model: String, max_tokens: u32) -> Result<Self, String> {
@@ -125,14 +126,19 @@ impl Provider {
             next_call: AtomicU64::new(0),
             secrets: connection.api_key.iter().cloned().collect(),
             validity: crate::validity::Validity::default(),
+            authorization_rejected: AtomicBool::new(false),
         })
     }
     pub(crate) fn with_validity(mut self, validity: crate::validity::Validity) -> Self {
         self.validity = validity;
         self
     }
-    fn current(&self) -> Result<(), String> {
-        self.validity.current()
+    pub(crate) fn current(&self) -> Result<(), String> {
+        self.validity.current()?;
+        if self.authorization_rejected.load(Ordering::SeqCst) {
+            return Err("The AI provider rejected the API key. Check Settings → AI.".into());
+        }
+        Ok(())
     }
     pub fn configuration(&self) -> Value {
         json!({"endpoint":self.base,"model":self.model,"temperature":0.0,"max_tokens":self.max_tokens,"timeout_seconds":90})
@@ -153,6 +159,9 @@ impl Provider {
         call_id: Option<u64>,
     ) -> Result<Value, String> {
         let status = response.status();
+        if matches!(status.as_u16(), 401 | 403) {
+            self.authorization_rejected.store(true, Ordering::SeqCst);
+        }
         if response
             .content_length()
             .is_some_and(|size| size > MAX_RESPONSE as u64)
@@ -516,6 +525,47 @@ mod tests {
             .is_err()
         );
     }
+    #[tokio::test]
+    async fn authorization_status_revokes_delivery_even_with_an_unreadable_body() {
+        use std::{
+            io::{Read, Write},
+            net::TcpListener,
+        };
+        for status in [401, 403] {
+            let server = TcpListener::bind("127.0.0.1:0").unwrap();
+            let endpoint = format!("http://{}/v1", server.local_addr().unwrap());
+            let worker = std::thread::spawn(move || {
+                let (mut socket, _) = server.accept().unwrap();
+                socket
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let mut bytes = [0; 4096];
+                assert!(socket.read(&mut bytes).unwrap() > 0);
+                write!(
+                    socket,
+                    "HTTP/1.1 {status} Denied\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    MAX_RESPONSE + 1
+                )
+                .unwrap();
+            });
+            let connection = Connection {
+                id: "local".into(),
+                name: "Local".into(),
+                kind: ConnectionKind::OpenAiCompatible,
+                endpoint: endpoint.clone(),
+                default_model: String::new(),
+                api_key: None,
+                enabled: true,
+            };
+            let provider = Provider::new(&connection, "test".into(), 256).unwrap();
+            let response = provider.http.get(endpoint).send().await.unwrap();
+            assert!(provider.decode(response, None).await.is_err());
+            assert!(provider.current().is_err());
+            assert!(provider.chat(&[], &[]).await.is_err());
+            worker.join().unwrap();
+        }
+    }
+
     #[tokio::test]
     async fn local_discovery_and_tool_roundtrip_work_without_an_api_key() {
         use std::{

@@ -7,7 +7,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .nth(1)
         .ok_or("supply an accession.version or public HTTPS sequence URL")?;
     let client = SourceClient::new(Config::from_env()?)?;
-    let report = client.import_url(&input).await?;
+    let report = client
+        .import_url(&input, collagene_sources::Processing::new(()))
+        .await?;
     for m in report.molecules {
         println!(
             "{} · {} bases · {:?} · {}",

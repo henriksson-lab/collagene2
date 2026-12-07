@@ -38,7 +38,7 @@ fn request_key(request: &InspectionRequest) -> Result<String, String> {
 }
 #[component]
 pub fn PcrDigestPicker(
-    config: RwSignal<MethodsState>,
+    config: crate::cloning::preparation::editor::Editor,
     index: usize,
     get_query: Callback<usize, Option<Molecule>>,
     get_workspace: Option<
@@ -101,7 +101,7 @@ pub fn PcrDigestPicker(
             ids.retain(|selected| selected != &id);
         }
         if ids.is_empty() {
-            config.update(|c| {
+            config.edit(|c| {
                 if let Some(row) = c.rows.get_mut(index) {
                     row.catalog_selection = None;
                 }
@@ -110,7 +110,7 @@ pub fn PcrDigestPicker(
         }
         let selection=catalog.with_value(|catalog|catalog.as_ref().ok_or("The built-in enzyme catalog is unavailable.").and_then(|catalog|catalog_digest::select(catalog,&ids).map_err(|_|"The selected enzyme set exceeds the catalog bounds or contains an unsupported entry.")));
         match selection {
-            Ok(selection) => config.update(|c| {
+            Ok(selection) => config.edit(|c| {
                 if let Some(row) = c.rows.get_mut(index) {
                     row.catalog_selection = Some(selection);
                 }
@@ -304,7 +304,10 @@ pub fn PcrDigestPicker(
         });
         match updated {
             Ok(updated) => {
-                config.set(updated);
+                if let Err(error) = config.replace(updated) {
+                    status.set(error);
+                    return;
+                }
                 status.set(format!("Fragment {} requested. Reconstruct and verify the complete prepared assembly against the independent target.",fragment+1));
             }
             Err(error) => status.set(error),
@@ -320,7 +323,7 @@ pub fn PcrDigestPicker(
                 view!{<div class="pcr-digest-enzyme-choices">{all.into_iter().take(60).map(|entry|{let id=entry.id.clone();let checked=selected.contains(&id);view!{<label class="checkbox-label"><input type="checkbox" prop:checked=checked on:change=move|e|toggle.run((id.clone(),event_target_checked(&e)))/>{entry.name.clone()}</label>}}).collect_view()}<Show when=move||capped><p class="helper">"First60 matching enzymes shown. Refine the name search."</p></Show></div>}
             }))
         }}
-        <button class="text-tool" disabled=move||row().catalog_selection.is_none() on:click=move|_|config.update(|c|if let Some(row)=c.rows.get_mut(index){row.catalog_selection=None;})>"Clear enzyme selection"</button>
+        <button class="text-tool" disabled=move||row().catalog_selection.is_none() on:click=move|_|config.edit(|c|if let Some(row)=c.rows.get_mut(index){row.catalog_selection=None;})>"Clear enzyme selection"</button>
         <p class="helper">"Search by name and select each enzyme needed for the digest. The exact catalog identities and cleavage geometries are pinned together."</p></details>
         <p>{move||row().catalog_selection.map(|selection|selection.enzymes.iter().map(|e|e.enzyme.name.clone()).collect::<Vec<_>>().join(" + ")).unwrap_or_else(||"Choose the PCR-product digest enzymes.".into())}</p>
         <button class="button secondary" disabled=move||busy.get() on:click=move|_|compute.run(())>"Inspect PCR digest fragments"</button>
@@ -371,6 +374,6 @@ pub fn PcrDigestPicker(
                 })}
             </section>}
         })}
-        <details><summary>"Advanced declared fragment index"</summary><label>"Fragment number · 1-based"<input type="number" min="1" aria-label=format!("PCR catalog fragment {}",index+1) prop:value=move||row().fragment on:input=move|e|config.update(|c|if let Some(row)=c.rows.get_mut(index){row.fragment=event_target_value(&e)})/></label><p class="helper">"This is a request for fresh reconstruction, including fragments pinned by applied Type IIS primer proposals."</p></details>
+        <details><summary>"Advanced declared fragment index"</summary><label>"Fragment number · 1-based"<input type="number" min="1" aria-label=format!("PCR catalog fragment {}",index+1) prop:value=move||row().fragment on:input=move|e|config.edit(|c|if let Some(row)=c.rows.get_mut(index){row.fragment=event_target_value(&e)})/></label><p class="helper">"This is a request for fresh reconstruction, including fragments pinned by applied Type IIS primer proposals."</p></details>
     </section>}.into_any()
 }

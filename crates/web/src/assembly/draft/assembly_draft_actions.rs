@@ -13,11 +13,11 @@ struct Pending {
 
 #[component]
 pub fn AssemblyDraftActions(
-    draft: RwSignal<Draft>,
+    draft: crate::workspace::drafts::State<Draft>,
     previous: RwSignal<Option<Arc<Draft>>>,
     epoch: RwSignal<u64>,
     locked: Memo<bool>,
-    on_replace: Callback<Draft>,
+    on_replace: Callback<Draft, Result<(), String>>,
 ) -> impl IntoView {
     let pending = RwSignal::new(None::<Pending>);
     let message = RwSignal::new(String::new());
@@ -53,9 +53,12 @@ pub fn AssemblyDraftActions(
         } else {
             Draft::default()
         };
+        if let Err(error) = on_replace.run(next) {
+            message.set(error);
+            return;
+        }
         batch(|| {
             previous.set(Some(saved.current));
-            on_replace.run(next);
             pending.set(None);
             message.set(
                 if saved.restore {

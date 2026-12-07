@@ -265,7 +265,7 @@ pub async fn collagene_chat(
         }
     });
     let answer = tokio::select! {
-        result = tokio::time::timeout(std::time::Duration::from_secs(240), state.dispatch(decoded, observer)) => result.unwrap_or_else(|_| wire::Response::Failed { message: "The AI request timed out.".into() }),
+        result = tokio::time::timeout(collagene_chat_host::CHAT_BUDGET + std::time::Duration::from_secs(15), state.dispatch(decoded, observer)) => result.unwrap_or_else(|_| wire::Response::Failed { message: "The AI request timed out.".into() }),
         _ = cancelled => wire::Response::Failed { message: "AI request cancelled.".into() },
     };
     let bytes = if streaming {

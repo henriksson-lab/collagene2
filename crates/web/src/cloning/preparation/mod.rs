@@ -37,3 +37,6 @@ pub(crate) mod restriction_fields;
 pub(crate) mod review;
 #[cfg(any(target_arch = "wasm32", test))]
 pub(crate) mod template_treatment;
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod editor;

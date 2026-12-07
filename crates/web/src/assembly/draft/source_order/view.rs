@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 #[component]
 pub(crate) fn SourceOrderControls(
-    draft: RwSignal<Draft>,
+    draft: crate::workspace::drafts::State<Draft>,
     sources: Memo<Vec<SourceInfo>>,
     epoch: RwSignal<u64>,
     locked: Memo<bool>,
@@ -62,7 +62,10 @@ pub(crate) fn SourceOrderControls(
             });
         match result {
             Ok(next) => {
-                draft.set(next);
+                if let Err(error) = draft.replace(next) {
+                    status.set(error);
+                    return;
+                }
                 review.set(None);
                 queue.set(Vec::new());
                 status.set("Sources assigned. Review each region, orientation and PCR preparation before building the intended construct.".into());
@@ -78,7 +81,7 @@ pub(crate) fn SourceOrderControls(
                         <For each = move || draft.with(|draft|(0..draft.slots.len()).collect::<Vec<_>>()) key = |index| *index children = move |index| view! {
                             <tr class:active = move || draft.with(|draft| draft.active_slot == index)>
                                 <td><button class = "text-tool" aria - pressed = move || draft.with(|draft| draft.active_slot == index)
-                                    on:click = move |_| draft.update(|draft| if index<draft.slots.len() {
+                                    on:click = move |_| draft.edit(|draft| if index<draft.slots.len() {
                                         draft.active_slot = index;
                                     })>
                                     {move || draft.with(|draft| format!("{}. {}", index + 1, draft.slots.get(index).map(|slot| slot.label.as_str()).unwrap_or("Removed row")))}
@@ -109,7 +112,7 @@ pub(crate) fn SourceOrderControls(
                         .ok_or("Enter an existing row number.")?;
                             draft.moved_source(draft.active_slot, target)
                         });
-                        match result {Ok(next) => draft.set(next), Err(error) => status.set(error)}
+                        if let Err(error) = result.and_then(|next| draft.replace(next)) { status.set(error); }
                     }>"Move source"</button>
                 <label>"Add unassigned rows"
                     <input maxlength = "2" inputmode = "numeric" prop:value = move || add_count.get() on:input = move |event| add_count.set(event_target_value(&event))/>
@@ -120,7 +123,7 @@ pub(crate) fn SourceOrderControls(
                             let count = add_count.get_untracked().parse::<usize>().map_err(|_| "Enter a bounded number of new rows.")?;
                             draft.appended_source_slots(count)
                         });
-                        match result {Ok(next) => draft.set(next), Err(error) => status.set(error)}
+                        if let Err(error) = result.and_then(|next| draft.replace(next)) { status.set(error); }
                     }>"Add rows"</button>
                 <details><summary>"Assign several retained sequences"</summary>
                     <p class = "helper">"Choose sources in order, then review their destination rows. Only untouched empty rows are filled; the rest are appended. Existing preparations and paired strands are preserved. Whole sequences declare reference contributions; PCR, digest or saved material preparation still requires review."</p>

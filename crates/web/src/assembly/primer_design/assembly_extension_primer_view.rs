@@ -43,7 +43,7 @@ fn temperature(text: &str) -> Result<f64, String> {
 }
 #[component]
 pub fn ExtensionPrimerProposalView(
-    draft: RwSignal<Draft>,
+    draft: crate::workspace::drafts::State<Draft>,
     intent: Arc<IntendedReference>,
     epoch: RwSignal<u64>,
     snapshot: Callback<(), Result<Workspace, String>>,

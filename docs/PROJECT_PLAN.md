@@ -16,29 +16,35 @@ The foundation comprises shared `collagene-model` document/location types, a nat
 This is the single current implementation plan. Product scope, current work and
 validation evidence are kept separate; dated execution histories are not pending tasks.
 
-## Pending technical-debt work (fourth review, 8 December 2026)
+## Implemented technical-debt work (fourth review, 8 December 2026)
 
-The [fourth parallel review](audits/technical-debt-2026-12-08-fourth-review.md)
-records seven remaining findings against `c4a20e4` (runtime `f3b2e0f`). Completed
-batches below remain complete; the remaining reactive draft writers are named
-explicitly rather than assuming every persistence path was covered by F1.
+G1–G7 from the [fourth parallel review](audits/technical-debt-2026-12-08-fourth-review.md)
+are implemented in one coordinated batch. Focused native verification, the WASM
+check and the backend build are running in the background. Completed batches
+below remain complete; the remaining draft paths identified after F1 are now
+owned explicitly.
 
-| Priority | Findings | Work |
+| Workstream | Findings | Implementation |
 | --- | --- | --- |
-| First | G1 | Deliver a completed native cloning proposal when only its final model text fails, preserving cancellation and configuration invalidation. |
-| First | G2 | Capture heap lifetime for migration Choose/Reassess before scheduling and guard late completions before reactive storage access. |
-| First | G3 | Admit assembly/primer draft state and persisted asset together through the current full-frame boundary. |
-| Parallel services | G4 | Offload native source parsing without releasing processing admission before actual completion. |
-| Parallel science | G5, G6 | Share exact current evaluations with product finalization and gel tables; retain independent target/verification boundaries. |
-| With draft ownership | G7 | Delete redundant workflow mirroring or subscribe only to authored session changes. |
+| AI result delivery | G1 | A typed native-proposal result survives failed final model summaries; cancellation, authorization loss and retired configuration still revoke delivery. |
+| Migration lifetime | G2 | Heap task guards outlive modal disposal and precede every late reactive access. |
+| Draft integrity | G3 | Typed draft owners admit editor state and retained assets together against the complete workspace bound; preparation forms use the same owner directly. |
+| Source processing | G4 | Parsing, provenance checks, gateway validation and MCP insertion run off async workers, retaining admission through actual CPU completion after cancellation. |
+| Native output reuse | G5, G6 | Builder product capture reuses exact-bound native evaluation; gel tables consume bounded same-pass bands. External capture still verifies independently. |
+| Workflow ownership | G7 | Removed redundant workflow mirroring and preparation/draft synchronization effects. Complete snapshots own persisted workflows. |
 
-The source audit is read-only. Independent CI follow-up corrected a stale pooled-
-source repository fixture, with its focused regression passing; a separate
-Windows chat-host abort has failure-preserving fixture teardown and bounded
-phase diagnostics queued for its rerun; its root cause is not yet confirmed.
-The three affected regressions pass locally. Desktop packaging/web checks passed
-and the preview is updated. CI reruns remain background work. Layout limits pass;
-the existing App ownership warning and product scope exclusions remain.
+Chat messages advance from 9 to 10 for the typed native-only result; unsupported
+version 9 is rejected. Other internal encodings remain unchanged. No database or
+configuration replacement is required. The layout audit passes (2,036 Rust files
+in 375 directories); App's existing 4,541-line ownership warning remains tracked.
+Development no-auth and existing scope exclusions remain unchanged.
+
+Independent preceding CI follow-up corrected a stale pooled-source repository
+fixture; its three affected regressions pass locally. A Windows chat-host abort
+has failure-preserving fixture teardown and bounded phase diagnostics in its
+background rerun; root-cause confirmation remains pending. Desktop/web checks
+passed for the preceding source, whose preview remains in service until matching
+new artifacts are ready. CI does not block feature work.
 
 ## Implemented technical-debt work (third review, 7 December 2026)
 

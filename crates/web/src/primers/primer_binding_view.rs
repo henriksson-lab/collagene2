@@ -19,7 +19,7 @@ pub fn PrimerEvidenceView(
     report: Arc<PrimerEvidence>,
     guard: Callback<(), Result<(), String>>,
     resolve_source: Callback<EventBinding, Result<Molecule, String>>,
-    pair_draft: RwSignal<PairDraft>,
+    pair_draft: crate::workspace::drafts::State<PairDraft>,
     on_select_binding: Callback<(EventBinding, Vec<(usize, usize)>), Result<(), String>>,
     on_annotate: Callback<(EventBinding, Feature), Result<(), String>>,
     on_collection: Callback<OligoTable, Result<(), String>>,
@@ -65,20 +65,22 @@ pub fn PrimerEvidenceView(
         Ok(molecule)
     });
     let copy_unanchored = Callback::new(move |reverse: bool| {
-        let result = guard.run(()).map(|()| {
+        let result = guard.run(()).and_then(|()| {
             let value = primer.with_value(|p| OligoDraft {
                 name: p.name.clone(),
                 annealing: p.annealing.as_str().into(),
                 tail: p.tail.clone(),
                 anchor: None,
             });
-            pair_draft.update(|pair| {
+            let mut pair = pair_draft.get_untracked();
+            {
                 if reverse {
                     pair.reverse = value;
                 } else {
                     pair.forward = value;
                 }
-            });
+            }
+            pair_draft.replace(pair)
         });
         on_message.run(match result {
             Ok(()) => "Copied the oligo without a selected placement. Apply the pair separately, then run PCR analysis.".into(),
@@ -105,13 +107,15 @@ pub fn PrimerEvidenceView(
             })?;
             // Resolvers are host callbacks: recheck before changing either slot.
             guard.run(())?;
-            pair_draft.update(|pair| {
+            let mut pair = pair_draft.get_untracked();
+            {
                 if reverse_slot {
                     pair.reverse = value;
                 } else {
                     pair.forward = value;
                 }
-            });
+            }
+            pair_draft.replace(pair)?;
             Ok(())
         })();
         on_message.run(match result {

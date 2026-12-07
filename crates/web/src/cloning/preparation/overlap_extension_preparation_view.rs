@@ -84,7 +84,7 @@ enum Setting {
 }
 #[component]
 pub fn OverlapExtensionPreparationFields(
-    config: RwSignal<MethodsState>,
+    config: crate::cloning::preparation::editor::Editor,
     index: usize,
 ) -> impl IntoView {
     let raw = Memo::new(move |_| {
@@ -96,7 +96,7 @@ pub fn OverlapExtensionPreparationFields(
         })
     });
     let on_change = Callback::new(move |next: OverlapExtensionPcrInput| {
-        config.update(|c| {
+        config.edit(|c| {
             if let Some(row) = c.rows.get_mut(index) {
                 row.overlap_extension_pcr = Some(next);
             }

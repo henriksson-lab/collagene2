@@ -119,7 +119,7 @@ pub fn MutagenesisPanel(
         crate::restriction::digest_product::MaterialOpenRequest,
         Result<(), String>,
     >,
-    pair_draft: RwSignal<crate::primers::primer_pair_model::PairDraft>,
+    pair_draft: crate::workspace::drafts::State<crate::primers::primer_pair_model::PairDraft>,
     pair_selection: Callback<(), Result<crate::primers::primer_pair_model::SelectionSeed, String>>,
     anchor_available: Callback<EventBinding, bool>,
     resolve_source: Callback<EventBinding, Result<Molecule, String>>,

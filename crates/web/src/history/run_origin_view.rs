@@ -30,7 +30,7 @@ struct Context {
 
 #[component]
 pub fn RunOriginPicker(
-    config: RwSignal<MethodsState>,
+    config: crate::cloning::preparation::editor::Editor,
     index: usize,
     source_info: Callback<usize, Option<SourceInfo>>,
     epoch: RwSignal<u64>,
@@ -48,7 +48,7 @@ pub fn RunOriginPicker(
                 .as_ref()
                 .is_none_or(|source| *pin.event() != source.binding)
         }) {
-            config.update(|state| {
+            config.edit(|state| {
                 if let Some(row) = state.rows.get_mut(index) {
                     row.run_origin = None;
                 }
@@ -77,7 +77,7 @@ pub fn RunOriginPicker(
             }
         }
         row.run_origin = pin;
-        config.set(next);
+        config.replace(next)?;
         Ok(())
     });
     view! {<SourceOriginPicker source=row_source epoch get_workspace selected on_select/>}

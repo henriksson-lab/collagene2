@@ -1022,7 +1022,8 @@ impl AssemblyController {
 pub(crate) struct AssemblyState {
     pub(crate) method_config:
         RwSignal<crate::cloning::preparation::cloning_methods_model::MethodsState>,
-    pub(crate) assembly_draft: RwSignal<crate::assembly::draft::model::Draft>,
+    pub(crate) assembly_draft:
+        crate::workspace::drafts::State<crate::assembly::draft::model::Draft>,
     pub(crate) previous_assembly_draft:
         RwSignal<Option<std::sync::Arc<crate::assembly::draft::model::Draft>>>,
     pub(crate) assembly_visible: RwSignal<bool>,
@@ -1037,7 +1038,7 @@ impl AssemblyState {
             method_config: RwSignal::new(
                 crate::cloning::preparation::cloning_methods_model::MethodsState::default(),
             ),
-            assembly_draft: RwSignal::new(crate::assembly::draft::model::Draft::default()),
+            assembly_draft: crate::workspace::drafts::State::new(),
             previous_assembly_draft: RwSignal::new(
                 None::<std::sync::Arc<crate::assembly::draft::model::Draft>>,
             ),
@@ -1055,7 +1056,7 @@ impl AssemblyState {
     }
     pub(crate) fn restore(&self, draft: crate::assembly::draft::model::Draft) {
         self.method_config.set(Default::default());
-        self.assembly_draft.set(draft);
+        self.assembly_draft.restore(draft);
         self.previous_assembly_draft.set(None);
         self.assembly_visible.set(false);
         self.pending_finalize.set(None);

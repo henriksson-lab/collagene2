@@ -315,6 +315,7 @@ async fn discover_addgene<T: Transport>(
     transport: &T,
     plasmid_id: u64,
     config: &Config,
+    processing: Processing,
 ) -> Result<AddgeneCatalog, SourceError> {
     if config.addgene_api_token.is_none() {
         return Err(SourceError::AddgeneAccessRequired { plasmid_id });
@@ -327,13 +328,16 @@ async fn discover_addgene<T: Transport>(
     )
     .await
     .map_err(|_| SourceError::Timeout)??;
-    parse_addgene_catalog(plasmid_id, &bytes)
+    processing
+        .run(move || parse_addgene_catalog(plasmid_id, &bytes))
+        .await?
 }
 async fn retrieve_addgene_selection<T: Transport>(
     transport: &T,
     catalog: &AddgeneCatalog,
     sequence_id: u64,
     config: &Config,
+    processing: Processing,
 ) -> Result<ImportReport, SourceError> {
     let url =
         Url::parse(&catalog.download_url(sequence_id)?).map_err(|_| SourceError::AddgeneSchema)?;
@@ -349,7 +353,10 @@ async fn retrieve_addgene_selection<T: Transport>(
     .await
     .map_err(|_| SourceError::Timeout)??;
     let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
-    catalog.import_download(sequence_id, &bytes, &now)
+    let catalog = catalog.clone();
+    processing
+        .run(move || catalog.import_download(sequence_id, &bytes, &now))
+        .await?
 }
 pub(super) fn public_client() -> Result<Client, SourceError> {
     Client::builder()
@@ -370,14 +377,28 @@ impl SourceClient {
             config,
         })
     }
-    pub async fn import_url(&self, input: &str) -> Result<ImportReport, SourceError> {
-        self.import_url_selected(input, None).await
+    pub async fn import_url(
+        &self,
+        input: &str,
+        processing: Processing,
+    ) -> Result<ImportReport, SourceError> {
+        self.import_url_selected(input, None, processing).await
     }
-    pub async fn addgene_catalog(&self, input: &str) -> Result<AddgeneCatalog, SourceError> {
+    pub async fn addgene_catalog(
+        &self,
+        input: &str,
+        processing: Processing,
+    ) -> Result<AddgeneCatalog, SourceError> {
         let Source::Addgene { plasmid_id } = parse_source(input)? else {
             return Err(SourceError::InvalidSource);
         };
-        discover_addgene(self.transport.as_ref(), plasmid_id, &self.config).await
+        discover_addgene(
+            self.transport.as_ref(),
+            plasmid_id,
+            &self.config,
+            processing,
+        )
+        .await
     }
     /// Addgene always requires an explicit catalog sequence choice, including a single choice.
     /// The catalog is re-fetched so a selected ID cannot silently use stale/expired signed links.
@@ -385,10 +406,11 @@ impl SourceClient {
         &self,
         input: &str,
         sequence_id: Option<u64>,
+        processing: Processing,
     ) -> Result<ImportReport, SourceError> {
         let source = parse_source(input)?;
         if matches!(source, Source::Addgene { .. }) {
-            let catalog = self.addgene_catalog(input).await?;
+            let catalog = self.addgene_catalog(input, processing.clone()).await?;
             let id = sequence_id.ok_or_else(|| {
                 if catalog.choices().is_empty() {
                     SourceError::AddgeneNoSequences {
@@ -401,7 +423,9 @@ impl SourceClient {
                     }
                 }
             })?;
-            return self.import_addgene_selection(&catalog, id).await;
+            return self
+                .import_addgene_selection(&catalog, id, processing)
+                .await;
         }
         if sequence_id.is_some() {
             return Err(SourceError::UnsupportedSelection);
@@ -414,7 +438,9 @@ impl SourceClient {
         .await
         .map_err(|_| SourceError::Timeout)??;
         let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
-        import_download(&source, &bytes, &now)
+        processing
+            .run(move || import_download(&source, &bytes, &now))
+            .await?
     }
     /// Download a selection from an already-discovered immutable catalog, without re-fetching it.
     /// An expired link fails explicitly; the caller can refresh and review choices again.
@@ -422,9 +448,16 @@ impl SourceClient {
         &self,
         catalog: &AddgeneCatalog,
         sequence_id: u64,
+        processing: Processing,
     ) -> Result<ImportReport, SourceError> {
-        retrieve_addgene_selection(self.transport.as_ref(), catalog, sequence_id, &self.config)
-            .await
+        retrieve_addgene_selection(
+            self.transport.as_ref(),
+            catalog,
+            sequence_id,
+            &self.config,
+            processing,
+        )
+        .await
     }
 }
 
@@ -660,9 +693,11 @@ mod tests {
         },FetchResponse {
             status:200,content_type:Some("text/plain".into()),body:b"LOCUS       fixture                    4 bp    DNA     circular SYN 01-JAN-2026\nFEATURES             Location/Qualifiers\nORIGIN\n        1 acgt\n//\n".to_vec(),..Default::default()
         }]);
-        let catalog = discover_addgene(&mock, 12345, &config).await.unwrap();
+        let catalog = discover_addgene(&mock, 12345, &config, Processing::new(()))
+            .await
+            .unwrap();
         assert_eq!(catalog.choices().len(), 1);
-        let report = retrieve_addgene_selection(&mock, &catalog, 42, &config)
+        let report = retrieve_addgene_selection(&mock, &catalog, 42, &config, Processing::new(()))
             .await
             .unwrap();
         assert_eq!(report.molecules[0].metadata["source:sequence_id"], "42");
@@ -696,7 +731,7 @@ mod tests {
             .unwrap();
         let mock = Mock::new(vec![]);
         assert_eq!(
-            discover_addgene(&mock, 12345, &Config::default())
+            discover_addgene(&mock, 12345, &Config::default(), Processing::new(()))
                 .await
                 .unwrap_err(),
             SourceError::AddgeneAccessRequired { plasmid_id: 12345 }
@@ -708,7 +743,9 @@ mod tests {
             ..Default::default()
         }]);
         assert_eq!(
-            discover_addgene(&mock, 12345, &config).await.unwrap_err(),
+            discover_addgene(&mock, 12345, &config, Processing::new(()))
+                .await
+                .unwrap_err(),
             SourceError::RedirectRejected
         );
         assert_eq!(mock.requests.lock().await.len(), 1);
@@ -740,7 +777,9 @@ mod tests {
                 ..Default::default()
             }]);
             assert_eq!(
-                discover_addgene(&mock, 12345, &config).await.unwrap_err(),
+                discover_addgene(&mock, 12345, &config, Processing::new(()))
+                    .await
+                    .unwrap_err(),
                 expected
             );
         }

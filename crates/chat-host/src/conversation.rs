@@ -23,6 +23,7 @@ const FINALIZE: &str = "Analysis has ended for this turn and no more tools are a
 // responses in tests. Production requests and tracing still belong to Provider.
 trait ChatProvider: Sync {
     fn model(&self) -> &str;
+    fn current(&self) -> Result<(), String>;
     fn chat<'a>(
         &'a self,
         messages: &'a [Value],
@@ -30,6 +31,9 @@ trait ChatProvider: Sync {
     ) -> impl Future<Output = Result<Value, String>> + Send + 'a;
 }
 impl ChatProvider for Provider {
+    fn current(&self) -> Result<(), String> {
+        Provider::current(self)
+    }
     fn model(&self) -> &str {
         &self.model
     }
@@ -447,31 +451,57 @@ async fn finalize(
     budget.trace("finalization", Some(reason), on_trace);
     messages.push(json!({"role":"user","content":FINALIZE}));
     budget.provider_requests += 1;
-    let response = timeout_at(budget.deadline, provider.chat(messages, &[]))
+    let result = final_answer(provider, messages, budget.deadline).await;
+    // Provider retirement and authorization failures revoke the whole turn,
+    // including native work. Cancellation drops this future before delivery.
+    provider.current()?;
+    let message = match result {
+        Ok(message) => message,
+        Err(message) => {
+            on_trace(TraceEvent::new(
+                "conversation_error",
+                json!({"phase":"finalization","message":message}),
+            ));
+            let Some(proposal) = session.take_proposal() else {
+                return Err(message);
+            };
+            budget.trace("native_proposal", Some(reason), on_trace);
+            return Ok(Response::NativeProposal {
+                proposal,
+                model: provider.model().to_owned(),
+                tools_used: tools_used.into_iter().collect(),
+            });
+        }
+    };
+    budget.trace("complete", Some(reason), on_trace);
+    Ok(completed(provider, session, message, tools_used))
+}
+// Keep failed model prose separate from the exact native proposal. Neither a
+// timeout nor an invalid wrapper changes the workflow's scientific assessment.
+async fn final_answer(
+    provider: &impl ChatProvider,
+    messages: &[Value],
+    deadline: Instant,
+) -> Result<String, String> {
+    let response = timeout_at(deadline, provider.chat(messages, &[]))
         .await
         .map_err(|_| "The AI did not finish its answer before the time limit.")??;
-    let choice = &response;
-    let message = &choice["message"];
+    let message = &response["message"];
     let has_calls = match message.get("tool_calls") {
         None | Some(Value::Null) => false,
         Some(Value::Array(calls)) => !calls.is_empty(),
         _ => true,
     };
-    if !message.is_object() || has_calls || choice["finish_reason"] == "length" {
-        on_trace(TraceEvent::new(
-            "conversation_error",
-            json!({"phase":"finalization","message":"The provider returned no usable final answer."}),
-        ));
+    if !message.is_object() || has_calls || response["finish_reason"] == "length" {
         return Err(
             "The AI service could not produce a final answer from the completed analyses.".into(),
         );
     }
-    let message = answer_text(message).map_err(
-        |_| "The AI service could not produce a final answer from the completed analyses.",
-    )?;
-    budget.trace("complete", Some(reason), on_trace);
-    Ok(completed(provider, session, message, tools_used))
+    answer_text(message).map_err(|_| {
+        "The AI service could not produce a final answer from the completed analyses.".into()
+    })
 }
+
 fn initial_messages(
     context: &Value,
     history: Vec<Message>,

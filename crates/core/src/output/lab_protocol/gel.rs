@@ -1,16 +1,11 @@
 //! Gel bands from the same reconstructed source chemistry as the checked plan.
 use super::*;
-use crate::{
-    chemistry::tracked_duplex::{self, CheckedDigestOptions, CleavageBudget},
-    cloning::restriction::catalog,
-    verification::{evidence::PhysicalProcessingEvidence, output::CheckedProtocol},
-};
+use crate::verification::{evidence::PhysicalProcessingEvidence, output::CheckedProtocol};
 
 pub(super) fn add_digest_bands(
     lab: &mut LabProtocol,
     checked: &CheckedProtocol<'_>,
 ) -> Result<(), Error> {
-    let mut budget = CleavageBudget::new(100_000_000)?;
     for (index, operation) in checked.plan().steps.iter().enumerate() {
         if checked.report().product(index).is_none() {
             continue;
@@ -44,84 +39,11 @@ pub(super) fn add_digest_bands(
                     selected,
                 )
             }
-            Operation::Digest {
-                template,
-                enzymes,
-                fragment_index,
-            } => {
-                let material = checked.source_material(template)?;
-                let available = crate::sequence::analysis::starter_enzymes();
-                let enzymes = enzymes
-                    .iter()
-                    .map(|name| {
-                        available
-                            .iter()
-                            .find(|enzyme| enzyme.name.eq_ignore_ascii_case(name))
-                            .cloned()
-                            .ok_or_else(|| bad("A digest enzyme is unavailable."))
-                    })
-                    .collect::<Result<Vec<_>, _>>()?;
-                let fragments =
-                    tracked_duplex::digest_with_budget(&material, &enzymes, &mut budget)?;
-                (
-                    fragments
-                        .iter()
-                        .map(|fragment| fragment.duplex.duplex.top.len())
-                        .collect(),
-                    *fragment_index,
-                )
-            }
-            Operation::CatalogDigest {
-                template,
-                selection,
-                fragment_index,
-                ..
-            } => {
-                let material = checked.source_material(template)?;
-                let catalog = catalog::builtin_catalog()?;
-                let enzymes = selection.assumed_cleavage_enzymes(&catalog)?;
-                let fragments =
-                    tracked_duplex::digest_with_budget(&material, &enzymes, &mut budget)?;
-                (
-                    fragments
-                        .iter()
-                        .map(|fragment| fragment.duplex.duplex.top.len())
-                        .collect(),
-                    *fragment_index,
-                )
-            }
-            Operation::CheckedDigest {
-                template,
-                selection,
-                options,
-                fragment_index,
-                ..
-            } => {
-                let material = checked.source_material(template)?;
-                let report = tracked_duplex::checked_digest_with_budget(
-                    &material,
-                    &CheckedDigestOptions {
-                        selection: selection.clone(),
-                        max_comparisons: usize::try_from(options.max_comparisons)
-                            .map_err(|_| Error::TooLarge)?,
-                        max_sites: options.max_sites,
-                    },
-                    &mut budget,
-                )?;
-                if !report.complete || !report.products_determined {
-                    return Err(bad("Expected digest bands could not be determined."));
-                }
-                if report.fragments.len() > options.max_fragments {
-                    return Err(Error::TooLarge);
-                }
-                (
-                    report
-                        .fragments
-                        .iter()
-                        .map(|fragment| fragment.duplex.duplex.top.len())
-                        .collect(),
-                    *fragment_index,
-                )
+            Operation::Digest { .. }
+            | Operation::CatalogDigest { .. }
+            | Operation::CheckedDigest { .. } => {
+                let bands = checked.digest_bands(index)?;
+                (bands.lengths.clone(), bands.selected)
             }
             _ => continue,
         };

@@ -308,7 +308,7 @@ pub(crate) struct CheckedProtocol<'a> {
     plan: &'a DesignPlan,
     target: &'a Molecule,
     report: VerificationReport,
-    tracked: Vec<Option<chemistry::tracked_duplex::TrackedDuplex>>,
+    digest_bands: Vec<Option<super::engine::DigestBands>>,
     appendix: Option<&'a ProtocolAppendix>,
 }
 #[cfg(not(target_arch = "wasm32"))]
@@ -350,7 +350,7 @@ impl<'a> CheckedProtocol<'a> {
             plan,
             target,
             report: evaluation.report,
-            tracked: evaluation.tracked,
+            digest_bands: evaluation.digest_bands,
             appendix: None,
         }
     }
@@ -376,40 +376,43 @@ impl<'a> CheckedProtocol<'a> {
             plan,
             target,
             report: evaluation.report,
-            tracked: evaluation.tracked,
+            digest_bands: evaluation.digest_bands,
             appendix: None,
         })
     }
-    /// Same-pass reconstructed step material; imported report summaries never
-    /// substitute for the actual modification and strand state.
-    pub(crate) fn source_material(
-        &self,
-        source: &Source,
-    ) -> Result<std::borrow::Cow<'_, chemistry::tracked_duplex::TrackedDuplex>, Error> {
-        use chemistry::tracked_duplex::TrackedDuplex;
-        match source {
-            Source::Input(id) => {
-                let molecule = self
-                    .plan
-                    .inputs
-                    .iter()
-                    .find(|input| &input.id == id)
-                    .map(|input| &input.molecule)
-                    .ok_or_else(|| Error::Format("Digest source is unavailable.".into()))?;
-                let duplex = chemistry::Duplex::from_molecule(molecule)?;
-                Ok(std::borrow::Cow::Owned(TrackedDuplex::from_unknown_duplex(
-                    &duplex,
-                )?))
+    /// Same-pass digest lengths, bound to the exact selected reconstructed product.
+    pub(crate) fn digest_bands(&self, index: usize) -> Result<&super::engine::DigestBands, Error> {
+        let bands = self
+            .digest_bands
+            .get(index)
+            .and_then(Option::as_ref)
+            .ok_or(Error::TooLarge)?;
+        let selected = match self.plan.steps.get(index) {
+            Some(
+                Operation::Digest { fragment_index, .. }
+                | Operation::CatalogDigest { fragment_index, .. }
+                | Operation::CheckedDigest { fragment_index, .. },
+            ) => *fragment_index,
+            _ => {
+                return Err(Error::Format(
+                    "Expected digest operation is unavailable.".into(),
+                ));
             }
-            Source::Step(index) => self
-                .tracked
-                .get(*index)
-                .and_then(Option::as_ref)
-                .map(std::borrow::Cow::Borrowed)
-                .ok_or_else(|| {
-                    Error::Unsupported("Digest source has no reconstructed material.".into())
-                }),
+        };
+        if bands.selected != selected
+            || self.report.product(index).map(Molecule::revision).as_ref()
+                != Some(&bands.product_revision)
+            || bands.lengths.get(selected).copied()
+                != self
+                    .report
+                    .product(index)
+                    .map(|product| product.sequence.len())
+        {
+            return Err(Error::Format(
+                "Expected digest bands differ from the selected product.".into(),
+            ));
         }
+        Ok(bands)
     }
     pub(crate) fn html(&self) -> String {
         let plan = self.plan();

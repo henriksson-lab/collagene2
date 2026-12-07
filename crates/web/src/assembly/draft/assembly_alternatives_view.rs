@@ -44,7 +44,10 @@ fn dispatch(saved: Arc<Draft>, captured_epoch: u64, apply: Apply) -> Callback<Ac
 }
 
 #[component]
-pub fn AssemblyAlternativesView(draft: RwSignal<Draft>, epoch: RwSignal<u64>) -> impl IntoView {
+pub fn AssemblyAlternativesView(
+    draft: crate::workspace::drafts::State<Draft>,
+    epoch: RwSignal<u64>,
+) -> impl IntoView {
     // Captured molecules are shared Arc snapshots. Clone the editable draft once
     // per change, rather than copying source DNA for every displayed matrix row.
     let snapshot = Memo::new(move |_| Arc::new(draft.get()));
@@ -126,7 +129,10 @@ pub fn AssemblyAlternativesView(draft: RwSignal<Draft>, epoch: RwSignal<u64>) ->
             })();
             match result {
                 Ok((next, message)) => {
-                    draft.set(next);
+                    if let Err(error) = draft.replace(next) {
+                        status.set(error);
+                        return;
+                    }
                     status.set(message.into());
                 }
                 Err(error) => status.set(error),

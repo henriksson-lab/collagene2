@@ -41,8 +41,8 @@ pub fn validate_planning_instruction(value: &str) -> Result<(), Error> {
 fn planning_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
     bounded_text::<D, MAX_PLANNING_INSTRUCTION_BYTES>(d)
 }
-const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x09";
-const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x09";
+const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x0a";
+const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x0a";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -182,6 +182,14 @@ pub enum Response {
         #[serde(deserialize_with = "tool_rows")]
         tools_used: Vec<String>,
         proposal: Option<WorkflowProposal>,
+    },
+    /// Native work succeeded, but the model did not supply a usable summary.
+    NativeProposal {
+        proposal: WorkflowProposal,
+        #[serde(deserialize_with = "model_text")]
+        model: String,
+        #[serde(deserialize_with = "tool_rows")]
+        tools_used: Vec<String>,
     },
     Failed {
         #[serde(deserialize_with = "message_text")]
@@ -345,6 +353,19 @@ impl Response {
                     return Err(Error::TooLarge);
                 }
             }
+            Self::NativeProposal {
+                proposal,
+                model,
+                tools_used,
+            } => {
+                proposal.validate()?;
+                if model.len() > 256
+                    || tools_used.len() > 32
+                    || tools_used.iter().any(|tool| tool.len() > 128)
+                {
+                    return Err(Error::TooLarge);
+                }
+            }
             Self::Failed { message } => {
                 if message.len() > MAX_MESSAGE_BYTES {
                     return Err(Error::TooLarge);
@@ -431,7 +452,7 @@ impl StreamDecoder {
                         *done = true;
                     }
                 },
-                Response::Answer { .. } => {
+                Response::Answer { .. } | Response::NativeProposal { .. } => {
                     if self.calls.iter().any(|(_, done)| !*done) {
                         return Err(Error::Invalid);
                     }
@@ -624,10 +645,10 @@ mod tests {
             }
         ));
         let mut wrong = bytes.clone();
-        wrong[REQUEST_MAGIC.len() - 1] = 5;
+        wrong[REQUEST_MAGIC.len() - 1] = 9;
         assert!(matches!(decode_request(&wrong), Err(Error::Version)));
         let mut old_response = encode_response(&Response::Models(ModelCatalog::default())).unwrap();
-        old_response[RESPONSE_MAGIC.len() - 1] = 5;
+        old_response[RESPONSE_MAGIC.len() - 1] = 9;
         assert!(matches!(
             decode_response(&old_response),
             Err(Error::Version)

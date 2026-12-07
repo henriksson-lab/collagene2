@@ -118,7 +118,12 @@ impl SequenceClient {
     }
     /// GET one exact sequence. No listing, pagination, redirects, attachments,
     /// ELN/inventory access, writes or arbitrary path/query parameters.
-    pub async fn import(&self, kind: SequenceKind, id: &str) -> Result<ImportReport, SourceError> {
+    pub async fn import(
+        &self,
+        kind: SequenceKind,
+        id: &str,
+        processing: crate::Processing,
+    ) -> Result<ImportReport, SourceError> {
         let endpoint = self.endpoint(kind, id)?;
         let request = self
             .client
@@ -191,7 +196,10 @@ impl SequenceClient {
         if declared_length.is_some_and(|length| length != bytes.len() as u64) {
             return Err(SourceError::Truncated);
         }
-        parse_response(&bytes, &endpoint, id)
+        let id = id.to_owned();
+        processing
+            .run(move || parse_response(&bytes, &endpoint, &id))
+            .await?
     }
 }
 fn parse_response(bytes: &[u8], endpoint: &Url, id: &str) -> Result<ImportReport, SourceError> {

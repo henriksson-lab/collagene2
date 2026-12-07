@@ -231,12 +231,45 @@ pub fn finalize(
     inputs: Vec<InputEventBinding>,
     options: &Options,
 ) -> Result<Commit, Error> {
+    finalize_native(w, plan, target, inputs, options, None)
+}
+/// Finalize the exact builder plan already evaluated in this process.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn finalize_evaluated(
+    w: &Workspace,
+    plan: &DesignPlan,
+    target: EventBinding,
+    inputs: Vec<InputEventBinding>,
+    options: &Options,
+    evaluation: crate::verification::engine::Evaluation,
+) -> Result<Commit, Error> {
+    finalize_native(w, plan, target, inputs, options, Some(evaluation))
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn finalize_native(
+    w: &Workspace,
+    plan: &DesignPlan,
+    target: EventBinding,
+    inputs: Vec<InputEventBinding>,
+    options: &Options,
+    evaluation: Option<crate::verification::engine::Evaluation>,
+) -> Result<Commit, Error> {
     w.validate()?;
     let context_revision = finalize_revision(w, plan, target.clone(), inputs.clone(), options)?;
     let mut hidden = load_hidden(w)?;
     let source_workspace_fingerprint = run_lineage::workspace_receipt_fingerprint(w)?;
     let actual_target = resolve(w, &target)?;
-    let captured = run_lineage::record_run(w, plan, target, inputs, options.allow_incomplete)?;
+    let captured = match evaluation {
+        Some(evaluation) => run_lineage::record_evaluated_run(
+            w,
+            plan,
+            target,
+            inputs,
+            options.allow_incomplete,
+            evaluation,
+        )?,
+        None => run_lineage::record_run(w, plan, target, inputs, options.allow_incomplete)?,
+    };
     let mut next = captured.workspace;
     let final_product = captured
         .receipt

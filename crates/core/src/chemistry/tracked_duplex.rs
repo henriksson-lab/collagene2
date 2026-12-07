@@ -991,12 +991,22 @@ pub(crate) fn digest_pool_with_budget(
         Some((admission, max_fragments)),
     )
 }
+#[cfg(test)]
+thread_local! {
+    static DIGEST_KERNEL_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+#[cfg(test)]
+pub(crate) fn take_digest_kernel_count() -> usize {
+    DIGEST_KERNEL_CALLS.with(|count| count.replace(0))
+}
 fn digest_inner(
     source: &TrackedDuplex,
     enzymes: &[Enzyme],
     budget: Option<&mut CleavageBudget>,
     mut admission: Option<(&mut DigestAdmission, usize)>,
 ) -> Result<Vec<TrackedDigestFragment>, Error> {
+    #[cfg(test)]
+    DIGEST_KERNEL_CALLS.with(|count| count.set(count.get() + 1));
     source.validate()?;
     if let Some((admission, maximum)) = admission.as_mut() {
         admission.raw(source, *maximum)?;
@@ -1551,6 +1561,8 @@ fn checked_kernel(
     retain_fragments: bool,
     mut admission: Option<(&mut DigestAdmission, usize)>,
 ) -> Result<CheckedDigestReport, Error> {
+    #[cfg(test)]
+    DIGEST_KERNEL_CALLS.with(|count| count.set(count.get() + 1));
     source.checked_digest_preflight(o)?;
     for record in &source.generation {
         if let Some(host) = &record.assumptions.host {

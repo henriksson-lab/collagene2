@@ -79,7 +79,7 @@ fn attest(draft: &Draft, frame: &Workspace) -> Result<EventBinding, String> {
 
 #[component]
 pub fn InversePcrPreparationView(
-    draft: RwSignal<Draft>,
+    draft: crate::workspace::drafts::State<Draft>,
     intent: Arc<IntendedReference>,
     epoch: RwSignal<u64>,
     snapshot: Callback<(), Result<Workspace, String>>,

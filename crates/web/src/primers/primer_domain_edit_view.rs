@@ -71,7 +71,7 @@ fn range_label(oligo: &OligoDraft, source_length: usize) -> String {
 
 #[component]
 pub fn PrimerDomainEditView(
-    draft: RwSignal<PairDraft>,
+    draft: crate::workspace::drafts::State<PairDraft>,
     reverse_slot: bool,
     resolve_source: Callback<EventBinding, Result<Molecule, String>>,
     epoch: RwSignal<u64>,
@@ -215,13 +215,15 @@ pub fn PrimerDomainEditView(
             if draft.get_untracked() != saved.pair || epoch.get_untracked() != saved.epoch {
                 return Err("The pair or workspace changed; this preview was not accepted.".into());
             }
-            draft.update(|pair| {
+            let mut pair = draft.get_untracked();
+            {
                 if reverse_slot {
                     pair.reverse = edited
                 } else {
                     pair.forward = edited
                 }
-            });
+            }
+            draft.replace(pair)?;
             staged.set(None);
             Ok(())
         })();

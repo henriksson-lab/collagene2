@@ -67,7 +67,7 @@ async fn resolve_pool(
 
 #[component]
 pub fn AssemblyPoolView(
-    draft: RwSignal<Draft>,
+    draft: crate::workspace::drafts::State<Draft>,
     snapshot: Callback<(), Result<Workspace, String>>,
     epoch: RwSignal<u64>,
     busy: RwSignal<bool>,
@@ -155,7 +155,10 @@ pub fn AssemblyPoolView(
         })();
         match result {
             Ok(next) => {
-                draft.set(next);
+                if let Err(error) = draft.replace(next) {
+                    status.set(error);
+                    return;
+                }
                 status.set("Finite pool settings enabled for this construct. Choose substrates and search limits in its assembly controls, then inspect here.".into());
             }
             Err(error) => status.set(error),
@@ -327,7 +330,10 @@ pub fn AssemblyPoolView(
         })();
         match result {
             Ok(next) => {
-                draft.set(next);
+                if let Err(error) = draft.replace(next) {
+                    status.set(error);
+                    return;
+                }
                 status.set("Candidate intent saved for this construct. Batch evaluation and output creation must reconstruct and check its exact sequence and physical keys afresh.".into());
             }
             Err(error) => status.set(error),
@@ -339,7 +345,10 @@ pub fn AssemblyPoolView(
         }
         match assembly_alternatives::set_active_pool_candidate(&draft.get_untracked(), None) {
             Ok(next) => {
-                draft.set(next);
+                if let Err(error) = draft.replace(next) {
+                    status.set(error);
+                    return;
+                }
                 status.set(
                     "Candidate intent cleared. Inspect and choose before batch evaluation.".into(),
                 );
@@ -359,7 +368,10 @@ pub fn AssemblyPoolView(
         })();
         match result {
             Ok(next) => {
-                draft.set(next);
+                if let Err(error) = draft.replace(next) {
+                    status.set(error);
+                    return;
+                }
                 status.set("Returned to ordered prepared assembly. Previous pool options and candidate intent were cleared explicitly.".into());
             }
             Err(error) => status.set(error),

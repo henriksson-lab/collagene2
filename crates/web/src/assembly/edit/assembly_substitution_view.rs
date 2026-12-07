@@ -7,7 +7,7 @@ use leptos::prelude::*;
 
 #[component]
 pub fn SubstitutionEditor(
-    draft: RwSignal<Draft>,
+    draft: crate::workspace::drafts::State<Draft>,
     active_source: Memo<SourceInfo>,
     selected_region: Callback<(), Option<(usize, usize)>>,
     on_navigate: Callback<SelectionNavigation>,
@@ -45,7 +45,10 @@ pub fn SubstitutionEditor(
         source_review.get_untracked().as_deref(),
     ) {
         Ok(next) => {
-            draft.set(next);
+            if let Err(error) = draft.replace(next) {
+                status.set(error);
+                return;
+            }
             status.set("Substitution declared. Review the intended construct, then verify its preparation.".into());
         }
         Err(error) => status.set(error),
@@ -115,7 +118,7 @@ pub fn SubstitutionEditor(
                     })();
                     match result{Ok(nav)=>on_navigate.run(nav),Err(error)=>status.set(error)}
                 }>"View source base"</button>
-                <button class="text-tool" on:click=move|_|{draft.update(|d|{if let Some(index)=d.substitutions.iter().position(|e|e==&remove){d.substitutions.remove(index);}});page.set(0);status.set("Substitution removed. Review the intended construct again.".into());}>"Remove"</button>
+                <button class="text-tool" on:click=move|_|{draft.edit(|d|{if let Some(index)=d.substitutions.iter().position(|e|e==&remove){d.substitutions.remove(index);}});page.set(0);status.set("Substitution removed. Review the intended construct again.".into());}>"Remove"</button>
             </li>}
         }).collect_view()}</ul>
         <Show when=move||draft.with(|d|d.substitutions.len()>20)><div class="method-row-actions"><button class="text-tool" disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous edits"</button><button class="text-tool" disabled={move||draft.with(|d|page.get().saturating_add(1).saturating_mul(20)>=d.substitutions.len())} on:click=move|_|page.update(|p|*p=p.saturating_add(1))>"Next edits"</button></div></Show>

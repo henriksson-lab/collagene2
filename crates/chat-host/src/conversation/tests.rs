@@ -4,8 +4,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-#[tokio::test]
-async fn native_gap_design_delivers_workflow_without_artifact_paging() {
+async fn gap_fixture() -> (Molecule, String, Session, Catalog, Vec<Value>) {
     let mut state = 731u64;
     let bases = (0..180)
         .map(|_| {
@@ -30,15 +29,7 @@ async fn native_gap_design_delivers_workflow_without_artifact_paging() {
         .await
         .unwrap();
     let session = Session::open(&molecule, &[], permit).await.unwrap();
-    let mut catalog = Catalog::new(session.definitions().await.unwrap()).unwrap();
-    let provider = ScriptedProvider::new(vec![
-        calls(vec![call(
-            "design",
-            "plan_construct",
-            json!({"name":"Gap deletion","product":{"kind":"edit","backbone":"current","region":{"kind":"between_features","upstream":0,"downstream":1},"insert":[]}}),
-        )]),
-        text("The workflow removes 20 bp and retains the reporter."),
-    ]);
+    let catalog = Catalog::new(session.definitions().await.unwrap()).unwrap();
     let messages = initial_messages(
         &document::context(&molecule, &[], &session.sources, None, None).unwrap(),
         vec![Message {
@@ -47,6 +38,20 @@ async fn native_gap_design_delivers_workflow_without_artifact_paging() {
         }],
         "",
     );
+    (molecule, bases, session, catalog, messages)
+}
+
+#[tokio::test]
+async fn native_gap_design_delivers_workflow_without_artifact_paging() {
+    let (molecule, bases, session, mut catalog, messages) = gap_fixture().await;
+    let provider = ScriptedProvider::new(vec![
+        calls(vec![call(
+            "design",
+            "plan_construct",
+            json!({"name":"Gap deletion","product":{"kind":"edit","backbone":"current","region":{"kind":"between_features","upstream":0,"downstream":1},"insert":[]}}),
+        )]),
+        text("The workflow removes 20 bp and retains the reporter."),
+    ]);
     let response = run(
         &provider,
         &session,
@@ -95,12 +100,14 @@ struct ObservedRequest {
 struct ScriptedProvider {
     responses: Mutex<VecDeque<Value>>,
     requests: Mutex<Vec<ObservedRequest>>,
+    valid: std::sync::atomic::AtomicBool,
 }
 impl ScriptedProvider {
     fn new(responses: Vec<Value>) -> Self {
         Self {
             responses: Mutex::new(responses.into()),
             requests: Mutex::new(Vec::new()),
+            valid: std::sync::atomic::AtomicBool::new(true),
         }
     }
     fn requests(&self) -> Vec<ObservedRequest> {
@@ -108,6 +115,13 @@ impl ScriptedProvider {
     }
 }
 impl ChatProvider for ScriptedProvider {
+    fn current(&self) -> Result<(), String> {
+        if self.valid.load(std::sync::atomic::Ordering::SeqCst) {
+            Ok(())
+        } else {
+            Err("Provider retired.".into())
+        }
+    }
     fn model(&self) -> &str {
         "scripted-model"
     }
@@ -481,4 +495,107 @@ fn personal_preferences_are_user_context_and_blank_disables_them() {
             .unwrap_or("")
             .contains("standing planning preferences")
     }));
+}
+
+#[tokio::test]
+async fn native_proposal_survives_failed_final_summary_without_new_assessment() {
+    // These are failures of the final model wrapper, after the native design
+    // has already completed. Empty scripts simulate a transport failure.
+    for response in [
+        None,
+        Some(text("")),
+        Some(calls(vec![call("unexpected", "list_documents", json!({}))])),
+        Some(json!({"finish_reason":"length","message":{"content":"Unfinished"}})),
+        Some(json!({})),
+    ] {
+        let (_, _, session, _, mut messages) = gap_fixture().await;
+        let native = session.execute("plan_construct", json!({"name":"Gap deletion","product":{"kind":"edit","backbone":"current","region":{"kind":"between_features","upstream":0,"downstream":1},"insert":[]}})).await.unwrap();
+        assert_eq!(native["workflow_attached"], true);
+        let provider = ScriptedProvider::new(response.into_iter().collect());
+        let result = finalize(
+            &provider,
+            &session,
+            &mut messages,
+            BTreeSet::from(["plan_construct".into()]),
+            &mut Budget::new(),
+            StopReason::ProviderRequests,
+            &|_| {},
+        )
+        .await
+        .unwrap();
+        let Response::NativeProposal {
+            proposal,
+            tools_used,
+            ..
+        } = result
+        else {
+            panic!("completed native proposal was discarded")
+        };
+        assert_eq!(tools_used, vec!["plan_construct"]);
+        assert_eq!(proposal.name, "Gap deletion");
+        let workflow =
+            collagene_core::planning::workflow::Workflow::decode(&proposal.workflow).unwrap();
+        assert_eq!(workflow.target().unwrap().sequence.len(), 160);
+        assert!(session.take_proposal().is_none());
+    }
+}
+
+#[tokio::test]
+async fn retired_provider_does_not_deliver_a_completed_native_proposal() {
+    let (_, _, session, _, mut messages) = gap_fixture().await;
+    session.execute("plan_construct", json!({"name":"Gap deletion","product":{"kind":"edit","backbone":"current","region":{"kind":"between_features","upstream":0,"downstream":1},"insert":[]}})).await.unwrap();
+    let provider = ScriptedProvider::new(vec![]);
+    provider
+        .valid
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    assert!(
+        finalize(
+            &provider,
+            &session,
+            &mut messages,
+            BTreeSet::new(),
+            &mut Budget::new(),
+            StopReason::ProviderRequests,
+            &|_| {}
+        )
+        .await
+        .is_err()
+    );
+}
+
+struct StalledProvider;
+impl ChatProvider for StalledProvider {
+    fn model(&self) -> &str {
+        "stalled-model"
+    }
+    fn current(&self) -> Result<(), String> {
+        Ok(())
+    }
+    fn chat<'a>(
+        &'a self,
+        _: &'a [Value],
+        _: &'a [Value],
+    ) -> impl Future<Output = Result<Value, String>> + Send + 'a {
+        std::future::pending()
+    }
+}
+
+#[tokio::test]
+async fn expired_final_summary_preserves_native_workflow() {
+    let (_, _, session, _, mut messages) = gap_fixture().await;
+    session.execute("plan_construct", json!({"name":"Gap deletion","product":{"kind":"edit","backbone":"current","region":{"kind":"between_features","upstream":0,"downstream":1},"insert":[]}})).await.unwrap();
+    let mut budget = Budget::new();
+    budget.deadline = Instant::now();
+    let response = finalize(
+        &StalledProvider,
+        &session,
+        &mut messages,
+        BTreeSet::new(),
+        &mut budget,
+        StopReason::Time,
+        &|_| {},
+    )
+    .await
+    .unwrap();
+    assert!(matches!(response, Response::NativeProposal { .. }));
 }

@@ -321,6 +321,7 @@ mod tests {
             _client: Arc<collagene_sources::benchling::SequenceClient>,
             _kind: collagene_sources::benchling::SequenceKind,
             _id: String,
+            _processing: collagene_sources::Processing,
         ) -> Result<ImportReport, SourceError> {
             Err(SourceError::InvalidSource)
         }
@@ -328,6 +329,7 @@ mod tests {
             &self,
             _source: String,
             _token: Option<String>,
+            _processing: collagene_sources::Processing,
         ) -> Result<ImportReport, SourceError> {
             self.calls.fetch_add(1, Ordering::Relaxed);
             Ok(ImportReport {
@@ -342,6 +344,7 @@ mod tests {
             &self,
             _source: String,
             _token: Option<String>,
+            _processing: collagene_sources::Processing,
         ) -> Result<AddgeneCatalog, SourceError> {
             Err(SourceError::InvalidSource)
         }
@@ -350,6 +353,7 @@ mod tests {
             _catalog: Arc<AddgeneCatalog>,
             _id: u64,
             _token: Option<String>,
+            _processing: collagene_sources::Processing,
         ) -> Result<ImportReport, SourceError> {
             Err(SourceError::InvalidSource)
         }

@@ -209,7 +209,7 @@ impl Request {
         let context_revision = self.revision()?;
         let workspace = effective_workspace(&self.workspace, &self.workflow)?;
         validate_origins(&workspace, &self.workflow)?;
-        let resolved = workflow::resolve(self.workflow.clone())?;
+        let (resolved, evaluation) = workflow::resolve_for_protocol(self.workflow.clone())?;
         if !resolved
             .assessment
             .ready(resolved.workflow.builder_enabled())
@@ -274,8 +274,22 @@ impl Request {
             target,
         )?;
         references.push(target_event.document_id.clone());
-        let mut output =
-            outputs::finalize(&workspace, &plan, target_event, bindings, &self.options)?;
+        let mut output = if resolved.workflow.builder_enabled() {
+            let evaluation =
+                evaluation.ok_or_else(|| bad("The workflow has no current evaluation."))?;
+            outputs::finalize_evaluated(
+                &workspace,
+                &plan,
+                target_event,
+                bindings,
+                &self.options,
+                evaluation,
+            )?
+        } else {
+            // A builder-free reconstruction has no independent target. Binding
+            // its calculated product creates a new verification request.
+            outputs::finalize(&workspace, &plan, target_event, bindings, &self.options)?
+        };
         output.hide_reference_documents(&references)?;
         let commit = Commit {
             context_revision,
@@ -408,7 +422,7 @@ impl Commit {
             .assessment
             .protocol_target
             .as_ref()
-            .ok_or_else(|| bad("Product response has no independent target."))?;
+            .ok_or_else(|| bad("Product response has no target."))?;
         if !self
             .resolved
             .assessment

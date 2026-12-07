@@ -7,7 +7,7 @@ use leptos::prelude::*;
 
 #[component]
 pub fn ContributionEditEditor(
-    draft: RwSignal<Draft>,
+    draft: crate::workspace::drafts::State<Draft>,
     active_source: Memo<SourceInfo>,
     selected_region: Callback<(), Option<(usize, usize)>>,
     on_navigate: Callback<SelectionNavigation>,
@@ -51,7 +51,10 @@ pub fn ContributionEditEditor(
             source_review.get_untracked().as_deref(),
         ) {
             Ok(next) => {
-                draft.set(next);
+                if let Err(error) = draft.replace(next) {
+                    status.set(error);
+                    return;
+                }
                 replacement.set(String::new());
                 status.set("Edit declared from the original contribution. Review intended DNA, then verify the physical preparation.".into());
             }
@@ -132,7 +135,7 @@ pub fn ContributionEditEditor(
                     match result {Ok(nav)=>on_navigate.run(nav),Err(error)=>status.set(error)}
                 }>"View original interval"</button>
                 <button class="text-tool" on:click=move|_|{
-                    draft.update(|d|if let Some(i)=d.edits.iter().position(|e|e==&remove){d.edits.remove(i);});
+                    draft.edit(|d|if let Some(i)=d.edits.iter().position(|e|e==&remove){d.edits.remove(i);});
                     page.set(0);
                     status.set("Edit removed. Review the intended construct again.".into());
                 }>"Remove"</button>

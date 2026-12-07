@@ -481,7 +481,12 @@ fn expected_digest_bands_keep_selected_identity_and_equal_size_ambiguity() {
             fragment_index: 1,
         }],
     );
+    crate::chemistry::tracked_duplex::take_digest_kernel_count();
     let checked = CheckedProtocol::new(&plan, &molecule);
+    assert_eq!(
+        crate::chemistry::tracked_duplex::take_digest_kernel_count(),
+        1
+    );
     let mut lab = build(
         &plan,
         checked.report(),
@@ -489,6 +494,11 @@ fn expected_digest_bands_keep_selected_identity_and_equal_size_ambiguity() {
     )
     .unwrap();
     add_digest_bands(&mut lab, &checked).unwrap();
+    add_digest_bands(&mut lab, &checked).unwrap();
+    assert_eq!(
+        crate::chemistry::tracked_duplex::take_digest_kernel_count(),
+        0
+    );
     let stage = &lab.stages[0];
     assert_eq!(
         stage
@@ -512,6 +522,79 @@ fn expected_digest_bands_keep_selected_identity_and_equal_size_ambiguity() {
             .iter()
             .any(|line| line.starts_with("Recover"))
     );
+}
+
+#[test]
+fn checked_digest_protocol_uses_native_bands_without_recleaving() {
+    use crate::verification::{engine, output::CheckedProtocol};
+    let molecule = Molecule::dna(
+        "Equal fragments",
+        "GAATTCAAAAGAATTCTTTT",
+        Topology::Circular,
+    )
+    .unwrap();
+    let selection =
+        catalog::select(&catalog::builtin_catalog().unwrap(), &["ecori".into()]).unwrap();
+    let plan = plan(
+        molecule.clone(),
+        vec![Operation::CheckedDigest {
+            template: operand(),
+            selection,
+            options: Default::default(),
+            conditions: None,
+            fragment_index: 1,
+        }],
+    );
+    crate::chemistry::tracked_duplex::take_digest_kernel_count();
+    let checked = CheckedProtocol::new(&plan, &molecule);
+    assert!(checked.report().product(0).is_some());
+    assert_eq!(
+        crate::chemistry::tracked_duplex::take_digest_kernel_count(),
+        1
+    );
+    let mut lab = build(
+        &plan,
+        checked.report(),
+        &workflow(&plan, &LabSettings::default()),
+    )
+    .unwrap();
+    add_digest_bands(&mut lab, &checked).unwrap();
+    assert_eq!(
+        crate::chemistry::tracked_duplex::take_digest_kernel_count(),
+        0
+    );
+    assert_eq!(
+        lab.stages[0]
+            .bands
+            .iter()
+            .map(|band| (band.length, band.selected))
+            .collect::<Vec<_>>(),
+        vec![(10, false), (10, true)]
+    );
+    assert!(
+        lab.stages[0]
+            .purification
+            .iter()
+            .any(|text| text.contains("same size"))
+    );
+
+    for change_selected_identity in [true, false] {
+        let mut evaluation = engine::verify_with_tracked(&plan, &molecule);
+        let bands = evaluation.digest_bands[0].as_mut().unwrap();
+        if change_selected_identity {
+            bands.selected = 0;
+        } else {
+            bands.product_revision = "different product".into();
+        }
+        let checked = CheckedProtocol::from_evaluation(&plan, &molecule, evaluation).unwrap();
+        let mut lab = build(
+            &plan,
+            checked.report(),
+            &workflow(&plan, &LabSettings::default()),
+        )
+        .unwrap();
+        assert!(add_digest_bands(&mut lab, &checked).is_err());
+    }
 }
 
 #[test]

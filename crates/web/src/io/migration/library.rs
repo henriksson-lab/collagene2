@@ -12,7 +12,7 @@ pub(super) async fn publish(
     parent: Option<wire::FolderId>,
     epoch: u64,
     guard: Callback<(), Result<(), String>>,
-    alive: std::rc::Rc<std::cell::Cell<bool>>,
+    alive: super::owner::MigrationTask,
 ) -> Result<Vec<crate::library::library_bindings::Binding>, String> {
     if applied.receipt.imported.is_empty() {
         return Err("Select records to import into the library.".into());
@@ -22,7 +22,7 @@ pub(super) async fn publish(
         .ok_or("Open the library before importing into folders.")?;
     let login = client.publication_epoch();
     let check = || -> Result<(), String> {
-        if !alive.get() {
+        if !alive.active() {
             return Err("The import review closed.".into());
         }
         guard.run(())?;

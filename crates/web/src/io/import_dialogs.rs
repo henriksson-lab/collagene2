@@ -464,7 +464,7 @@ pub(crate) fn ImportDialogs(
             } />
         </Show>
         <Show when=move || modal.get() == "migration">
-            <crate::io::migration::MigrationImport
+            <crate::io::migration::view::MigrationImport
                 destination=Signal::derive(move || native_destination.get())
                 snapshot=contig_snapshot
                 validate=validate_workspace_frame
@@ -539,7 +539,7 @@ pub(crate) fn SbolImportDialog(
     viewer: ViewerSelection,
     shell: ShellState,
     state: ImportState,
-    assembly_draft: RwSignal<crate::assembly::draft::model::Draft>,
+    assembly_draft: crate::workspace::drafts::State<crate::assembly::draft::model::Draft>,
     contig_snapshot: Callback<(), Result<Workspace, String>>,
     candidate: RwSignal<Option<transfer::Candidate>>,
     stored_candidates: RwSignal<Vec<transfer::Candidate>>,

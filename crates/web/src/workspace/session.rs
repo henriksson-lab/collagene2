@@ -433,12 +433,16 @@ impl WorkspaceSession {
     ) {
         self.live_snapshot.set_value(Some(snapshot));
     }
-    fn mutation(&self) -> Result<Mutation, String> {
-        let snapshot = self
-            .live_snapshot
+    pub(crate) fn current_snapshot(
+        &self,
+    ) -> Result<collagene_core::documents::workspace::Workspace, String> {
+        self.live_snapshot
             .get_value()
-            .ok_or("Workspace context is not ready.")?;
-        Ok(Mutation::new(snapshot.run(())?))
+            .ok_or("Workspace context is not ready.")?
+            .run(())
+    }
+    fn mutation(&self) -> Result<Mutation, String> {
+        Ok(Mutation::new(self.current_snapshot()?))
     }
     pub(crate) fn admit_attachments(&self, attachments: &Attachments) -> Result<(), String> {
         let mut mutation = self.mutation()?;

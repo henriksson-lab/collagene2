@@ -616,12 +616,13 @@ impl CollageneServer {
         &self,
         Parameters(args): Parameters<SourceQuery>,
     ) -> Result<CallToolResult, ErrorData> {
-        let _permit = self
+        let permit = self
             .compute_gate
             .clone()
             .acquire_owned()
             .await
             .map_err(bad)?;
+        let processing = collagene_sources::Processing::new(permit);
         let client = self
             .source_client
             .get_or_try_init(|| async {
@@ -631,13 +632,44 @@ impl CollageneServer {
                 .map_err(bad)
             })
             .await?;
-        let catalog = client.addgene_catalog(&args.url).await.map_err(bad)?;
-        let artifact = self
-            .session
-            .analysis_artifact(&serde_json::to_value(&catalog).map_err(bad)?)?;
-        output(
-            json!({"plasmid_id":catalog.plasmid_id(),"name":catalog.name(),"response_blake3":catalog.response_blake3(),"count":catalog.choices().len(),"display_truncated":catalog.choices().len()>100,"choices":catalog.choices().iter().take(100).map(|choice|json!({"sequence_id":choice.sequence_id,"description":choice.description.chars().take(512).collect::<String>(),"description_truncated":choice.description.chars().count()>512,"origin":choice.origin,"completeness":choice.completeness,"length":choice.length,"catalog_sequence_blake3":choice.catalog_sequence_blake3})).collect::<Vec<_>>(),"artifact_id":artifact}),
-        )
+        let catalog = client
+            .addgene_catalog(&args.url, processing.clone())
+            .await
+            .map_err(bad)?;
+        let server = self.clone();
+        processing
+            .run(move || {
+                let artifact = server
+                    .session
+                    .analysis_artifact(&serde_json::to_value(&catalog).map_err(bad)?)?;
+                let choices: Vec<_> = catalog
+                    .choices()
+                    .iter()
+                    .take(100)
+                    .map(|choice| {
+                        json!({
+                            "sequence_id": choice.sequence_id,
+                            "description": choice.description.chars().take(512).collect::<String>(),
+                            "description_truncated": choice.description.chars().count() > 512,
+                            "origin": choice.origin,
+                            "completeness": choice.completeness,
+                            "length": choice.length,
+                            "catalog_sequence_blake3": choice.catalog_sequence_blake3,
+                        })
+                    })
+                    .collect();
+                output(json!({
+                    "plasmid_id": catalog.plasmid_id(),
+                    "name": catalog.name(),
+                    "response_blake3": catalog.response_blake3(),
+                    "count": catalog.choices().len(),
+                    "display_truncated": catalog.choices().len() > 100,
+                    "choices": choices,
+                    "artifact_id": artifact,
+                }))
+            })
+            .await
+            .map_err(bad)?
     }
     #[tool(
         description = "Import one bounded public nucleotide record using embedded Rust HTTP: NCBI accession/GenBank URL, explicit ena:ACCESSION.VERSION or official ENA URL, explicit ddbj:ACCESSION.VERSION or official DDBJ URL, or direct HTTPS sequence file. Bare accessions remain NCBI and numeric IDs remain Addgene. ENA/DDBJ record identity, declared lengths, original source bytes and provenance are checked by the shared source adapter; lists/search/ranges are not whole-record imports. Addgene requires an approved server token and explicit catalog sequence_id, which is Addgene-only. Public HTTPS/redirect/DNS limits remain enforced; no filesystem paths, cookie forwarding or private targets. Existing 32 MiB download and ordinary molecule limits remain; this tool does not stream large remote genomes. NCBI/Addgene credentials stay provider-scoped and out of metadata."
@@ -646,12 +678,13 @@ impl CollageneServer {
         &self,
         Parameters(args): Parameters<ImportUrl>,
     ) -> Result<CallToolResult, ErrorData> {
-        let _permit = self
+        let permit = self
             .compute_gate
             .clone()
             .acquire_owned()
             .await
             .map_err(bad)?;
+        let processing = collagene_sources::Processing::new(permit);
         let client = self
             .source_client
             .get_or_try_init(|| async {
@@ -660,10 +693,14 @@ impl CollageneServer {
             })
             .await?;
         let report = client
-            .import_url_selected(&args.url, args.sequence_id)
+            .import_url_selected(&args.url, args.sequence_id, processing.clone())
             .await
             .map_err(bad)?;
-        self.session.insert_import(report)
+        let session = self.session.clone();
+        processing
+            .run(move || session.insert_import(report))
+            .await
+            .map_err(bad)?
     }
     #[tool(
         description = "Export one exact session document revision as a native .cg2 artifact, preserving annotations and source evidence. Use this after native import_url when browser CORS prevents direct retrieval. Read base64 chunks, concatenate and decode before saving; opening the file in the browser is an explicit document import, not a project mutation."

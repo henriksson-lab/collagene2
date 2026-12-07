@@ -219,6 +219,7 @@ mod tests {
             next_call: AtomicU64::new(0),
             secrets: vec!["private-anthropic-key".into()],
             validity: crate::validity::Validity::default(),
+            authorization_rejected: AtomicBool::new(false),
         };
         assert!(provider.test_tools().await.unwrap());
         server.join().unwrap();

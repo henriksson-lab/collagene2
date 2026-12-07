@@ -56,6 +56,7 @@ pub(crate) fn WorkspaceMethodPanels(
         Result<(), String>,
     >,
 ) -> impl IntoView {
+    let method_config = crate::cloning::preparation::editor::Editor::Analysis(method_config);
     let WorkspaceSession {
         documents,
         active,

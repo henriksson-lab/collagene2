@@ -1558,14 +1558,16 @@ impl collagene_source_gateway::Backend for FixtureSource {
         _client: Arc<collagene_sources::benchling::SequenceClient>,
         _kind: collagene_sources::benchling::SequenceKind,
         _id: String,
+        processing: collagene_sources::Processing,
     ) -> Result<collagene_core::formats::sequence::ImportReport, collagene_sources::SourceError>
     {
-        self.import(String::new(), None).await
+        self.import(String::new(), None, processing).await
     }
     async fn import(
         &self,
         _: String,
         _: Option<String>,
+        _processing: collagene_sources::Processing,
     ) -> Result<collagene_core::formats::sequence::ImportReport, collagene_sources::SourceError>
     {
         self.calls.fetch_add(1, Ordering::SeqCst);
@@ -1591,6 +1593,7 @@ impl collagene_source_gateway::Backend for FixtureSource {
         &self,
         _: String,
         _: Option<String>,
+        _processing: collagene_sources::Processing,
     ) -> Result<collagene_sources::AddgeneCatalog, collagene_sources::SourceError> {
         panic!("unexpected catalog backend call")
     }
@@ -1599,6 +1602,7 @@ impl collagene_source_gateway::Backend for FixtureSource {
         _: Arc<collagene_sources::AddgeneCatalog>,
         _: u64,
         _: Option<String>,
+        _processing: collagene_sources::Processing,
     ) -> Result<collagene_core::formats::sequence::ImportReport, collagene_sources::SourceError>
     {
         panic!("unexpected selection backend call")

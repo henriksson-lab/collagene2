@@ -289,7 +289,7 @@ pub(super) fn MethodsReview(
     get_query: Callback<usize, Option<Molecule>>,
     source_info: Callback<usize, Option<crate::sources::identity::SourceInfo>>,
     target_info: Memo<TargetContext>,
-    config: RwSignal<MethodsState>,
+    config: crate::cloning::preparation::editor::Editor,
     epoch: RwSignal<u64>,
     on_candidate: Callback<Candidate>,
     on_products: Callback<Vec<Molecule>, Result<(), String>>,
@@ -505,7 +505,10 @@ pub(super) fn MethodsReview(
                 return;
             }
         };
-        config.set(next);
+        if let Err(error) = config.replace(next) {
+            status.set(error);
+            return;
+        }
         gate_suggestions.set(None);
         evidence.set(None);
         status.set("Proposed PCR/digest preparations applied explicitly. Existing-site rows were preserved. Compute method evidence to check actual junctions and the intended target.".into());
@@ -667,7 +670,10 @@ pub(super) fn MethodsReview(
                 return;
             }
         };
-        config.set(updated);
+        if let Err(error) = config.replace(updated) {
+            status.set(error);
+            return;
+        }
         suggestions.set(None);
         gate_suggestions.set(None);
         evidence.set(None);
@@ -1081,11 +1087,11 @@ pub(super) fn MethodsReview(
         <Show when=move||config.get().mode==Mode::GoldenGate&&!disable_plain_primer_design><section class="golden-gate-primer-planner"><h3>"2. Prepare Type IIS fragments"</h3>
             <p class="helper">"Use existing pinned digest fragments, or choose Exact PCR → pinned catalog digest for rows needing new sites. Proposals use each chosen original source region and explicit right fusion. They do not replace existing-site rows or choose a target. This ordered reconstruction does not enumerate every mixture outcome."</p>
             <details class="assembly-primer-settings"><summary>"Type IIS primer design settings"</summary><div class="primer-grid">
-                <label>"Type IIS enzyme"<select aria-label="Golden Gate preparation enzyme" prop:value=move||format!("{:?}",config.with(|c|c.golden_gate.enzyme)) on:change=move|e|config.update(|c|c.golden_gate.enzyme=match event_target_value(&e).as_str(){"BsmBI"=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::BsmBI,"BbsI"=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::BbsI,"SapI"=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::SapI,_=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::BsaI})><option value="BsaI">"BsaI — 4-base fusion"</option><option value="BsmBI">"BsmBI — 4-base fusion"</option><option value="BbsI">"BbsI — 4-base fusion"</option><option value="SapI">"SapI — 3-base fusion"</option></select></label>
-                <label>"Pre-recognition clamp"<input maxlength="12" aria-label="Golden Gate clamp" prop:value=move||config.with(|c|c.golden_gate.clamp.clone()) on:input=move|e|config.update(|c|c.golden_gate.clamp=event_target_value(&e))/></label>
-                <label>"Cleavage spacer"<input maxlength="2" aria-label="Golden Gate spacer" prop:value=move||config.with(|c|c.golden_gate.spacer.clone()) on:input=move|e|config.update(|c|c.golden_gate.spacer=event_target_value(&e))/></label>
-                <label>"Forward annealing length"<input type="number" min="1" max="200" aria-label="Golden Gate forward annealing length" prop:value=move||config.with(|c|c.golden_gate.forward_length.clone()) on:input=move|e|config.update(|c|c.golden_gate.forward_length=event_target_value(&e))/></label>
-                <label>"Reverse annealing length"<input type="number" min="1" max="200" aria-label="Golden Gate reverse annealing length" prop:value=move||config.with(|c|c.golden_gate.reverse_length.clone()) on:input=move|e|config.update(|c|c.golden_gate.reverse_length=event_target_value(&e))/></label>
+                <label>"Type IIS enzyme"<select aria-label="Golden Gate preparation enzyme" prop:value=move||format!("{:?}",config.with(|c|c.golden_gate.enzyme)) on:change=move|e|config.edit(|c|c.golden_gate.enzyme=match event_target_value(&e).as_str(){"BsmBI"=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::BsmBI,"BbsI"=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::BbsI,"SapI"=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::SapI,_=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::BsaI})><option value="BsaI">"BsaI — 4-base fusion"</option><option value="BsmBI">"BsmBI — 4-base fusion"</option><option value="BbsI">"BbsI — 4-base fusion"</option><option value="SapI">"SapI — 3-base fusion"</option></select></label>
+                <label>"Pre-recognition clamp"<input maxlength="12" aria-label="Golden Gate clamp" prop:value=move||config.with(|c|c.golden_gate.clamp.clone()) on:input=move|e|config.edit(|c|c.golden_gate.clamp=event_target_value(&e))/></label>
+                <label>"Cleavage spacer"<input maxlength="2" aria-label="Golden Gate spacer" prop:value=move||config.with(|c|c.golden_gate.spacer.clone()) on:input=move|e|config.edit(|c|c.golden_gate.spacer=event_target_value(&e))/></label>
+                <label>"Forward annealing length"<input type="number" min="1" max="200" aria-label="Golden Gate forward annealing length" prop:value=move||config.with(|c|c.golden_gate.forward_length.clone()) on:input=move|e|config.edit(|c|c.golden_gate.forward_length=event_target_value(&e))/></label>
+                <label>"Reverse annealing length"<input type="number" min="1" max="200" aria-label="Golden Gate reverse annealing length" prop:value=move||config.with(|c|c.golden_gate.reverse_length.clone()) on:input=move|e|config.edit(|c|c.golden_gate.reverse_length=event_target_value(&e))/></label>
             </div>
             <p class="helper">"The clamp and spacer are explicit synthesized DNA. BbsI needs a 2-base spacer; the other listed enzymes need 1. These settings do not establish reagent compatibility, primer thermodynamics or amplification success."</p>
             </details>
@@ -1160,7 +1166,7 @@ pub(super) fn MethodsReview(
             </div>}
         })}
         </section></Show><Show when=move||config.get().mode!=Mode::Tailing><h3>"3. Verify the prepared assembly"</h3><p class="helper">"Review the applied preparation and orientation, then compute method evidence against your independent target. Suggested primers alone do not verify a cloning design."</p></Show>
-        <label class="checkbox-label"><input disabled=fixed_sources type="checkbox" aria-label="Method product circular" prop:checked=move||config.get().circular on:change=move|e|config.update(|c|c.circular=event_target_checked(&e))/>"Circular candidate product"</label><button class="button primary full" disabled=move||busy.get() on:click=move|_|compute.run(())>"Compute method evidence"</button><button class="text-tool" disabled=move||!busy.get() on:click=move|_|{generation.update(|n|*n=n.wrapping_add(1));if let Some(w)=active.get_value(){w.close();}active.set_value(None);busy.set(false);suggestions.set(None);
+        <label class="checkbox-label"><input disabled=fixed_sources type="checkbox" aria-label="Method product circular" prop:checked=move||config.get().circular on:change=move|e|config.edit(|c|c.circular=event_target_checked(&e))/>"Circular candidate product"</label><button class="button primary full" disabled=move||busy.get() on:click=move|_|compute.run(())>"Compute method evidence"</button><button class="text-tool" disabled=move||!busy.get() on:click=move|_|{generation.update(|n|*n=n.wrapping_add(1));if let Some(w)=active.get_value(){w.close();}active.set_value(None);busy.set(false);suggestions.set(None);
         gate_suggestions.set(None);status.set("Method analysis cancelled".into());}>"Cancel method analysis"</button><p class="method-status" role="status">{move||status.get()}</p>
         {move||evidence.get().map(|proof|{
             let current=StoredValue::new(proof.clone());

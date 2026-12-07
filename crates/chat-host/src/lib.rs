@@ -340,6 +340,21 @@ impl Host {
                         serde_json::json!({"message":message,"model":model,"tools_used":tools_used}),
                     ));
                 }
+                if let Response::NativeProposal {
+                    proposal,
+                    model,
+                    tools_used,
+                } = &response
+                {
+                    on_trace(TraceEvent::new(
+                        "workflow_proposal",
+                        serde_json::json!({"name":proposal.name,"bytes":proposal.workflow.len(),"digest":blake3::hash(&proposal.workflow).to_hex().to_string()}),
+                    ));
+                    on_trace(TraceEvent::new(
+                        "native_proposal",
+                        serde_json::json!({"model":model,"tools_used":tools_used,"summary_available":false}),
+                    ));
+                }
                 response
             }
             Err(message) => {

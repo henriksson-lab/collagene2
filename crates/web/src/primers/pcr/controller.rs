@@ -950,7 +950,8 @@ impl PcrController {
 /// Editable primer-pair intent and pending primer/mutagenesis seeds.
 #[derive(Clone, Copy)]
 pub(crate) struct PrimerDesignState {
-    pub(crate) pair_draft: RwSignal<crate::primers::primer_pair_model::PairDraft>,
+    pub(crate) pair_draft:
+        crate::workspace::drafts::State<crate::primers::primer_pair_model::PairDraft>,
     pub(crate) primer_seed: RwSignal<Option<collagene_core::sequence::analysis::Primer>>,
     pub(crate) mutation_seed:
         RwSignal<Option<crate::cloning::methods::mutagenesis::MutationSelection>>,
@@ -958,7 +959,7 @@ pub(crate) struct PrimerDesignState {
 impl PrimerDesignState {
     pub(crate) fn new() -> Self {
         Self {
-            pair_draft: RwSignal::new(crate::primers::primer_pair_model::PairDraft::default()),
+            pair_draft: crate::workspace::drafts::State::new(),
             primer_seed: RwSignal::new(None::<Primer>),
             mutation_seed: RwSignal::new(
                 None::<crate::cloning::methods::mutagenesis::MutationSelection>,
@@ -966,7 +967,7 @@ impl PrimerDesignState {
         }
     }
     pub(crate) fn restore(&self, draft: crate::primers::primer_pair_model::PairDraft) {
-        self.pair_draft.set(draft);
+        self.pair_draft.restore(draft);
         self.primer_seed.set(None);
         self.mutation_seed.set(None);
     }

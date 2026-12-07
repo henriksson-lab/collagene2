@@ -5,7 +5,7 @@ use collagene_core::cloning::assembly::junction_edit::Edit;
 use leptos::prelude::*;
 
 #[component]
-pub fn LiteralIntentEditor(draft: RwSignal<Draft>) -> impl IntoView {
+pub fn LiteralIntentEditor(draft: crate::workspace::drafts::State<Draft>) -> impl IntoView {
     let selected = RwSignal::new(0usize);
     let status = RwSignal::new(String::new());
     let count = move || {
@@ -89,7 +89,10 @@ pub fn LiteralIntentEditor(draft: RwSignal<Draft>) -> impl IntoView {
         }
         match next.validate() {
             Ok(()) => {
-                draft.set(next);
+                if let Err(error) = draft.replace(next) {
+                    status.set(error);
+                    return;
+                }
                 status.set("Intended DNA declaration updated. Review it again, then reconstruct the preparation and verify the physical product.".into());
             }
             Err(error) => status.set(error),

@@ -176,6 +176,7 @@ pub(super) struct Execution<'a, 'scope> {
     ancestry: Option<super::super::ancestry::TraceBuilder>,
     ancestry_error: Option<Error>,
     physical: Vec<Option<TrackedDuplex>>,
+    digest_bands: Vec<Option<DigestBands>>,
     reference_only: Vec<bool>,
     final_golden_gate: Option<crate::cloning::golden_gate::GoldenGateReport>,
     golden_gate_protocol: Vec<(usize, crate::cloning::golden_gate::protocol::Pending)>,
@@ -203,6 +204,7 @@ impl<'a, 'scope> Execution<'a, 'scope> {
             ancestry,
             ancestry_error,
             physical: vec![None; count],
+            digest_bands: (0..count).map(|_| None).collect(),
             reference_only: vec![false; count],
             final_golden_gate: None,
             golden_gate_protocol: Vec::new(),
@@ -558,6 +560,7 @@ impl<'a, 'scope> Execution<'a, 'scope> {
             golden_gate,
             golden_gate_protocol,
             ancestry_error,
+            digest_bands,
         } = attempt;
         if let Some(error) = ancestry_error {
             self.ancestry_error = Some(error);
@@ -666,6 +669,7 @@ impl<'a, 'scope> Execution<'a, 'scope> {
                 self.report.steps[index].state = StepState::Reconstructed;
                 self.report.steps[index].product = Some(product);
                 self.physical[index] = tracked;
+                self.digest_bands[index] = digest_bands;
                 self.reference_only[index] = reference_only;
                 self.mandatory(CheckFinding::new(RuleId::StepCompletion, CheckVerdict::Pass,
                     CheckScope::Step { step_index: index }, "This operation's product was freshly reconstructed at its original step index; physical/reference-only limitations remain separate findings."));
@@ -798,6 +802,7 @@ impl<'a, 'scope> Execution<'a, 'scope> {
         Evaluation {
             report,
             tracked: Vec::new(),
+            digest_bands: Vec::new(),
             trace: ancestry_requested.then_some(Err(Error::TooLarge)),
             golden_gate: None,
         }
@@ -981,6 +986,7 @@ impl<'a, 'scope> Execution<'a, 'scope> {
         Evaluation {
             report: self.report,
             tracked: self.physical,
+            digest_bands: self.digest_bands,
             trace,
             golden_gate: self.final_golden_gate,
         }

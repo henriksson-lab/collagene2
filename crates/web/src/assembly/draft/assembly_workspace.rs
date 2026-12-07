@@ -126,7 +126,7 @@ fn preparation_overview(methods: &MethodsState, index: usize) -> String {
 #[component]
 pub fn AssemblyWorkspace(
     web_mcp: RwSignal<Option<crate::ai::web_mcp_assembly::bridge::Endpoint>>,
-    draft: RwSignal<Draft>,
+    draft: crate::workspace::drafts::State<Draft>,
     previous_draft: RwSignal<Option<Arc<Draft>>>,
     epoch: RwSignal<u64>,
     snapshot: Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>,
@@ -156,22 +156,7 @@ pub fn AssemblyWorkspace(
     let strategy_chosen =
         RwSignal::new(draft.with_untracked(|d| d.slots.iter().any(|s| s.captured.is_some())));
     let identity = Memo::new(move |_| draft.with(Draft::identity));
-    let methods = RwSignal::new(draft.with_untracked(|d| d.methods.clone()));
-    Effect::new(move |_| {
-        let value = draft.with(|d| d.methods.clone());
-        if methods.get_untracked() != value {
-            methods.set(value);
-        }
-    });
-    Effect::new(move |_| {
-        let value = methods.get();
-        if draft.with_untracked(|d| d.methods != value) {
-            draft.update(|d| {
-                d.methods = value;
-                d.sync_rows();
-            });
-        }
-    });
+    let methods = crate::cloning::preparation::editor::Editor::Assembly(draft);
     let frozen = RwSignal::new(None::<Arc<Frozen>>);
     let review_pin = RwSignal::new(None::<crate::ai::web_mcp_assembly::Pin>);
     let source_receipt = RwSignal::new(
@@ -281,7 +266,10 @@ pub fn AssemblyWorkspace(
             });
         match result {
             Ok(next) => {
-                draft.set(next);
+                if let Err(error) = draft.replace(next) {
+                    status.set(error);
+                    return;
+                }
                 status.set("Source region pinned. Review the intended construct and choose its PCR or other explicit preparation.".into());
             }
             Err(error) => status.set(error),
@@ -341,7 +329,10 @@ pub fn AssemblyWorkspace(
         next.sync_rows();
         match next.validate() {
             Ok(()) => {
-                draft.set(next);
+                if let Err(error) = draft.replace(next) {
+                    status.set(error);
+                    return;
+                }
                 status.set("Bottom oligo pinned. Review the independently selected top-strand contribution, then inspect and choose an annealing geometry in preparation.".into());
             }
             Err(error) => status.set(error),
@@ -651,10 +642,9 @@ pub fn AssemblyWorkspace(
             let identity = next.identity();
             let intent = IntendedReference::Junctions(proposal.report.intent().clone());
             let target_revision = intent.target().revision();
-            undo_junction.set(Some((proposal.before.clone(), next.clone())));
-            methods.set(next.methods.clone());
             let input_ids = next.methods.all_input_ids()?;
-            draft.set(next);
+            draft.replace(next.clone())?;
+            undo_junction.set(Some((proposal.before.clone(), next.clone())));
             frozen.set(Some(Arc::new(Frozen {
                 identity,
                 epoch: proposal.epoch,
@@ -677,7 +667,8 @@ pub fn AssemblyWorkspace(
         frozen.set(None);
         status.set("Intended-construct review cancelled.".into());
     });
-    let replace_draft = Callback::new(move |next: Draft| {
+    let replace_draft = Callback::new(move |next: Draft| -> Result<(), String> {
+        draft.replace(next.clone())?;
         generation.update(|g| *g = g.wrapping_add(1));
         if let Some(w) = worker.get_value() {
             w.close();
@@ -688,10 +679,9 @@ pub fn AssemblyWorkspace(
             frozen.set(None);
             undo_junction.set(None);
             strategy_chosen.set(next.slots.iter().any(|s| s.captured.is_some()));
-            methods.set(next.methods.clone());
-            draft.set(next);
             status.set(String::new());
         });
+        Ok(())
     });
     let load_saved = Callback::new(
         move |(before, next): (Draft, Draft)| -> Result<(), String> {
@@ -710,10 +700,8 @@ pub fn AssemblyWorkspace(
             next.validate()?;
             // The source-bound loader already re-attested this declaration in the
             // current workspace. Replacement clears private intent/method receipts.
-            batch(|| {
-                previous_draft.set(Some(Arc::new(before)));
-                replace_draft.run(next);
-            });
+            replace_draft.run(next)?;
+            previous_draft.set(Some(Arc::new(before)));
             Ok(())
         },
     );
@@ -880,7 +868,7 @@ pub fn AssemblyWorkspace(
             apply_attachments=apply_saved_attachments replace_draft=load_saved/>
         <Show when=move||!strategy_chosen.get()>
             <crate::assembly::draft::assembly_strategy_view::AssemblyStrategyPicker group="assembly-strategy" action_label="Start design" initial=draft.with_untracked(|d|d.methods.mode) on_start=Callback::new(move|mode|{
-                draft.update(|d|{
+                draft.edit(|d|{
                     d.methods.mode=mode;
                     d.sync_rows();
                     if mode==Mode::Recombination && d.methods.multisite.is_none(){d.methods.multisite=Some(crate::cloning::methods::multisite_form::Form::default());}
@@ -890,8 +878,8 @@ pub fn AssemblyWorkspace(
         </Show>
         <Show when=move||strategy_chosen.get()>
         <details class="assembly-design-settings"><summary>{move||draft.with(|d|format!("{} · {} · {}",d.name,method_overview(&d.methods),if d.circular{"circular"}else{"linear"}))}</summary>
-        <div class="assembly-draft-settings"><label>"Assembly name"<input maxlength="256" aria-label="Assembly draft name" prop:value=move||draft.with(|d|d.name.clone()) on:input=move|e|draft.update(|d|d.name=event_target_value(&e))/></label><label class="checkbox-label"><input type="checkbox" aria-label="Intended assembly circular" prop:checked=move||draft.with(|d|d.circular) on:change=move|e|draft.update(|d|{d.circular=event_target_checked(&e);d.junction_edits.clear();d.sync_rows();})/>"Circular intended construct"</label></div>
-        <label>"Cloning method"<select aria-label="Ordinary assembly cloning method" disabled=move||workspace_busy.get() prop:value=move||draft.with(|d|match d.methods.mode{Mode::Overlap=>"overlap",Mode::Ligation=>"ligation",Mode::GoldenGate=>"golden_gate",Mode::Recombination=>"multisite",Mode::Tailing=>"tailing"}) on:change=move|e|draft.update(|d|{
+        <div class="assembly-draft-settings"><label>"Assembly name"<input maxlength="256" aria-label="Assembly draft name" prop:value=move||draft.with(|d|d.name.clone()) on:input=move|e|draft.edit(|d|d.name=event_target_value(&e))/></label><label class="checkbox-label"><input type="checkbox" aria-label="Intended assembly circular" prop:checked=move||draft.with(|d|d.circular) on:change=move|e|draft.edit(|d|{d.circular=event_target_checked(&e);d.junction_edits.clear();d.sync_rows();})/>"Circular intended construct"</label></div>
+        <label>"Cloning method"<select aria-label="Ordinary assembly cloning method" disabled=move||workspace_busy.get() prop:value=move||draft.with(|d|match d.methods.mode{Mode::Overlap=>"overlap",Mode::Ligation=>"ligation",Mode::GoldenGate=>"golden_gate",Mode::Recombination=>"multisite",Mode::Tailing=>"tailing"}) on:change=move|e|draft.edit(|d|{
             d.methods.mode=match event_target_value(&e).as_str(){"ligation"=>Mode::Ligation,"golden_gate"=>Mode::GoldenGate,"multisite"=>Mode::Recombination,"tailing"=>Mode::Tailing,_=>Mode::Overlap};
             if d.methods.mode==Mode::Recombination && d.methods.multisite.is_none(){d.methods.multisite=Some(crate::cloning::methods::multisite_form::Form::default());}
             d.sync_rows();
@@ -914,14 +902,14 @@ pub fn AssemblyWorkspace(
                         <label>"Slot label"
                             <input maxlength="80" aria-label=format!("Assembly slot {} label",i+1)
                                 prop:value=move || draft.with(|draft|draft.slots.get(i).map(|slot|slot.label.clone()).unwrap_or_default())
-                                on:input=move |event|draft.update(|draft| {
+                                on:input=move |event|draft.edit(|draft| {
                                     if let Some(slot)=draft.slots.get_mut(i) {slot.label=event_target_value(&event);}
                                 })/>
                         </label>
                         <div class="method-row-actions">
                             <button class="text-tool" disabled=move ||draft.with(|draft|draft.alternatives.is_some()
                                 ||draft.slots.len()<=if draft.methods.mode==Mode::Tailing {2}else {1})
-                                on:click=move |_|draft.update(|draft| {
+                                on:click=move |_|draft.edit(|draft| {
                                     if draft.alternatives.is_none()&&i<draft.slots.len()
                                         &&draft.slots.len()>if draft.methods.mode==Mode::Tailing {2}else {1} {
                                         if let Err(error)=draft.clear_slot_substitutions(i) {status.set(error);return;}
@@ -936,15 +924,15 @@ pub fn AssemblyWorkspace(
                     </details>
             <p>{move||draft.with(|d|d.slots.get(i).map(|s|match s.captured.as_deref(){Some(c)=>format!("{} · {}",c.source.name,crate::assembly::draft::model::selector_label(&s.selector)),None=>"No source fragment set".into()}).unwrap_or_default())}</p>
             <p class="helper"><strong>"Declared preparation: "</strong>{move||draft.with(|d|preparation_overview(&d.methods,i))}</p>
-            <crate::history::run_origin_view::SourceOriginPicker source=Memo::new(move|_|draft.with(|d|d.slots.get(i).and_then(|s|s.captured.as_ref().map(|c|c.source.clone())))) epoch get_workspace=snapshot selected=Memo::new(move|_|draft.with(|d|d.slots.get(i).and_then(|s|s.material_origin.clone()))) on_select=Callback::new(move|pin|{let next=draft.get_untracked().set_material_origin(i,pin)?;draft.set(next);Ok(())})/>
+            <crate::history::run_origin_view::SourceOriginPicker source=Memo::new(move|_|draft.with(|d|d.slots.get(i).and_then(|s|s.captured.as_ref().map(|c|c.source.clone())))) epoch get_workspace=snapshot selected=Memo::new(move|_|draft.with(|d|d.slots.get(i).and_then(|s|s.material_origin.clone()))) on_select=Callback::new(move|pin|{let next=draft.get_untracked().set_material_origin(i,pin)?;draft.replace(next)})/>
             <details class="assembly-source-details"><summary>"Source details"</summary><p class="helper">{move||draft.with(|d|d.slots.get(i).and_then(|s|s.captured.as_ref()).map(|c|format!("Pinned source event {} · revision {}",c.source.binding.event_id,c.source.binding.revision)).unwrap_or_default())}</p></details>
             <p class="helper">{move||{let captured=draft.with(|d|d.slots.get(i).and_then(|s|s.captured.clone()));captured.map(|c|sources.with(|current|if current.iter().any(|s|s.binding==c.source.binding){"Current source version is pinned"}else{"Using the captured source version; current tabs do not replace it"})).unwrap_or("")}}</p>
-            <label class="checkbox-label"><input type="checkbox" aria-label=format!("Reverse assembly slot {}",i+1) disabled=move||draft.with(|d|d.methods.rows.get(i).is_some_and(|row|row.preparation==OverlapPreparation::AnnealedOligos)) prop:checked=move||draft.with(|d|d.slots.get(i).is_some_and(|slot|match &slot.selector{assembly_intent::Selector::ReferenceRange{reverse,..}=>*reverse,assembly_intent::Selector::MaterialStrandRange{strand,..}=>*strand==collagene_core::chemistry::Strand::Bottom})) on:change=move|e|{match draft.get_untracked().orient_fragment(i,event_target_checked(&e)){Ok(next)=>draft.set(next),Err(error)=>status.set(error)}}/>"Reverse source contribution"</label>
+            <label class="checkbox-label"><input type="checkbox" aria-label=format!("Reverse assembly slot {}",i+1) disabled=move||draft.with(|d|d.methods.rows.get(i).is_some_and(|row|row.preparation==OverlapPreparation::AnnealedOligos)) prop:checked=move||draft.with(|d|d.slots.get(i).is_some_and(|slot|match &slot.selector{assembly_intent::Selector::ReferenceRange{reverse,..}=>*reverse,assembly_intent::Selector::MaterialStrandRange{strand,..}=>*strand==collagene_core::chemistry::Strand::Bottom})) on:change=move|e|{if let Err(error)=draft.get_untracked().orient_fragment(i,event_target_checked(&e)).and_then(|next|draft.replace(next)){status.set(error)}}/>"Reverse source contribution"</label>
             <Show when=move||draft.with(|d|d.methods.rows.get(i).is_some_and(|row|row.preparation==OverlapPreparation::AnnealedOligos))><p class="helper">"Swap the ordered oligo roles to reverse a paired insert. This uses the full previous bottom as the new top contribution and resets its neighboring junction declarations. Inspect and select the geometry again."</p><button class="button secondary" on:click=move|_|{
                 let next=draft.with_untracked(|d|d.swap_oligo_roles(i));
-                match next{Ok(next)=>{draft.set(next);status.set("Oligo roles and chemistry swapped; neighboring junction declarations reset. Review the full new top contribution and reconstruct annealing and ligation again.".into());},Err(error)=>status.set(error)}
+                match next.and_then(|next|draft.replace(next)){Ok(())=>{status.set("Oligo roles and chemistry swapped; neighboring junction declarations reset. Review the full new top contribution and reconstruct annealing and ligation again.".into());},Err(error)=>status.set(error)}
             }>"Swap ordered oligo roles"</button></Show>
-            <Show when=move||draft.with(|d|d.slots.get(i).is_some_and(|slot|matches!(&slot.selector,assembly_intent::Selector::MaterialStrandRange{..})))><label class="checkbox-label"><input type="checkbox" aria-label=format!("Reverse prepared fragment {}",i+1) prop:checked=move||draft.with(|d|d.methods.rows.get(i).is_some_and(|row|row.reverse)) on:change=move|event|draft.update(|d|{if let Some(row)=d.methods.rows.get_mut(i){row.reverse=event_target_checked(&event);}})/>"Reverse prepared fragment"</label><p class="helper">"Preparation orientation is separate from the selected source strand. Primer proposals declare their own source frame."</p></Show>
+            <Show when=move||draft.with(|d|d.slots.get(i).is_some_and(|slot|matches!(&slot.selector,assembly_intent::Selector::MaterialStrandRange{..})))><label class="checkbox-label"><input type="checkbox" aria-label=format!("Reverse prepared fragment {}",i+1) prop:checked=move||draft.with(|d|d.methods.rows.get(i).is_some_and(|row|row.reverse)) on:change=move|event|draft.edit(|d|{if let Some(row)=d.methods.rows.get_mut(i){row.reverse=event_target_checked(&event);}})/>"Reverse prepared fragment"</label><p class="helper">"Preparation orientation is separate from the selected source strand. Primer proposals declare their own source frame."</p></Show>
             <div class="method-row-actions"><button class="text-tool" on:click=move|_|{let current=draft.get_untracked();let result=(||->Result<_,String>{let slot=current.slots.get(i).ok_or("Choose a source first")?;let capture=slot.captured.as_ref().ok_or("Pin a source first")?;let review=source_review.get_untracked();let length=slot.selector.length().map_err(|e|e.to_string())?;let regions=crate::assembly::edit::assembly_edit_model::top_regions(&current,i,0,length,review.as_deref())?;Ok(SelectionNavigation{source:capture.source.binding.clone(),regions,description:crate::assembly::draft::model::selector_label(&slot.selector)})})();match result{Ok(nav)=>on_navigate.run(nav),Err(error)=>status.set(error)}}>"View source region"</button></div>
         </article></Show>}/></div>
         <details class="assembly-library-options"><summary>"Source alternatives / library"</summary><crate::assembly::draft::assembly_alternatives_view::AssemblyAlternativesView draft epoch/></details>
@@ -957,7 +945,7 @@ pub fn AssemblyWorkspace(
                 {held.0.changes().iter().map(|change|view!{<pre>{change.description()}</pre>}).collect_view()}
                 <button class="button secondary" disabled=move||busy.get()||workspace_busy.get() on:click=move|_|{
                     let result=draft.with_untracked(|draft|apply.0.apply(draft,epoch.get_untracked()));
-                    match result {Ok(next)=>{draft.set(next);design_proposal.set(None);review_intent.run(());},Err(error)=>status.set(error)}
+                    match result.and_then(|next|draft.replace(next)) {Ok(())=>{design_proposal.set(None);review_intent.run(());},Err(error)=>status.set(error)}
                 }>"Apply declarations and review intended construct"</button>
                 <button class="text-tool" on:click=move|_|design_proposal.set(None)>"Discard proposal"</button>
             </section>}
@@ -973,7 +961,7 @@ pub fn AssemblyWorkspace(
                 let current=draft.get_untracked();
                 if !current.same_declaration(&applied){status.set("Undo is available only before further draft changes. Your later changes were preserved.".into());return;}
                 if current.active_slot<previous.slots.len(){previous.active_slot=current.active_slot;}
-                methods.set(previous.methods.clone());draft.set(previous);frozen.set(None);undo_junction.set(None);status.set("Previous assembly draft restored. Review its intent and recompute evidence; no positive result was restored.".into());
+                if let Err(error)=draft.replace(previous.clone()){status.set(error);return;}frozen.set(None);undo_junction.set(None);status.set("Previous assembly draft restored. Review its intent and recompute evidence; no positive result was restored.".into());
             }
         }>"Undo applied junction edit"</button></Show>
         <Show when=move||undo_junction.with(|undo|undo.as_ref().is_some_and(|(_,applied)|!draft.get().same_declaration(applied)))><p class="helper">"Undo available before further draft changes. Later source, primer or design edits are preserved."</p></Show>
@@ -1010,8 +998,8 @@ fn intended_window(molecule: &Molecule, boundary: usize) -> String {
 #[component]
 fn FrozenWorkspace(
     bound: Arc<Frozen>,
-    draft: RwSignal<Draft>,
-    methods: RwSignal<MethodsState>,
+    draft: crate::workspace::drafts::State<Draft>,
+    methods: crate::cloning::preparation::editor::Editor,
     epoch: RwSignal<u64>,
     snapshot: Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>,
     workspace_busy: RwSignal<bool>,
@@ -1027,7 +1015,7 @@ fn FrozenWorkspace(
     let junction = RwSignal::new(0usize);
     let active_preparation = Memo::new(move |_| draft.with(|d| d.active_slot));
     let edit_preparation = Callback::new(move |row: usize| {
-        draft.update(|d| {
+        draft.edit(|d| {
             if row < d.slots.len() {
                 d.active_slot = row;
             }
@@ -1135,7 +1123,7 @@ fn FrozenWorkspace(
                 })
             })
         }) {
-            draft.update(|d| d.active_slot = i);
+            draft.edit(|d| d.active_slot = i);
             on_navigate.run(nav);
         }
     });
@@ -1169,7 +1157,7 @@ fn FrozenWorkspace(
                 description: crate::assembly::draft::model::selector_label(&region.selector),
             })
         })?;
-        draft.update(|d| d.active_slot = row);
+        draft.edit(|d| d.active_slot = row);
         on_navigate.run(nav);
         Ok(())
     });
@@ -1199,9 +1187,8 @@ fn FrozenWorkspace(
                     "The proposed PCR oligos changed the independently reviewed construct.".into(),
                 );
             }
+            draft.replace(next.clone())?;
             batch(|| {
-                methods.set(next.methods.clone());
-                draft.set(next);
                 status.set(format!("Suggested PCR preparations applied to {count} contributions. Reconstruct the complete assembly against the unchanged intended reference."));
             });
             Ok(())
@@ -1223,9 +1210,8 @@ fn FrozenWorkspace(
                     "Primer proposal changed the independently reviewed source declaration.".into(),
                 );
             }
+            draft.replace(next.clone())?;
             batch(|| {
-                methods.set(next.methods.clone());
-                draft.set(next);
                 status.set(format!("Overlap-extension primers applied to fragment {}. Reconstruct the complete assembly against the unchanged intended reference.", index + 1));
             });
             Ok(())
@@ -1443,7 +1429,7 @@ struct JunctionProposal {
 }
 #[component]
 fn JunctionEditor(
-    draft: RwSignal<Draft>,
+    draft: crate::workspace::drafts::State<Draft>,
     epoch: RwSignal<u64>,
     on_apply: Callback<Arc<JunctionProposal>, Result<(), String>>,
 ) -> impl IntoView {
@@ -1920,11 +1906,11 @@ fn JunctionEditor(
         </Show>
         <Show when=move||draft.with(|d|d.methods.mode==Mode::GoldenGate)>
             <h4>"Golden Gate junction preparation"</h4><p class="helper">"Checked rows receive PCR-added Type IIS sites and the literal junction insert. Internal outgoing fusion bases come from the next adjusted source core; no overlap Tm or homology-length setting is used. Retained rows keep their exact digest/primer/end-treatment choices."</p>
-            <div class="primer-grid"><label>"Type IIS enzyme"<select aria-label="Junction Type IIS enzyme" prop:value=move||format!("{:?}",draft.with(|d|d.methods.golden_gate.enzyme)) on:change=move|e|draft.update(|d|d.methods.golden_gate.enzyme=match event_target_value(&e).as_str(){"BsmBI"=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::BsmBI,"BbsI"=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::BbsI,"SapI"=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::SapI,_=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::BsaI})><option value="BsaI">"BsaI · 4-base fusion"</option><option value="BsmBI">"BsmBI · 4-base fusion"</option><option value="BbsI">"BbsI · 4-base fusion"</option><option value="SapI">"SapI · 3-base fusion"</option></select></label>
-            <label>"Pre-recognition clamp"<input maxlength="12" aria-label="Junction Golden Gate clamp" prop:value=move||draft.with(|d|d.methods.golden_gate.clamp.clone()) on:input=move|e|draft.update(|d|d.methods.golden_gate.clamp=event_target_value(&e))/></label><label>"Cleavage spacer"<input maxlength="2" aria-label="Junction Golden Gate spacer" prop:value=move||draft.with(|d|d.methods.golden_gate.spacer.clone()) on:input=move|e|draft.update(|d|d.methods.golden_gate.spacer=event_target_value(&e))/></label>
-            <label>"Forward annealing length"<input type="number" min="1" max="200" aria-label="Junction Golden Gate forward length" prop:value=move||draft.with(|d|d.methods.golden_gate.forward_length.clone()) on:input=move|e|draft.update(|d|d.methods.golden_gate.forward_length=event_target_value(&e))/></label><label>"Reverse annealing length"<input type="number" min="1" max="200" aria-label="Junction Golden Gate reverse length" prop:value=move||draft.with(|d|d.methods.golden_gate.reverse_length.clone()) on:input=move|e|draft.update(|d|d.methods.golden_gate.reverse_length=event_target_value(&e))/></label></div>
-            <Show when=move||draft.with(|d|!d.circular)&&regenerate.with(|selected|selected.last()==Some(&true))><label>"Terminal right fusion (assembly direction, 5′→3′)"<input maxlength="4" aria-label="Junction Golden Gate terminal fusion" prop:value=move||draft.with(|d|d.methods.rows.last().map(|row|row.right_fusion.clone()).unwrap_or_default()) on:input=move|e|draft.update(|d|if let Some(row)=d.methods.rows.last_mut(){row.right_fusion=event_target_value(&e)})/></label><p class="helper">"A selected terminal linear fragment requires this explicit fusion DNA (3 bases for SapI; 4 for the other listed enzymes). It is not filled from the intended target."</p></Show>
-            <label class="checkbox-label"><input type="checkbox" aria-label="Junction Golden Gate allow retained nicks" prop:checked=move||draft.with(|d|d.methods.allow_nicked) on:change=move|e|draft.update(|d|d.methods.allow_nicked=event_target_checked(&e))/>"Allow explicitly retained nicks"</label><p class="helper">"Set the clamp, spacer and terminal fusion before previewing."</p>
+            <div class="primer-grid"><label>"Type IIS enzyme"<select aria-label="Junction Type IIS enzyme" prop:value=move||format!("{:?}",draft.with(|d|d.methods.golden_gate.enzyme)) on:change=move|e|draft.edit(|d|d.methods.golden_gate.enzyme=match event_target_value(&e).as_str(){"BsmBI"=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::BsmBI,"BbsI"=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::BbsI,"SapI"=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::SapI,_=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::BsaI})><option value="BsaI">"BsaI · 4-base fusion"</option><option value="BsmBI">"BsmBI · 4-base fusion"</option><option value="BbsI">"BbsI · 4-base fusion"</option><option value="SapI">"SapI · 3-base fusion"</option></select></label>
+            <label>"Pre-recognition clamp"<input maxlength="12" aria-label="Junction Golden Gate clamp" prop:value=move||draft.with(|d|d.methods.golden_gate.clamp.clone()) on:input=move|e|draft.edit(|d|d.methods.golden_gate.clamp=event_target_value(&e))/></label><label>"Cleavage spacer"<input maxlength="2" aria-label="Junction Golden Gate spacer" prop:value=move||draft.with(|d|d.methods.golden_gate.spacer.clone()) on:input=move|e|draft.edit(|d|d.methods.golden_gate.spacer=event_target_value(&e))/></label>
+            <label>"Forward annealing length"<input type="number" min="1" max="200" aria-label="Junction Golden Gate forward length" prop:value=move||draft.with(|d|d.methods.golden_gate.forward_length.clone()) on:input=move|e|draft.edit(|d|d.methods.golden_gate.forward_length=event_target_value(&e))/></label><label>"Reverse annealing length"<input type="number" min="1" max="200" aria-label="Junction Golden Gate reverse length" prop:value=move||draft.with(|d|d.methods.golden_gate.reverse_length.clone()) on:input=move|e|draft.edit(|d|d.methods.golden_gate.reverse_length=event_target_value(&e))/></label></div>
+            <Show when=move||draft.with(|d|!d.circular)&&regenerate.with(|selected|selected.last()==Some(&true))><label>"Terminal right fusion (assembly direction, 5′→3′)"<input maxlength="4" aria-label="Junction Golden Gate terminal fusion" prop:value=move||draft.with(|d|d.methods.rows.last().map(|row|row.right_fusion.clone()).unwrap_or_default()) on:input=move|e|draft.edit(|d|if let Some(row)=d.methods.rows.last_mut(){row.right_fusion=event_target_value(&e)})/></label><p class="helper">"A selected terminal linear fragment requires this explicit fusion DNA (3 bases for SapI; 4 for the other listed enzymes). It is not filled from the intended target."</p></Show>
+            <label class="checkbox-label"><input type="checkbox" aria-label="Junction Golden Gate allow retained nicks" prop:checked=move||draft.with(|d|d.methods.allow_nicked) on:change=move|e|draft.edit(|d|d.methods.allow_nicked=event_target_checked(&e))/>"Allow explicitly retained nicks"</label><p class="helper">"Set the clamp, spacer and terminal fusion before previewing."</p>
         </Show>
         <Show when=move||unstaged.get()><p class="helper">"Set the proposed junction edit before previewing, so the changed trim and inserted bases are included."</p></Show>
         <button class="button primary" disabled=move||pending.get()||unstaged.get()||draft.with(|d|!matches!(d.methods.mode,Mode::Overlap|Mode::GoldenGate)) on:click=move|_|preview.run(())>"Preview edited construct and PCR primers"</button>
@@ -1954,7 +1940,7 @@ fn junction_primers(report: &JunctionReport) -> AnyView {
 
 #[component]
 fn ActualStrandSource(
-    draft: RwSignal<Draft>,
+    draft: crate::workspace::drafts::State<Draft>,
     source_review: Memo<Option<Arc<crate::assembly::edit::assembly_edit_model::SourceReview>>>,
 ) -> impl IntoView {
     let page = RwSignal::new(0usize);

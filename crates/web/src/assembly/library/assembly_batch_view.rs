@@ -57,7 +57,7 @@ fn row_id(row: &RowRequest) -> &str {
 
 #[component]
 pub fn AssemblyBatchView(
-    draft: RwSignal<Draft>,
+    draft: crate::workspace::drafts::State<Draft>,
     epoch: RwSignal<u64>,
     snapshot: Callback<(), Result<Workspace, String>>,
     validate: Callback<Workspace, Result<(), String>>,
@@ -458,7 +458,7 @@ pub fn AssemblyBatchView(
             if draft.get_untracked() != before {
                 return Err("The current assembly changed; choose the result again.".into());
             }
-            draft.set(next);
+            draft.replace(next)?;
             Ok(())
         })();
         status.set(match result {

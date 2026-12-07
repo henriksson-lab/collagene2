@@ -5,7 +5,7 @@ use leptos::prelude::*;
 
 #[component]
 pub(crate) fn Contexts(
-    draft: RwSignal<Draft>,
+    draft: crate::workspace::drafts::State<Draft>,
     locked: Memo<bool>,
     review_index: RwSignal<usize>,
     catalogue: StoredValue<Result<Vec<ProfileSummary>, String>>,
@@ -31,7 +31,7 @@ pub(crate) fn Contexts(
                                 .and_then(|s| s.reviews.get(review_index.get()))
                                 .and_then(|r| r.contexts.get(index))
                                     .map(|c| c.class_id.clone()).unwrap_or_default())
-                            on:change = move |e| draft.update(|d| if let Some(c) = d.methods.standard.as_mut()
+                            on:change = move |e| draft.edit(|d| if let Some(c) = d.methods.standard.as_mut()
                                 .and_then(|s| s.reviews.get_mut(review_index.get_untracked()))
                                 .and_then(|r| r.contexts.get_mut(index)) {
                                     c.class_id = event_target_value(&e);
@@ -55,7 +55,7 @@ pub(crate) fn Contexts(
                                 .and_then(|s| s.reviews.get(review_index.get()))
                                 .and_then(|r| r.contexts.get(index))
                                     .map(|c| c.view_id.clone()).unwrap_or_default())
-                            on:change = move |e| draft.update(|d| if let Some(c) = d.methods.standard.as_mut()
+                            on:change = move |e| draft.edit(|d| if let Some(c) = d.methods.standard.as_mut()
                                 .and_then(|s| s.reviews.get_mut(review_index.get_untracked()))
                                 .and_then(|r| r.contexts.get_mut(index)) {
                                     c.view_id = event_target_value(&e);
@@ -83,7 +83,7 @@ pub(crate) fn Contexts(
                         prop:checked = move || draft.with(|d| d.methods.standard.as_ref()
                             .and_then(|s| s.reviews.get(review_index.get()))
                             .and_then(|r| r.contexts.get(index)).is_some_and(|c| c.whole_axis))
-                        on:change = move |e| draft.update(|d| if let Some(c) = d.methods.standard.as_mut()
+                        on:change = move |e| draft.edit(|d| if let Some(c) = d.methods.standard.as_mut()
                             .and_then(|s| s.reviews.get_mut(review_index.get_untracked()))
                             .and_then(|r| r.contexts.get_mut(index)) {
                                 c.whole_axis = event_target_checked(&e);
@@ -101,7 +101,7 @@ pub(crate) fn Contexts(
                                 .and_then(|s| s.reviews.get(review_index.get()))
                                 .and_then(|r| r.contexts.get(index))
                                     .map(|c| if start {c.start.clone()} else {c.length.clone()}).unwrap_or_default())
-                            on:input = move |e| draft.update(|d| if let Some(c) = d.methods.standard.as_mut()
+                            on:input = move |e| draft.edit(|d| if let Some(c) = d.methods.standard.as_mut()
                                 .and_then(|s| s.reviews.get_mut(review_index.get_untracked()))
                                 .and_then(|r| r.contexts.get_mut(index)) {if start {c.start = event_target_value(&e)} else {c.length = event_target_value(&e)}})/>
                         </label>
@@ -110,7 +110,7 @@ pub(crate) fn Contexts(
                         prop:checked = move || draft.with(|d| d.methods.standard.as_ref()
                             .and_then(|s| s.reviews.get(review_index.get()))
                             .and_then(|r| r.contexts.get(index)).is_some_and(|c| c.reverse))
-                        on:change = move |e| draft.update(|d| if let Some(c) = d.methods.standard.as_mut()
+                        on:change = move |e| draft.edit(|d| if let Some(c) = d.methods.standard.as_mut()
                             .and_then(|s| s.reviews.get_mut(review_index.get_untracked()))
                             .and_then(|r| r.contexts.get_mut(index)) {
                                 c.reverse = event_target_checked(&e);
@@ -120,7 +120,7 @@ pub(crate) fn Contexts(
                         prop:value = move || draft.with(|d| d.methods.standard.as_ref()
                             .and_then(|s| s.reviews.get(review_index.get()))
                             .and_then(|r| r.contexts.get(index)).map(|c| c.members.join(", ")).unwrap_or_default())
-                        on:input = move |e| draft.update(|d| if let Some(c) = d.methods.standard.as_mut()
+                        on:input = move |e| draft.edit(|d| if let Some(c) = d.methods.standard.as_mut()
                             .and_then(|s| s.reviews.get_mut(review_index.get_untracked()))
                             .and_then(|r| r.contexts.get_mut(index)) {
                                 c.members = event_target_value(&e).split(',')
@@ -129,7 +129,7 @@ pub(crate) fn Contexts(
                                     .map(str::to_owned)
                                     .collect();
                             })/>
-                    <button class = "text-tool" disabled = move || locked.get() on:click = move |_| draft.update(|d| {
+                    <button class = "text-tool" disabled = move || locked.get() on:click = move |_| draft.edit(|d| {
                             if let Some(r) = d.methods.standard.as_mut()
                                 .and_then(|s| s.reviews.get_mut(review_index.get_untracked())) {
                                     if index<r.contexts.len() {
@@ -139,7 +139,7 @@ pub(crate) fn Contexts(
                         })>"Remove context"</button>
                 </details>
                     }/>
-            <button class = "text-tool" disabled = move || locked.get() on:click = move |_| draft.update(|d| {
+            <button class = "text-tool" disabled = move || locked.get() on:click = move |_| draft.edit(|d| {
                 if let Some(r) = d.methods.standard.as_mut().and_then(|s| s.reviews.get_mut(review_index.get_untracked())) {
                     if r.contexts.len() < 16 {
                         r.contexts.push(ContextRow {
@@ -290,7 +290,7 @@ pub(crate) fn Contexts(
                     });
                     match result {
                         Err(error) => status.set(error),
-                        Ok((binding, view)) => draft.update(|draft| {
+                        Ok((binding, view)) => draft.edit(|draft| {
                             if let Some(review) = draft.methods.standard.as_mut()
                                 .and_then(|standard| standard.reviews.get_mut(review_index.get_untracked()))
                             {
@@ -307,7 +307,7 @@ pub(crate) fn Contexts(
                     .and_then(|s| s.reviews.get(review_index.get()))
                     .map(|r|
                     r.prior_bindings.iter().map(|p| view! {<p> {format!("{} → {} · selected path {} · {:?}", p.requirement_id, p.consumer_item_id, p.producer_index + 1, p.producer)}</p>}).collect_view()))}
-                <button class = "text-tool" disabled = move || locked.get() on:click = move |_| draft.update(|d|
+                <button class = "text-tool" disabled = move || locked.get() on:click = move |_| draft.edit(|d|
                     if let Some(r) = d.methods.standard.as_mut().and_then(|s| s.reviews.get_mut(review_index.get_untracked())) {
                         r.prior_bindings.clear();
                         r.retained_views.clear();

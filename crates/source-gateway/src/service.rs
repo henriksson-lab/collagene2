@@ -211,22 +211,26 @@ pub trait Backend: Send + Sync + 'static {
         client: Arc<collagene_sources::benchling::SequenceClient>,
         kind: collagene_sources::benchling::SequenceKind,
         id: String,
+        processing: collagene_sources::Processing,
     ) -> impl Future<Output = Result<ImportReport, SourceError>> + Send;
     fn import(
         &self,
         source: String,
         token: Option<String>,
+        processing: collagene_sources::Processing,
     ) -> impl Future<Output = Result<ImportReport, SourceError>> + Send;
     fn catalog(
         &self,
         source: String,
         token: Option<String>,
+        processing: collagene_sources::Processing,
     ) -> impl Future<Output = Result<AddgeneCatalog, SourceError>> + Send;
     fn selection(
         &self,
         catalog: Arc<AddgeneCatalog>,
         id: u64,
         token: Option<String>,
+        processing: collagene_sources::Processing,
     ) -> impl Future<Output = Result<ImportReport, SourceError>> + Send;
 }
 #[derive(Default)]
@@ -244,30 +248,36 @@ impl Backend for NativeBackend {
         client: Arc<collagene_sources::benchling::SequenceClient>,
         kind: collagene_sources::benchling::SequenceKind,
         id: String,
+        processing: collagene_sources::Processing,
     ) -> Result<ImportReport, SourceError> {
-        client.import(kind, &id).await
+        client.import(kind, &id, processing).await
     }
     async fn import(
         &self,
         source: String,
         token: Option<String>,
+        processing: collagene_sources::Processing,
     ) -> Result<ImportReport, SourceError> {
-        client(token)?.import_url(&source).await
+        client(token)?.import_url(&source, processing).await
     }
     async fn catalog(
         &self,
         source: String,
         token: Option<String>,
+        processing: collagene_sources::Processing,
     ) -> Result<AddgeneCatalog, SourceError> {
-        client(token)?.addgene_catalog(&source).await
+        client(token)?.addgene_catalog(&source, processing).await
     }
     async fn selection(
         &self,
         catalog: Arc<AddgeneCatalog>,
         id: u64,
         token: Option<String>,
+        processing: collagene_sources::Processing,
     ) -> Result<ImportReport, SourceError> {
-        client(token)?.import_addgene_selection(&catalog, id).await
+        client(token)?
+            .import_addgene_selection(&catalog, id, processing)
+            .await
     }
 }
 type Owner = [u8; 32];
@@ -369,6 +379,47 @@ enum Finished {
     Import(ImportReport),
     Catalog(AddgeneCatalog),
 }
+impl Finished {
+    fn checked(self) -> Result<Self, Failure> {
+        match &self {
+            Self::Import(report) => {
+                if report.molecules.len() != 1
+                    || report.warnings.len() > 2048
+                    || report.warnings.iter().any(|w| w.len() > 16384)
+                {
+                    return Err(Failure::new(
+                        ErrorCode::TooLarge,
+                        "Source import result exceeds gateway limits.",
+                    ));
+                }
+                collagene_model::bounds::model_preflight(
+                    &report.molecules.iter().collect::<Vec<_>>(),
+                )
+                .map_err(|_| {
+                    Failure::new(
+                        ErrorCode::TooLarge,
+                        "Source import result exceeds gateway limits.",
+                    )
+                })?;
+                report.molecules[0].validate().map_err(|_| {
+                    Failure::new(
+                        ErrorCode::Provider,
+                        "The imported source document is invalid.",
+                    )
+                })?;
+            }
+            Self::Catalog(catalog) => {
+                if catalog.choices().len() > 1000 {
+                    return Err(Failure::new(
+                        ErrorCode::TooLarge,
+                        "Source catalog exceeds gateway limits.",
+                    ));
+                }
+            }
+        }
+        Ok(self)
+    }
+}
 fn invalid() -> Failure {
     Failure::new(
         ErrorCode::InvalidRequest,
@@ -395,6 +446,7 @@ fn provider(error: SourceError) -> Failure {
     let code = match &error {
         SourceError::TooLarge => ErrorCode::TooLarge,
         SourceError::Timeout => ErrorCode::Timeout,
+        SourceError::ProcessingFailed => ErrorCode::Internal,
         _ => ErrorCode::Provider,
     };
     // SourceError has intentionally sanitized messages; it never embeds a URL,
@@ -635,39 +687,48 @@ impl<B: Backend> Gateway<B> {
         let backend = self.inner.backend.clone();
         let started = Instant::now();
         let mut task = AbortOnDrop(runtime.spawn(async move {
-            // Cancellation drops network/rate-wait futures. A native parser that
-            // is already executing synchronously finishes within its own bounded
-            // input limits; its permit is not released early by HTTP cancellation.
-            let _permit = permit;
-            match work {
+            // Cancellation drops I/O immediately. Already-started CPU work
+            // retains this shared lease until its blocking closure actually ends.
+            let processing = collagene_sources::Processing::new(permit);
+            let finished = match work {
                 Work::Benchling { read, kind, id } => {
                     let crate::connections::Read { client, revoked } = read;
                     tokio::select! {
                         biased;
                         _ = revoked.cancelled() => Err(SourceError::DownloadFailed),
-                        result = backend.benchling(client, kind, id) => result.map(Finished::Import),
+                        result = backend.benchling(client, kind, id, processing.clone()) => result.map(Finished::Import),
                     }
                 }
                 Work::Import { source, token } => {
-                    backend.import(source, token).await.map(Finished::Import)
+                    backend
+                        .import(source, token, processing.clone())
+                        .await
+                        .map(Finished::Import)
                 }
                 Work::Catalog { source, token } => {
-                    backend.catalog(source, token).await.map(Finished::Catalog)
+                    backend
+                        .catalog(source, token, processing.clone())
+                        .await
+                        .map(Finished::Catalog)
                 }
                 Work::Select { catalog, id, token } => backend
-                    .selection(catalog, id, token)
+                    .selection(catalog, id, token, processing.clone())
                     .await
                     .map(Finished::Import),
             }
+            .map_err(provider)?;
+            processing
+                .run(move || finished.checked())
+                .await
+                .map_err(provider)?
         }));
         let finished = tokio::select! {
-            result=&mut task.0=>result.map_err(|_|internal())?.map_err(provider)?,
+            result=&mut task.0=>result.map_err(|_|internal())??,
             _=cancellation.cancelled()=>return Err(Failure::new(ErrorCode::Canceled,"Source request canceled.")),
             _=external.cancelled()=>return Err(Failure::new(ErrorCode::Canceled,"Source request canceled.")),
             _=tokio::time::sleep(self.inner.config.limits.request_timeout)=>return Err(Failure::new(ErrorCode::Timeout,"Source request exceeded the gateway deadline.")),
         };
-        // Tokio deadlines cannot preempt synchronous parsing. Even if both the
-        // native result and timer became ready before this task was scheduled,
+        // Even if the native result and timer are both ready when scheduled,
         // a late result must not be reported as an on-time successful import.
         if started.elapsed() > self.inner.config.limits.request_timeout {
             return Err(Failure::new(
@@ -686,40 +747,8 @@ impl<B: Backend> Gateway<B> {
             self.inner.connections.read(access, connection)?;
         }
         match finished {
-            Finished::Import(report) => {
-                if report.molecules.len() != 1
-                    || report.warnings.len() > 2048
-                    || report.warnings.iter().any(|w| w.len() > 16384)
-                {
-                    return Err(Failure::new(
-                        ErrorCode::TooLarge,
-                        "Source import result exceeds gateway limits.",
-                    ));
-                }
-                collagene_model::bounds::model_preflight(
-                    &report.molecules.iter().collect::<Vec<_>>(),
-                )
-                .map_err(|_| {
-                    Failure::new(
-                        ErrorCode::TooLarge,
-                        "Source import result exceeds gateway limits.",
-                    )
-                })?;
-                report.molecules[0].validate().map_err(|_| {
-                    Failure::new(
-                        ErrorCode::Provider,
-                        "The imported source document is invalid.",
-                    )
-                })?;
-                Ok(Output::Imported(report))
-            }
+            Finished::Import(report) => Ok(Output::Imported(report)),
             Finished::Catalog(catalog) => {
-                if catalog.choices().len() > 1000 {
-                    return Err(Failure::new(
-                        ErrorCode::TooLarge,
-                        "Source catalog exceeds gateway limits.",
-                    ));
-                }
                 let mut handle = [0; 32];
                 getrandom::fill(&mut handle).map_err(|_| internal())?;
                 let summary = wire::Catalog {
@@ -803,6 +832,7 @@ mod tests {
             _client: Arc<collagene_sources::benchling::SequenceClient>,
             _kind: collagene_sources::benchling::SequenceKind,
             _id: String,
+            _processing: collagene_sources::Processing,
         ) -> Result<ImportReport, SourceError> {
             Err(SourceError::InvalidSource)
         }
@@ -810,6 +840,7 @@ mod tests {
             &self,
             _source: String,
             _token: Option<String>,
+            _processing: collagene_sources::Processing,
         ) -> Result<ImportReport, SourceError> {
             Ok(ImportReport {
                 sources: Default::default(),
@@ -823,6 +854,7 @@ mod tests {
             &self,
             _source: String,
             token: Option<String>,
+            _processing: collagene_sources::Processing,
         ) -> Result<AddgeneCatalog, SourceError> {
             assert_eq!(token.as_deref(), Some("PRIVATE_SOURCE_TOKEN"));
             self.catalog_calls.fetch_add(1, Ordering::Relaxed);
@@ -833,6 +865,7 @@ mod tests {
             catalog: Arc<AddgeneCatalog>,
             id: u64,
             token: Option<String>,
+            _processing: collagene_sources::Processing,
         ) -> Result<ImportReport, SourceError> {
             assert_eq!(token.as_deref(), Some("PRIVATE_SOURCE_TOKEN"));
             self.selection_calls.fetch_add(1, Ordering::Relaxed);
@@ -960,6 +993,7 @@ mod tests {
     struct Blocking {
         started: tokio::sync::Notify,
         active: Arc<AtomicUsize>,
+        cpu: Mutex<Option<std::sync::mpsc::Receiver<()>>>,
     }
     struct Activity(Arc<AtomicUsize>);
     impl Drop for Activity {
@@ -973,6 +1007,7 @@ mod tests {
             _client: Arc<collagene_sources::benchling::SequenceClient>,
             _kind: collagene_sources::benchling::SequenceKind,
             _id: String,
+            _processing: collagene_sources::Processing,
         ) -> Result<ImportReport, SourceError> {
             Err(SourceError::InvalidSource)
         }
@@ -980,16 +1015,32 @@ mod tests {
             &self,
             _source: String,
             _token: Option<String>,
+            processing: collagene_sources::Processing,
         ) -> Result<ImportReport, SourceError> {
             self.active.fetch_add(1, Ordering::Relaxed);
-            let _active = Activity(self.active.clone());
-            self.started.notify_one();
-            std::future::pending().await
+            let active = Activity(self.active.clone());
+            let blocked = self.cpu.lock().unwrap().take();
+            if let Some(blocked) = blocked {
+                let backend = self.clone();
+                processing
+                    .run(move || {
+                        let _active = active;
+                        backend.started.notify_one();
+                        blocked.recv_timeout(Duration::from_secs(5)).unwrap();
+                        Err(SourceError::InvalidSequenceData)
+                    })
+                    .await?
+            } else {
+                let _active = active;
+                self.started.notify_one();
+                std::future::pending().await
+            }
         }
         async fn catalog(
             &self,
             _source: String,
             _token: Option<String>,
+            _processing: collagene_sources::Processing,
         ) -> Result<AddgeneCatalog, SourceError> {
             Err(SourceError::InvalidSource)
         }
@@ -998,6 +1049,7 @@ mod tests {
             _catalog: Arc<AddgeneCatalog>,
             _id: u64,
             _token: Option<String>,
+            _processing: collagene_sources::Processing,
         ) -> Result<ImportReport, SourceError> {
             Err(SourceError::InvalidSource)
         }
@@ -1007,6 +1059,7 @@ mod tests {
         let backend = Arc::new(Blocking {
             started: tokio::sync::Notify::new(),
             active: Arc::new(AtomicUsize::new(0)),
+            cpu: Mutex::new(None),
         });
         let config = Config::default()
             .with_limits(Limits {
@@ -1083,6 +1136,78 @@ mod tests {
         .await
         .unwrap();
     }
+    #[tokio::test(flavor = "current_thread")]
+    async fn canceled_cpu_import_stays_busy_until_processing_really_finishes() {
+        let (release, blocked) = std::sync::mpsc::channel();
+        let backend = Arc::new(Blocking {
+            started: tokio::sync::Notify::new(),
+            active: Arc::new(AtomicUsize::new(0)),
+            cpu: Mutex::new(Some(blocked)),
+        });
+        let config = Config::default()
+            .with_limits(Limits {
+                concurrent_imports: 1,
+                ..Limits::default()
+            })
+            .unwrap();
+        let gateway = Gateway::with_backend(config, backend.clone());
+        let running = gateway.clone();
+        let external = Cancellation::default();
+        let cancel = external.clone();
+        let task = tokio::spawn(async move {
+            running
+                .execute(
+                    request(
+                        7,
+                        1,
+                        Operation::Import {
+                            source: "AB000263.1".into(),
+                            addgene_token: None,
+                        },
+                    ),
+                    None,
+                    external,
+                )
+                .await
+        });
+        tokio::time::timeout(Duration::from_secs(2), backend.started.notified())
+            .await
+            .unwrap();
+        // This current-thread task is a heartbeat while the CPU closure waits.
+        cancel.cancel();
+        let response = tokio::time::timeout(Duration::from_secs(1), task)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(response.result.unwrap_err().code, ErrorCode::Canceled);
+        assert_eq!(backend.active.load(Ordering::Relaxed), 1);
+        let busy = gateway
+            .execute(
+                request(
+                    7,
+                    2,
+                    Operation::Import {
+                        source: "AB000263.1".into(),
+                        addgene_token: None,
+                    },
+                ),
+                None,
+                Cancellation::default(),
+            )
+            .await;
+        assert_eq!(busy.result.unwrap_err().code, ErrorCode::Busy);
+        release.send(()).unwrap();
+        let permit = tokio::time::timeout(
+            Duration::from_secs(2),
+            gateway.inner.permits.clone().acquire_owned(),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(backend.active.load(Ordering::Relaxed), 0);
+        drop(permit);
+    }
+
     #[test]
     fn remote_listener_requires_explicit_token_and_https_host_policy() {
         let remote = "0.0.0.0:8084".parse().unwrap();

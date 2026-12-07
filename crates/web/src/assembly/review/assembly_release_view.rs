@@ -59,7 +59,7 @@ struct Bound {
 #[component]
 pub fn AssemblyReleaseView(
     batch_hash: String,
-    draft: RwSignal<Draft>,
+    draft: crate::workspace::drafts::State<Draft>,
     epoch: RwSignal<u64>,
     snapshot: Callback<(), Result<Workspace, String>>,
     validate: Callback<Workspace, Result<(), String>>,

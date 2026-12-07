@@ -31,7 +31,7 @@ struct Review {
 
 #[component]
 pub fn AssemblyLibraryView(
-    draft: RwSignal<Draft>,
+    draft: crate::workspace::drafts::State<Draft>,
     epoch: RwSignal<u64>,
     sources: Memo<Vec<SourceInfo>>,
     get_source: Callback<EventBinding, Result<Molecule, String>>,

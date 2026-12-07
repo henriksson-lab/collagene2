@@ -232,3 +232,32 @@ passed locally after the cached rebuild. Windows root-cause confirmation remains
 pending its CI rerun; these diagnostics are not claimed as a confirmed runtime
 fix. No stack increase, timeout relaxation or ignored test was introduced. Final
 CI follow-up status is recorded in the plan.
+
+## Implementation batch
+
+All seven findings are implemented together. Native/WASM compilation and
+focused regressions are running against the completed, formatted source batch;
+no individual parallel patch triggered its own build.
+
+- **G1:** a typed native-proposal response preserves completed native work when
+  the final model summary fails. Provider generation and authorization checks
+  still revoke delivery; cancellation drops the turn. Browser/server/desktop
+  callers share this response, and chat messages advance to version 10 with
+  explicit rejection of version 9. Desktop's enclosing timeout matches the
+  server's existing allowance around the unchanged native inference budget.
+- **G2/G3/G7:** migration lifetime guards are captured before scheduling. A typed
+  draft owner stages the complete workspace and corresponding asset before
+  publishing either; complete workflow snapshots replace redundant mirroring.
+- **G4:** native source processing moves to blocking workers while retaining
+  its actual admission lease through completion, including after cancellation.
+- **G5:** builder-backed product capture consumes its exact native evaluation.
+  External capture still verifies independently. Builder-free reconstruction
+  binds its calculated product in a separate target-bound request; its first
+  report is never relabelled as evidence for that new request.
+- **G6:** the native evaluation retains bounded scalar digest bands and selected
+  product bindings. Protocol rendering consumes these observations without
+  another cleavage pass or retaining the unused DNA pool. Limits are 10,000
+  bands per step and 100,000 per evaluation; these observations are ephemeral,
+  not serialized verification authority.
+
+Verification and delivery results will be recorded after the batch is complete.

@@ -90,6 +90,43 @@ mod tests {
     }
 
     #[test]
+    fn native_partial_proposal_is_bounded_and_terminal_without_model_prose() {
+        let proposal = WorkflowProposal {
+            name: "Assembly".into(),
+            workflow: vec![0xa5; 16],
+        };
+        let response = Response::NativeProposal {
+            proposal,
+            model: "test".into(),
+            tools_used: vec!["plan_construct".into()],
+        };
+        assert_eq!(
+            decode_response(&encode_response(&response).unwrap()).unwrap(),
+            response
+        );
+        let mut decoder = StreamDecoder::default();
+        assert_eq!(
+            decoder
+                .push(&encode_stream_frame(&response).unwrap())
+                .unwrap(),
+            vec![response]
+        );
+        decoder.finish().unwrap();
+        assert!(
+            Response::NativeProposal {
+                proposal: WorkflowProposal {
+                    name: "Assembly".into(),
+                    workflow: vec![]
+                },
+                model: "test".into(),
+                tools_used: vec![]
+            }
+            .validate()
+            .is_err()
+        );
+    }
+
+    #[test]
     fn oversized_attachments_rejected_even_without_encoder_validation() {
         let oversized = answer(vec![0; MAX_WORKFLOW_BYTES + 1]);
         assert!(encode_response(&oversized).is_err());
@@ -106,7 +143,7 @@ mod tests {
     fn previous_wire_version_rejected_and_debug_omits_dna() {
         let answer = answer(b"PRIVATE_SEQUENCE".to_vec());
         let mut encoded = encode_response(&answer).unwrap();
-        encoded[crate::RESPONSE_MAGIC.len() - 1] = 8;
+        encoded[crate::RESPONSE_MAGIC.len() - 1] = 9;
         assert!(matches!(
             decode_response(&encoded),
             Err(crate::Error::Version)

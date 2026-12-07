@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 #[component]
 pub(crate) fn PreparationReactionConditions(
-    config: RwSignal<MethodsState>,
+    config: crate::cloning::preparation::editor::Editor,
     index: usize,
     source_info: Callback<usize, Option<SourceInfo>>,
     epoch: RwSignal<u64>,
@@ -52,7 +52,7 @@ pub(crate) fn PreparationReactionConditions(
         })
     });
     let on_change = Callback::new(move |value: Draft| {
-        config.update(|state| {
+        config.edit(|state| {
             if let Some(row) = state.rows.get_mut(index) {
                 row.reaction_conditions = value;
             }

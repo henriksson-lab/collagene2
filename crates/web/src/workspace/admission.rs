@@ -134,6 +134,18 @@ impl Mutation {
     ) -> Result<(), String> {
         workflows.store(&mut self.frame.attachments)
     }
+    pub(crate) fn replace_asset(
+        &mut self,
+        kind: &str,
+        asset: Option<collagene_core::documents::workspace::WorkspaceAttachment>,
+    ) {
+        self.frame.attachments.retain(|_, old| old.kind != kind);
+        if let Some(asset) = asset {
+            self.frame
+                .attachments
+                .insert(blake3::hash(&asset.bytes).to_hex().to_string(), asset);
+        }
+    }
     pub(crate) fn finish(self) -> Result<Workspace, String> {
         validate(&self.frame)?;
         Ok(self.frame)

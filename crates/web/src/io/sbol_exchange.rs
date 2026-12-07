@@ -143,7 +143,7 @@ pub fn SbolExchangeDialog(
     current: Arc<Molecule>,
     document_id: String,
     epoch: RwSignal<u64>,
-    draft: RwSignal<crate::assembly::draft::model::Draft>,
+    draft: crate::workspace::drafts::State<crate::assembly::draft::model::Draft>,
     snapshot: Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>,
     workspace_busy: RwSignal<bool>,
     guard: Callback<(), Result<(), String>>,

@@ -1169,13 +1169,8 @@ pub fn App() -> impl IntoView {
             }
         },
     );
-    crate::workspace::drafts::observe(
-        session,
-        message,
-        Signal::derive(move || workflows.snapshot()),
-        assembly_draft,
-        pair_draft,
-    );
+    assembly_draft.configure(session, message);
+    pair_draft.configure(session, message);
     persistence.observe(
         workflows,
         library_snapshot,
@@ -1481,7 +1476,7 @@ pub fn App() -> impl IntoView {
             })?;
             let mut staged = assembly_draft.get_untracked();
             staged.set_digest_fragment(fragment)?;
-            assembly_draft.set(staged);
+            assembly_draft.replace(staged)?;
             assembly_visible.set(true);
             message.set("Selected digest fragment placed in the active assembly slot. Its original source and pinned digest preparation are retained.".into());
             Ok(())

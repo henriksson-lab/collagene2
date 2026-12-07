@@ -33,7 +33,7 @@ struct Context {
 }
 #[component]
 pub fn AnnealPreparationFields(
-    config: RwSignal<MethodsState>,
+    config: crate::cloning::preparation::editor::Editor,
     index: usize,
     query_options: Memo<Vec<(usize, String)>>,
     get_query: Callback<usize, Option<Molecule>>,
@@ -75,7 +75,7 @@ pub fn AnnealPreparationFields(
     Effect::new(move |_| {
         let current = context.get();
         if previous.with_value(|old| old.is_some() && old != &current) {
-            config.update(|c| {
+            config.edit(|c| {
                 if let Some(row) = c.rows.get_mut(index) {
                     row.anneal_candidate = None;
                 }
@@ -187,7 +187,7 @@ pub fn AnnealPreparationFields(
             );
             return;
         }
-        config.update(|c| {
+        config.edit(|c| {
             if let Some(row) = c.rows.get_mut(index) {
                 row.anneal_candidate = Some(candidate);
             }
@@ -196,14 +196,14 @@ pub fn AnnealPreparationFields(
     });
     view!{<section class="anneal-preparation-fields"><h4>"Two ordered oligos"</h4>
         <p class="helper">"Both original strands are written 5′→3′. Antiparallel offset and terminal chemistry are reconstructed, without automatic best-placement selection. Intended DNA remains the separately reviewed source-region declaration."</p>
-        <Show when=move||!fixed_sources><label>"Bottom oligo source"<select aria-label=format!("Bottom oligo source {}",index+1) prop:value=move||row().anneal_bottom_document.map(|n|n.to_string()).unwrap_or_default() on:change=move|e|config.update(|c|if let Some(row)=c.rows.get_mut(index){row.anneal_bottom_document=event_target_value(&e).parse().ok();row.anneal_candidate=None;})><option value="">"Choose bottom oligo…"</option>{move||query_options.get().into_iter().map(|(i,name)|view!{<option value=i.to_string()>{name}</option>}).collect_view()}</select></label></Show>
+        <Show when=move||!fixed_sources><label>"Bottom oligo source"<select aria-label=format!("Bottom oligo source {}",index+1) prop:value=move||row().anneal_bottom_document.map(|n|n.to_string()).unwrap_or_default() on:change=move|e|config.edit(|c|if let Some(row)=c.rows.get_mut(index){row.anneal_bottom_document=event_target_value(&e).parse().ok();row.anneal_candidate=None;})><option value="">"Choose bottom oligo…"</option>{move||query_options.get().into_iter().map(|(i,name)|view!{<option value=i.to_string()>{name}</option>}).collect_view()}</select></label></Show>
         <p>{move||context.get().map(|c|format!("Top: {} · bottom: {}",c.top.name,c.bottom.name)).unwrap_or_else(||"Capture both original strands before reviewing this preparation.".into())}</p>
         <details><summary>"Annealing search and declared termini"</summary>
-        <label>"Minimum paired bases"<input type="number" min="1" max="10000" aria-label=format!("Oligo minimum paired bases {}",index+1) prop:value=move||row().anneal_options.min_paired_bases on:input=move|e|config.update(|c|if let Some(row)=c.rows.get_mut(index){row.anneal_options.min_paired_bases=event_target_value(&e).parse().unwrap_or(0);row.anneal_candidate=None;})/></label>
-        <label>"Comparison budget"<input type="number" min="1" max="200000000" aria-label=format!("Oligo comparison budget {}",index+1) prop:value=move||row().anneal_options.max_comparisons on:input=move|e|config.update(|c|if let Some(row)=c.rows.get_mut(index){row.anneal_options.max_comparisons=event_target_value(&e).parse().unwrap_or(0);row.anneal_candidate=None;})/></label>
-        <label>"Maximum geometries"<input type="number" min="1" max="1000" aria-label=format!("Oligo maximum geometries {}",index+1) prop:value=move||row().anneal_options.max_candidates on:input=move|e|config.update(|c|if let Some(row)=c.rows.get_mut(index){row.anneal_options.max_candidates=event_target_value(&e).parse().unwrap_or(0);row.anneal_candidate=None;})/></label>
-        <label class="checkbox-label"><input type="checkbox" prop:checked=move||row().anneal_options.top_chemistry.five_prime==FivePrime::Phosphate on:change=move|e|config.update(|c|if let Some(row)=c.rows.get_mut(index){row.anneal_options.top_chemistry.five_prime=if event_target_checked(&e){FivePrime::Phosphate}else{FivePrime::Hydroxyl};row.anneal_candidate=None;})/>"Top oligo ordered with 5′ phosphate"</label>
-        <label class="checkbox-label"><input type="checkbox" prop:checked=move||row().anneal_options.bottom_chemistry.five_prime==FivePrime::Phosphate on:change=move|e|config.update(|c|if let Some(row)=c.rows.get_mut(index){row.anneal_options.bottom_chemistry.five_prime=if event_target_checked(&e){FivePrime::Phosphate}else{FivePrime::Hydroxyl};row.anneal_candidate=None;})/>"Bottom oligo ordered with 5′ phosphate"</label>
+        <label>"Minimum paired bases"<input type="number" min="1" max="10000" aria-label=format!("Oligo minimum paired bases {}",index+1) prop:value=move||row().anneal_options.min_paired_bases on:input=move|e|config.edit(|c|if let Some(row)=c.rows.get_mut(index){row.anneal_options.min_paired_bases=event_target_value(&e).parse().unwrap_or(0);row.anneal_candidate=None;})/></label>
+        <label>"Comparison budget"<input type="number" min="1" max="200000000" aria-label=format!("Oligo comparison budget {}",index+1) prop:value=move||row().anneal_options.max_comparisons on:input=move|e|config.edit(|c|if let Some(row)=c.rows.get_mut(index){row.anneal_options.max_comparisons=event_target_value(&e).parse().unwrap_or(0);row.anneal_candidate=None;})/></label>
+        <label>"Maximum geometries"<input type="number" min="1" max="1000" aria-label=format!("Oligo maximum geometries {}",index+1) prop:value=move||row().anneal_options.max_candidates on:input=move|e|config.edit(|c|if let Some(row)=c.rows.get_mut(index){row.anneal_options.max_candidates=event_target_value(&e).parse().unwrap_or(0);row.anneal_candidate=None;})/></label>
+        <label class="checkbox-label"><input type="checkbox" prop:checked=move||row().anneal_options.top_chemistry.five_prime==FivePrime::Phosphate on:change=move|e|config.edit(|c|if let Some(row)=c.rows.get_mut(index){row.anneal_options.top_chemistry.five_prime=if event_target_checked(&e){FivePrime::Phosphate}else{FivePrime::Hydroxyl};row.anneal_candidate=None;})/>"Top oligo ordered with 5′ phosphate"</label>
+        <label class="checkbox-label"><input type="checkbox" prop:checked=move||row().anneal_options.bottom_chemistry.five_prime==FivePrime::Phosphate on:change=move|e|config.edit(|c|if let Some(row)=c.rows.get_mut(index){row.anneal_options.bottom_chemistry.five_prime=if event_target_checked(&e){FivePrime::Phosphate}else{FivePrime::Hydroxyl};row.anneal_candidate=None;})/>"Bottom oligo ordered with 5′ phosphate"</label>
         <p class="helper">"The oligos are declared linear single strands with accessible 3′ OH. Phosphorylation is explicit. Terminal treatment after annealing is a separate preparation choice below."</p></details>
         <button class="button secondary" disabled=move||busy.get() on:click=move|_|compute.run(())>"Inspect annealing geometries"</button>
         <p class="helper" role="status">{move||status.get()}</p><p>{move||row().anneal_candidate.map(|i|format!("Selected geometry: {}",i+1)).unwrap_or_else(||"No geometry selected.".into())}</p>

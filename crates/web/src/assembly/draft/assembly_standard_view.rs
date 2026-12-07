@@ -20,7 +20,7 @@ fn captured_source_name(
 
 #[component]
 pub(crate) fn AssemblyStandardControls(
-    draft: RwSignal<Draft>,
+    draft: crate::workspace::drafts::State<Draft>,
     locked: Memo<bool>,
 ) -> impl IntoView {
     let catalogue = StoredValue::new(standards::catalogue().map_err(|error| error.to_string()));
@@ -84,7 +84,7 @@ pub(crate) fn AssemblyStandardControls(
         });
         match result {
             Ok((standard, roles)) => {
-                draft.update(|d| {
+                draft.edit(|d| {
                     let result = if let Some(existing) = &mut d.methods.standard {
                         existing.install_review(standard, None)
                     } else {
@@ -175,7 +175,7 @@ pub(crate) fn AssemblyStandardControls(
                     StandardDraft::capture(current, review.profile.clone(), review.phase_id.clone())
                 });
                 match result {
-                    Ok(fresh) => draft.update(|draft| {
+                    Ok(fresh) => draft.edit(|draft| {
                         if let Some(standard) = &mut draft.methods.standard {
                             if let Err(error) = standard.install_review(fresh, Some(review_index.get_untracked())) {
                                 status.set(error);
@@ -185,7 +185,7 @@ pub(crate) fn AssemblyStandardControls(
                     Err(error) => status.set(error),
                 }
             }>"Rebind selected phase (clears its boundaries)"</button>
-            <button disabled = move || locked.get() on:click = move |_| draft.update(|d| {
+            <button disabled = move || locked.get() on:click = move |_| draft.edit(|d| {
                 if let Some(standard) = &mut d.methods.standard {
                     let index = review_index.get_untracked();
                     if index<standard.reviews.len() {
@@ -199,7 +199,7 @@ pub(crate) fn AssemblyStandardControls(
                 }
             })>"Remove selected phase"</button>
             <button disabled = move || locked.get() || draft.with(|d| d.methods.standard.is_none())
-                on:click = move |_| draft.update(|d| d.methods.standard = None)>"Clear declared standard"</button>
+                on:click = move |_| draft.edit(|d| d.methods.standard = None)>"Clear declared standard"</button>
             <p role = "status"> {move || status.get()}</p>
             {
                 move || draft.with(|d| d.methods.standard.as_ref().map(|standard| {
@@ -221,7 +221,7 @@ pub(crate) fn AssemblyStandardControls(
                                 .and_then(|s| s.reviews.get(review_index.get()))
                                 .and_then(|r| r.rows.iter().find(|r| r.id == role.get_value()))
                                     .is_some_and(|r| r.included))
-                            on:change = move |e| draft.update(|d| if let Some(r) = d.methods.standard.as_mut()
+                            on:change = move |e| draft.edit(|d| if let Some(r) = d.methods.standard.as_mut()
                                 .and_then(|s| s.reviews.get_mut(review_index.get_untracked()))
                                 .and_then(|r| r.rows.iter_mut().find(|r| r.id == role.get_value())) {
                                     r.included = event_target_checked(&e);
@@ -259,7 +259,7 @@ pub(crate) fn AssemblyStandardControls(
                                         .and_then(|s| s.rows.iter().find(|r| r.id == role.get_value())))
                                     .map(|r| match r.axis { PartAxis::OriginalReference => "reference", PartAxis::PreparedTop => "top", PartAxis::PreparedBottom => "bottom" })
                                     .unwrap_or("reference"))
-                                on:change = move |event| draft.update(|draft| {
+                                on:change = move |event| draft.edit(|draft| {
                                     if let Some(standard) = &mut draft.methods.standard {
                                         let selector = standard.reviews.get(review_index.get_untracked())
                                             .and_then(|review| review.rows.iter().find(|row| row.id == role.get_value()))
@@ -303,7 +303,7 @@ pub(crate) fn AssemblyStandardControls(
                                     .and_then(|s| s.reviews.get(review_index.get())
                                     .and_then(|s| s.rows.iter().find(|r| r.id == role.get_value())))
                                         .is_some_and(|r| r.whole_axis))
-                                on:change = move |event| draft.update(|d| {
+                                on:change = move |event| draft.edit(|d| {
                                     if let Some(row) = d.methods.standard.as_mut()
                                         .and_then(|s| s.reviews.get_mut(review_index.get_untracked())
                                         .and_then(|s| s.rows.iter_mut().find(|r| r.id == role.get_value()))) {
@@ -326,7 +326,7 @@ pub(crate) fn AssemblyStandardControls(
                                             .and_then(|s| s.reviews.get(review_index.get())
                                             .and_then(|s| s.rows.iter().find(|r| r.id == role.get_value())))
                                             .map(|r| if start { r.interval_start.clone() } else { r.interval_length.clone() }).unwrap_or_default())
-                                        on:input = move |event| draft.update(|d| {
+                                        on:input = move |event| draft.edit(|d| {
                                                 if let Some(row) = d.methods.standard.as_mut()
                                                 .and_then(|s| s.reviews.get_mut(review_index.get_untracked())
                                                 .and_then(|s| s.rows.iter_mut().find(|r| r.id == role.get_value()))) {
@@ -349,7 +349,7 @@ pub(crate) fn AssemblyStandardControls(
                                 .and_then(|s| s.reviews.get(review_index.get())
                                 .and_then(|s| s.rows.iter().find(|r| r.id == role.get_value())))
                                     .is_some_and(|r| r.part_reverse))
-                            on:change = move |event| draft.update(|d| {
+                            on:change = move |event| draft.edit(|d| {
                                 if let Some(row) = d.methods.standard.as_mut()
                                     .and_then(|s| s.reviews.get_mut(review_index.get_untracked())
                                     .and_then(|s| s.rows.iter_mut().find(|r| r.id == role.get_value()))) {
@@ -364,7 +364,7 @@ pub(crate) fn AssemblyStandardControls(
                                     .and_then(|s| s.reviews.get(review_index.get())
                                     .and_then(|s| s.rows.iter().find(|r| r.id == role.get_value())))
                                         .map(|r| r.slot.clone()).unwrap_or_default())
-                                on:change = move |event| draft.update(|d| {
+                                on:change = move |event| draft.edit(|d| {
                                     if let Some(row) = d.methods.standard.as_mut()
                                         .and_then(|s| s.reviews.get_mut(review_index.get_untracked())
                                         .and_then(|s| s.rows.iter_mut().find(|r| r.id == role.get_value()))) {
@@ -406,7 +406,7 @@ pub(crate) fn AssemblyStandardControls(
                                             .map(|r| if start { r.body_start.clone() } else { r.body_end.clone() })
                                             .unwrap_or_default()
                                     })
-                                    on:input = move |event| draft.update(|d| {
+                                    on:input = move |event| draft.edit(|d| {
                                         if let Some(row) = d.methods.standard.as_mut()
                                             .and_then(|s| s.reviews.get_mut(review_index.get_untracked())
                                             .and_then(|s| s.rows.iter_mut().find(|r| r.id == role.get_value()))) {
@@ -421,7 +421,7 @@ pub(crate) fn AssemblyStandardControls(
                                 }).collect_view()
                             }
                         <button class = "text-tool" disabled = move || locked.get()
-                            on:click = move |_| draft.update(|d| {
+                            on:click = move |_| draft.edit(|d| {
                                 if let Some(review) = d.methods.standard.as_mut()
                                     .and_then(|s| s.reviews.get_mut(review_index.get_untracked())) {
                                         if review.rows.len() >= 128 {
@@ -451,7 +451,7 @@ pub(crate) fn AssemblyStandardControls(
                 .and_then(|s| s.reviews.get(review_index.get())).is_none_or(|r|(row_page.get() + 1)*8 >= r.rows.len()))
                 on:click = move |_| row_page.update(|p| *p += 1)>"Next items"</button>
             <button class = "text-tool" disabled = move || locked.get()
-                on:click = move |_| draft.update(|d| if let Some(review) = d.methods.standard.as_mut()
+                on:click = move |_| draft.edit(|d| if let Some(review) = d.methods.standard.as_mut()
                     .and_then(|s| s.reviews.get_mut(review_index.get_untracked())) {
                         if review.rows.len() >= 128 {
                             return;

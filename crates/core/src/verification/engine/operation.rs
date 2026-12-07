@@ -6,6 +6,7 @@ use std::cell::Cell;
 
 pub(super) struct MaterialBudget {
     pub product_bases: usize,
+    pub digest_band_entries: usize,
     pub product_bytes: usize,
     pub step_evidence_bytes: usize,
     pub parental_review_bytes: usize,
@@ -15,6 +16,7 @@ impl MaterialBudget {
     pub fn new() -> Self {
         Self {
             product_bases: 0,
+            digest_band_entries: 0,
             product_bytes: 0,
             step_evidence_bytes: 0,
             parental_review_bytes: 0,
@@ -33,6 +35,7 @@ pub(super) struct StepAttempt {
     pub golden_gate: Option<crate::cloning::golden_gate::GoldenGateReport>,
     pub golden_gate_protocol: Option<crate::cloning::golden_gate::protocol::Pending>,
     pub ancestry_error: Option<Error>,
+    pub digest_bands: Option<DigestBands>,
 }
 impl StepAttempt {
     #[allow(clippy::too_many_arguments)]
@@ -53,6 +56,7 @@ impl StepAttempt {
     ) -> Self {
         let mut ancestry = NativeStep::new(ancestry_builder, index);
         let mut product_token = None;
+        let mut digest_bands = None;
         let step = &plan.steps[index];
         let rule = Cell::new(operation_rule(step));
         let mut notes = Vec::new();
@@ -1980,6 +1984,14 @@ impl StepAttempt {
                         );
                     }
                     findings.push(format!("Step {} selected fragment {} of {} fully determined positional-profile digest products; supplier conditions and experimental completion remain assumptions.",index+1,fragment_index+1,report.fragments.len()));
+                    digest_bands = DigestBands::capture(
+                        report
+                            .fragments
+                            .iter()
+                            .map(|fragment| fragment.duplex.duplex.top.len()),
+                        *fragment_index,
+                        &mut budget.digest_band_entries,
+                    );
                     next_physical = Some(fragment.duplex.clone());
                     product
                 }
@@ -2093,6 +2105,11 @@ impl StepAttempt {
                         );
                     }
                     findings.push(format!("Step {} selects fragment {} of {} from the complete digest (top reference boundary {}); top/bottom lengths {}/{}.",index+1,fragment_index+1,fragments.len(),fragment.top_start,fragment.duplex.top.len(),fragment.duplex.bottom.len()));
+                    digest_bands = DigestBands::capture(
+                        fragments.iter().map(|fragment| fragment.duplex.top.len()),
+                        *fragment_index,
+                        &mut budget.digest_band_entries,
+                    );
                     next_physical = Some(fragment.duplex.clone());
                     product
                 }
@@ -2614,6 +2631,9 @@ impl StepAttempt {
                     "plan products exceed the 64 MiB serialized annotation/evidence budget".into(),
                 ));
             }
+            if let Some(bands) = &mut digest_bands {
+                bands.product_revision = product.revision();
+            }
             Ok((product, next_physical, is_reference_only))
         })();
         let ancestry_error = ancestry
@@ -2674,6 +2694,7 @@ impl StepAttempt {
             golden_gate,
             golden_gate_protocol,
             ancestry_error,
+            digest_bands,
         }
     }
 }

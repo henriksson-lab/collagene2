@@ -111,3 +111,120 @@ fn workflow_prefix_inspection_reconstructs_material_without_a_comparison_target(
     assert!(prefix.material(&Source::Step(0)).is_some());
     assert_eq!(engine::take_target_comparison_count(), 0);
 }
+
+#[test]
+fn builder_product_capture_reuses_its_exact_native_evaluation_and_is_idempotent() {
+    use crate::{
+        documents::workspace::Workspace,
+        material::{outputs, workflow_outputs},
+    };
+    let mut request = workflow_outputs::Request {
+        workspace: Workspace::from_documents("Lab", vec![source(731)], 0).unwrap(),
+        workflow: design(false, false),
+        options: outputs::Options {
+            name: "Captured assembly".into(),
+            ..Default::default()
+        },
+    };
+    engine::take_evaluation_count();
+    let first = request.execute().unwrap();
+    assert_eq!(engine::take_evaluation_count(), 1);
+    assert!(!first.output.receipt.run.already_recorded);
+    first.validate_for(&request).unwrap();
+    let mut stale = request.clone();
+    stale.workflow.name = "Changed design".into();
+    assert!(first.validate_for(&stale).is_err());
+    request.workspace = first.output.workspace;
+    engine::take_evaluation_count();
+    let second = request.execute().unwrap();
+    assert_eq!(engine::take_evaluation_count(), 1);
+    assert!(second.output.receipt.run.already_recorded);
+    assert_eq!(
+        second.output.receipt.run.run_id,
+        first.output.receipt.run.run_id
+    );
+}
+
+#[test]
+fn builder_free_product_capture_independently_verifies_its_new_target_binding() {
+    use crate::{
+        documents::workspace::Workspace,
+        material::{outputs, workflow_outputs},
+    };
+    let request = workflow_outputs::Request {
+        workspace: Workspace::from_documents("Lab", vec![source(731)], 0).unwrap(),
+        workflow: manual_pcr(),
+        options: outputs::Options {
+            name: "Manual product".into(),
+            ..Default::default()
+        },
+    };
+    engine::take_evaluation_count();
+    let commit = request.execute().unwrap();
+    assert_eq!(engine::take_evaluation_count(), 2);
+    commit.validate_for(&request).unwrap();
+}
+
+#[test]
+fn native_capture_refuses_changed_plan_target_and_target_free_relabelling() {
+    use crate::{
+        documents::workspace::Workspace,
+        material::lineage::{self, EventBinding, InputEventBinding},
+    };
+    let workflow = manual_pcr();
+    let (unbound, _) = workflow.request().unwrap();
+    let target = engine::reconstruct_with_tracked(&unbound)
+        .report
+        .final_product()
+        .unwrap()
+        .clone();
+    let mut plan = unbound.clone();
+    plan.target_revision = target.revision();
+    let workspace = Workspace::from_documents(
+        "Lab",
+        vec![plan.inputs[0].molecule.clone(), target.clone(), source(879)],
+        0,
+    )
+    .unwrap();
+    let binding = |index: usize| {
+        let document = &workspace.documents[index];
+        EventBinding {
+            document_id: document.id.clone(),
+            event_id: document.head_event.clone().unwrap(),
+            revision: document.head.clone(),
+        }
+    };
+    let inputs = || {
+        vec![InputEventBinding {
+            input_id: plan.inputs[0].id.clone(),
+            event: binding(0),
+        }]
+    };
+    let mut changed_plan = plan.clone();
+    changed_plan.name = "Changed declaration".into();
+    let evaluation = engine::verify_with_tracked(&plan, &target);
+    assert!(
+        lineage::record_evaluated_run(
+            &workspace,
+            &changed_plan,
+            binding(1),
+            inputs(),
+            false,
+            evaluation
+        )
+        .is_err()
+    );
+    let evaluation = engine::verify_with_tracked(&plan, &target);
+    assert!(
+        lineage::record_evaluated_run(&workspace, &plan, binding(2), inputs(), false, evaluation)
+            .is_err()
+    );
+    let evaluation = engine::reconstruct_with_tracked(&unbound);
+    assert!(
+        lineage::record_evaluated_run(&workspace, &plan, binding(1), inputs(), false, evaluation)
+            .is_err()
+    );
+    engine::take_evaluation_count();
+    lineage::record_run(&workspace, &plan, binding(1), inputs(), false).unwrap();
+    assert_eq!(engine::take_evaluation_count(), 1);
+}

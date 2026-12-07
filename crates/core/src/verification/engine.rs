@@ -54,9 +54,35 @@ pub(crate) fn take_evaluation_count() -> usize {
 pub(crate) fn take_target_comparison_count() -> usize {
     TARGET_COMPARISONS.with(|count| count.replace(0))
 }
+/// Bounded scalar observations retained from the actual native digest pass.
+/// No imported report can provide these; unselected DNA is discarded immediately.
+pub(crate) struct DigestBands {
+    pub lengths: Vec<usize>,
+    pub selected: usize,
+    pub product_revision: String,
+}
+impl DigestBands {
+    pub(super) fn capture(
+        lengths: impl ExactSizeIterator<Item = usize>,
+        selected: usize,
+        retained: &mut usize,
+    ) -> Option<Self> {
+        let count = lengths.len();
+        if count > 10_000 || selected >= count || retained.saturating_add(count) > 100_000 {
+            return None;
+        }
+        *retained += count;
+        Some(Self {
+            lengths: lengths.collect(),
+            selected,
+            product_revision: String::new(),
+        })
+    }
+}
 pub(crate) struct Evaluation {
     pub report: VerificationReport,
     pub tracked: Vec<Option<TrackedDuplex>>,
+    pub digest_bands: Vec<Option<DigestBands>>,
     pub trace: Option<Result<super::ancestry::ReconstructionTrace, Error>>,
     pub golden_gate: Option<crate::cloning::golden_gate::GoldenGateReport>,
 }
@@ -181,6 +207,7 @@ fn evaluate_native_inner(
             return Evaluation {
                 report,
                 tracked: Vec::new(),
+                digest_bands: Vec::new(),
                 golden_gate: None,
                 trace: capture_ancestry.map(|_| {
                     Err(Error::Unsupported(
@@ -397,4 +424,25 @@ fn assemble_overlap(
         }
     }
     Ok(product)
+}
+
+#[cfg(test)]
+mod digest_band_tests {
+    use super::*;
+
+    #[test]
+    fn same_pass_digest_band_storage_has_per_step_and_enclosing_bounds() {
+        let mut retained = 0;
+        assert!(DigestBands::capture(std::iter::repeat_n(5, 10_001), 0, &mut retained).is_none());
+        assert_eq!(retained, 0);
+        assert!(DigestBands::capture([5].into_iter(), 1, &mut retained).is_none());
+        for _ in 0..10 {
+            let bands =
+                DigestBands::capture(std::iter::repeat_n(5, 10_000), 9_999, &mut retained).unwrap();
+            assert_eq!(bands.selected, 9_999);
+            assert_eq!(bands.lengths.len(), 10_000);
+        }
+        assert_eq!(retained, 100_000);
+        assert!(DigestBands::capture([5].into_iter(), 0, &mut retained).is_none());
+    }
 }

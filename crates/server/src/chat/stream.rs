@@ -106,7 +106,10 @@ pub(super) fn response(
             },
         };
         if let Some(turn) = &recording {
-            let status = if matches!(response, chat::Response::Answer { .. }) {
+            let status = if matches!(
+                response,
+                chat::Response::Answer { .. } | chat::Response::NativeProposal { .. }
+            ) {
                 collagene_chat_history::Status::Complete
             } else {
                 collagene_chat_history::Status::Failed

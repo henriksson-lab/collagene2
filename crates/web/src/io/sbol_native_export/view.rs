@@ -22,7 +22,7 @@ struct Review {
 }
 #[component]
 pub fn NativeSbolExport(
-    draft: RwSignal<Draft>,
+    draft: crate::workspace::drafts::State<Draft>,
     epoch: RwSignal<u64>,
     snapshot: Callback<(), Result<Workspace, String>>,
     guard: Callback<(), Result<(), String>>,

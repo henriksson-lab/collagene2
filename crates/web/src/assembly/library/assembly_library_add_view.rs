@@ -42,7 +42,7 @@ fn seed_name(seed: &ChoiceSeed) -> String {
 }
 #[component]
 pub fn AddLibraryBinView(
-    draft: RwSignal<Draft>,
+    draft: crate::workspace::drafts::State<Draft>,
     epoch: RwSignal<u64>,
     busy: RwSignal<bool>,
     sources: Memo<Vec<SourceInfo>>,

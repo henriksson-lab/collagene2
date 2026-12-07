@@ -36,7 +36,7 @@ fn resolve_selection(
 
 #[component]
 pub fn PrimerReferenceCaptureView(
-    draft: RwSignal<PairDraft>,
+    draft: crate::workspace::drafts::State<PairDraft>,
     reverse_slot: bool,
     selection: Callback<(), Result<SelectionSeed, String>>,
     resolve_source: Callback<EventBinding, Result<Molecule, String>>,
@@ -109,13 +109,15 @@ pub fn PrimerReferenceCaptureView(
             {
                 return Err("The comparison changed; preview again.".into());
             }
-            draft.update(|pair| {
+            let mut pair = draft.get_untracked();
+            {
                 if reverse_slot {
                     pair.reverse = after;
                 } else {
                     pair.forward = after;
                 }
-            });
+            }
+            draft.replace(pair)?;
             staged.set(None);
             Ok(())
         })();

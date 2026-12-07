@@ -73,7 +73,17 @@ impl Provider {
             request["tool_choice"] = json!({"type":"none"});
         }
         if !tools.is_empty() {
-            request["tools"] = json!(tools.iter().map(|tool|json!({"name":tool["name"],"description":tool["description"],"input_schema":tool["inputSchema"]})).collect::<Vec<_>>());
+            let definitions = tools
+                .iter()
+                .map(|tool| {
+                    json!({
+                        "name": tool["name"],
+                        "description": tool["description"],
+                        "input_schema": tool["inputSchema"]
+                    })
+                })
+                .collect::<Vec<_>>();
+            request["tools"] = json!(definitions);
         }
         self.admit_request(&request)?;
         self.trace(
@@ -97,7 +107,17 @@ impl Provider {
             .filter_map(|block| block["text"].as_str())
             .collect::<Vec<_>>()
             .join("\n");
-        let calls = blocks.iter().filter(|block|block["type"]=="tool_use").map(|block|json!({"id":block["id"],"type":"function","function":{"name":block["name"],"arguments":block["input"].to_string()}})).collect::<Vec<_>>();
+        let calls = blocks
+            .iter()
+            .filter(|block| block["type"] == "tool_use")
+            .map(|block| {
+                json!({
+                    "id": block["id"],
+                    "type": "function",
+                    "function": {"name": block["name"], "arguments": block["input"].to_string()}
+                })
+            })
+            .collect::<Vec<_>>();
         Ok(
             json!({"finish_reason":if value["stop_reason"]=="max_tokens" {"length"}else{"stop"},"message":{"role":"assistant","content":text,"tool_calls":calls,"provider_data":{"blocks":blocks,"tools_fingerprint":fingerprint}}}),
         )

@@ -44,7 +44,8 @@ impl Provider {
             } else if let Some(items) = message["provider_data"].as_array() {
                 input.extend(items.clone());
             } else {
-                input.push(json!({"role":if role=="system" {"developer"}else{role},"content":message["content"]}));
+                let role = if role == "system" { "developer" } else { role };
+                input.push(json!({"role":role,"content":message["content"]}));
             }
         }
         let mut request = json!({"model":self.model,"input":input,"store":false,"stream":true,"include":["reasoning.encrypted_content"]});
@@ -52,7 +53,18 @@ impl Provider {
             request["max_output_tokens"] = json!(self.max_tokens);
         }
         if !tools.is_empty() {
-            let functions=tools.iter().map(|tool|json!({"type":"function","name":tool["name"],"description":tool["description"],"parameters":tool["inputSchema"],"strict":false})).collect::<Vec<_>>();
+            let functions = tools
+                .iter()
+                .map(|tool| {
+                    json!({
+                        "type": "function",
+                        "name": tool["name"],
+                        "description": tool["description"],
+                        "parameters": tool["inputSchema"],
+                        "strict": false
+                    })
+                })
+                .collect::<Vec<_>>();
             request["tools"] = if self.kind == ConnectionKind::ChatGpt {
                 json!([{"type":"namespace","name":"collagene","description":"Inspect source plasmids and design verified cloning workflows.","tools":functions}])
             } else {
@@ -125,9 +137,12 @@ fn stream_error(event: &Value) -> String {
         .as_str()
         .or_else(|| event["code"].as_str());
     match code {
-        Some("subscription_sharing_usage_limit_exceeded"|"subscription_sharing_usage_unavailable")=>"Your ChatGPT plan is unavailable or has reached its limit. Check ChatGPT usage settings. No API billing was used.",
-        _=>"OpenAI could not complete this request. Check the selected model and account.",
-    }.into()
+        Some(
+            "subscription_sharing_usage_limit_exceeded" | "subscription_sharing_usage_unavailable",
+        ) => "Your ChatGPT plan is unavailable or has reached its limit. Check ChatGPT usage settings. No API billing was used.",
+        _ => "OpenAI could not complete this request. Check the selected model and account.",
+    }
+    .into()
 }
 fn normalize(value: &Value) -> Result<Value, String> {
     let output = value["output"]
@@ -137,9 +152,21 @@ fn normalize(value: &Value) -> Result<Value, String> {
     let mut calls = Vec::new();
     for item in output {
         match item["type"].as_str() {
-            Some("message")=>{if let Some(content)=item["content"].as_array(){for block in content {if block["type"]=="output_text" {text.push(block["text"].as_str().unwrap_or(""));}}}},
-            Some("function_call")=>calls.push(json!({"id":item["call_id"],"type":"function","function":{"name":item["name"],"arguments":item["arguments"]}})),
-            _=>{}
+            Some("message") => {
+                if let Some(content) = item["content"].as_array() {
+                    for block in content {
+                        if block["type"] == "output_text" {
+                            text.push(block["text"].as_str().unwrap_or(""));
+                        }
+                    }
+                }
+            }
+            Some("function_call") => calls.push(json!({
+                "id": item["call_id"],
+                "type": "function",
+                "function": {"name": item["name"], "arguments": item["arguments"]}
+            })),
+            _ => {}
         }
     }
     Ok(

@@ -68,4 +68,14 @@ impl History {
             }
         }
     }
+
+    #[cfg(test)]
+    pub async fn flush_for_test(&self) {
+        if let Some(writer) = &self.writer {
+            tokio::time::timeout(Duration::from_secs(60), writer.flush())
+                .await
+                .expect("history writer did not finish")
+                .expect("history writer failed");
+        }
+    }
 }

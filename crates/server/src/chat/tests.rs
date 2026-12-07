@@ -131,7 +131,7 @@ async fn chat_settings_require_current_lab_membership_and_never_return_credentia
     .unwrap()
     .with_chat(configuration, &private.0)
     .unwrap();
-    let app = router(state);
+    let app = router(state.clone());
     let request = |authenticated: bool, origin: &str, pin: bool, message: &chat::Request| {
         let mut builder = axum::http::Request::builder()
             .method("POST")
@@ -388,6 +388,7 @@ async fn chat_settings_require_current_lab_membership_and_never_return_credentia
         [chat::Response::Failed { .. }]
     ));
     decoder.finish().unwrap();
+    state.0.chat.history.flush_for_test().await;
     let history = collagene_chat_history::Store::open(&private.0).unwrap();
     let stories = history
         .list(&collagene_chat_history::Filter {

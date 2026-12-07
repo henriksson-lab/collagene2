@@ -14,6 +14,9 @@ pub(crate) mod chat;
 #[path = "chat/markdown.rs"]
 mod chat_markdown_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "chat/models.rs"]
+mod chat_model_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "chat/sources.rs"]
 mod chat_source_tests;
 pub(crate) mod cloning;

@@ -298,7 +298,9 @@ pub(super) async fn begin(host_id: &str, selected: Option<&Registration>) -> Res
                     Err("Invalid callback.")
                 };
                 let Ok((code, issued)) = callback else {
-                    let _=socket.write_all(b"HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n").await;
+                    let _ = socket
+                        .write_all(b"HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
+                        .await;
                     continue;
                 };
                 let answer = if code.is_empty() {
@@ -314,11 +316,28 @@ pub(super) async fn begin(host_id: &str, selected: Option<&Registration>) -> Res
                     )
                     .await
                 };
-                let _=socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nContent-Security-Policy: default-src 'none'\r\nConnection: close\r\n\r\nReturn to Collagene to finish connecting your account.").await;
+                let _ = socket
+                    .write_all(
+                        concat!(
+                            "HTTP/1.1 200 OK\r\n",
+                            "Content-Type: text/plain; charset=utf-8\r\n",
+                            "Cache-Control: no-store\r\n",
+                            "Content-Security-Policy: default-src 'none'\r\n",
+                            "Connection: close\r\n\r\n",
+                            "Return to Collagene to finish connecting your account."
+                        )
+                        .as_bytes(),
+                    )
+                    .await;
                 return answer;
             }
         };
-        let answer = tokio::select! {answer=tokio::time::timeout(Duration::from_secs(600),run)=>answer.unwrap_or_else(|_|Err("ChatGPT sign-in timed out.".into())),_=cancelled.changed()=>Err("ChatGPT sign-in was cancelled.".into())};
+        let answer = tokio::select! {
+            answer = tokio::time::timeout(Duration::from_secs(600), run) => {
+                answer.unwrap_or_else(|_| Err("ChatGPT sign-in timed out.".into()))
+            }
+            _ = cancelled.changed() => Err("ChatGPT sign-in was cancelled.".into()),
+        };
         if let Ok(mut result) = result_task.lock() {
             *result = Some(answer);
         }

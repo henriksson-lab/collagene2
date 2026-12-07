@@ -1147,7 +1147,14 @@ mod tests {
     impl Drop for ModelServer {
         fn drop(&mut self) {
             self.stop.store(true, std::sync::atomic::Ordering::SeqCst);
-            self.thread.take().unwrap().join().unwrap();
+            let result = self.thread.take().unwrap().join();
+            // Preserve a worker failure, but never mask the test's original
+            // failure with a second panic from teardown.
+            if !std::thread::panicking() {
+                if let Err(panic) = result {
+                    std::panic::resume_unwind(panic);
+                }
+            }
         }
     }
     #[tokio::test]
@@ -1231,6 +1238,19 @@ mod tests {
         use serde_json::json;
         for effective in [false, true] {
             for change in ["disable-ai", "disable-provider", "remove", "retarget"] {
+                let mark = |phase: &str| {
+                    #[cfg(windows)]
+                    {
+                        use std::io::Write;
+                        let _ = writeln!(
+                            std::io::stderr(),
+                            "shared-provider case effective={effective} change={change} phase={phase}"
+                        );
+                    }
+                    #[cfg(not(windows))]
+                    let _ = phase;
+                };
+                mark("setup");
                 let (_root, personal) = personal();
                 let server = ModelServer::new();
                 let (base, active) = shared_chat_hosts(&personal, &server, effective).await;
@@ -1239,6 +1259,7 @@ mod tests {
                     model: "local-model".into(),
                 };
                 let provider = active.selected_provider(&choice, 256).await.unwrap();
+                mark("provider-selected");
                 let (started, release) = server.hold_next_chat();
                 let first = tokio::spawn(async move {
                     let answer = provider
@@ -1253,6 +1274,7 @@ mod tests {
                     .await
                     .unwrap()
                     .unwrap();
+                mark("first-request-paused");
                 // Reading either owner's settings does not invalidate this round.
                 let _ = base.settings();
                 let _ = active.settings();
@@ -1266,6 +1288,7 @@ mod tests {
                     let cached = personal.host(&base, "alice", true).await.unwrap();
                     assert!(Arc::ptr_eq(&active.models, &cached.models));
                 }
+                mark("settings-read");
                 release.send(()).unwrap();
                 let (provider, answer) = tokio::time::timeout(Duration::from_secs(2), first)
                     .await
@@ -1275,6 +1298,7 @@ mod tests {
                     answer.is_ok(),
                     "a settings read interrupted the first round: {answer:?}"
                 );
+                mark("first-response-read");
                 let mut next = base.configuration();
                 match change {
                     "disable-ai" => next.enabled = false,
@@ -1287,6 +1311,7 @@ mod tests {
                     _ => unreachable!(),
                 }
                 base.replace_config(next).unwrap();
+                mark("configuration-replaced");
                 let stopped = provider
                     .chat(&[json!({"role":"user","content":"Here is newly inspected sequence data."})], &[])
                     .await
@@ -1303,6 +1328,7 @@ mod tests {
                         "a cached effective host must not mint another provider after a shared edit"
                     );
                 }
+                mark("case-complete");
             }
         }
     }

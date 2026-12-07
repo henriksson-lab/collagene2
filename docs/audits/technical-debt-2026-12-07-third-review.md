@@ -319,3 +319,21 @@ test-only source relationship recorded. Matching preview delivery validates the
 exact final commit's frontend artifact digest/assets, checks actual listener and
 configuration identity, preserves development no-auth and database files, and
 rolls back on startup failure. Queued CI/delivery does not mean either completed.
+
+
+### Platform CI follow-up — 8 December
+
+Desktop packaging and web CI passed and the matching preview deployed. The broad
+scientific matrix found a repository publication fixture that discarded pooled
+source files and expected a source-only workflow to contain raw foreign records.
+The fixture now uses current source packages, permits scientific-only workflow
+publication, rejects raw containers in workflow contexts, and retains the private
+native-document publication refusal. Its focused regression passes.
+
+Windows additionally aborted one shared-provider test with `0xc0000409`; 57 of
+58 chat-host cases completed. The code does not establish a memory overwrite or
+stack exhaustion. Failure-preserving mock-server teardown and bounded Windows
+phase diagnostics are queued without changing stack limits, timeouts or assertions.
+Both affected shared-provider cases pass locally. The
+[fourth review](technical-debt-2026-12-08-fourth-review.md) records the current
+pending audit queue and distinguishes this independent CI follow-up.

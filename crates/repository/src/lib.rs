@@ -742,48 +742,59 @@ mod source_publication_tests {
     #[test]
     fn original_source_guard_runs_before_document_or_workflow_payload_leaves_repository() {
         let source = include_bytes!("../../../fixtures/geneious-publication-scope.geneious");
-        let molecule = collagene_core::formats::geneious::try_import(source)
+        let report = collagene_core::formats::geneious::try_import(source)
             .unwrap()
-            .unwrap()
-            .molecules
-            .remove(0);
+            .unwrap();
+        let molecule = report.molecules[0].clone();
+        let mut context =
+            Workspace::from_documents("Private source", vec![molecule.clone()], 0).unwrap();
+        context.attachments = report.sources.clone();
         let mut workflow =
             collagene_core::planning::workflow::Workflow::new("Private draft".into());
         workflow
             .capture(
                 &molecule,
-                "local-doc".into(),
-                "local-event".into(),
+                context.documents[0].id.clone(),
+                context.documents[0].head_event.clone().unwrap(),
                 None,
                 false,
             )
             .unwrap();
-        for (kind, bytes) in [
-            (
-                store::PayloadKind::NativeDocument,
-                protocol::save_document(&molecule).unwrap(),
-            ),
-            (
-                store::PayloadKind::CloningWorkflow,
-                workflow.encode().unwrap(),
-            ),
-        ] {
-            let payload = store::Payload {
-                kind,
-                archive_hash: store::Digest::parse(wire::Digest::of(&bytes).as_str()).unwrap(),
-                bytes,
-                selection: None,
-                sharing: None,
-            };
-            let before = payload.bytes.clone();
-            assert!(matches!(
-                publish(payload.clone()),
-                Err(Error::OriginalSource(_))
-            ));
-            assert_eq!(
-                payload.bytes, before,
-                "Private original data remains intact when publication is refused."
-            );
-        }
+        // A scientific-only workflow carries references, not the indivisible
+        // project bytes. Publishing it does not grant those private originals.
+        let scientific = workflow.encode().unwrap();
+        let payload = store::Payload {
+            kind: store::PayloadKind::CloningWorkflow,
+            archive_hash: store::Digest::parse(wire::Digest::of(&scientific).as_str()).unwrap(),
+            bytes: scientific.clone(),
+            selection: None,
+            sharing: None,
+        };
+        let (published, _) = publish(payload).unwrap();
+        assert_eq!(published.bytes.as_slice(), scientific);
+        // Once the workflow actually retains the source container, the same
+        // publication guard must reject its unselected/source-only records.
+        workflow.source_context = Some(context);
+        assert!(
+            workflow.encode().is_err(),
+            "Scientific workflow source contexts must not retain an indivisible original container."
+        );
+        let bytes = protocol::document::NativeDocument::save(&molecule, &report.sources).unwrap();
+        let payload = store::Payload {
+            kind: store::PayloadKind::NativeDocument,
+            archive_hash: store::Digest::parse(wire::Digest::of(&bytes).as_str()).unwrap(),
+            bytes,
+            selection: None,
+            sharing: None,
+        };
+        let before = payload.bytes.clone();
+        assert!(matches!(
+            publish(payload.clone()),
+            Err(Error::OriginalSource(_))
+        ));
+        assert_eq!(
+            payload.bytes, before,
+            "Private original data remains intact when publication is refused."
+        );
     }
 }

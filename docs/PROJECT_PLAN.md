@@ -1,6 +1,6 @@
 # Collagene 2 product and architecture plan
 
-Current implementation priorities updated: 7 December 2026.
+Current implementation priorities updated: 8 December 2026.
 
 Source constants and the integration record define current internal versions.
 Unsupported internal versions are rejected.
@@ -15,6 +15,30 @@ The foundation comprises shared `collagene-model` document/location types, a nat
 
 This is the single current implementation plan. Product scope, current work and
 validation evidence are kept separate; dated execution histories are not pending tasks.
+
+## Pending technical-debt work (fourth review, 8 December 2026)
+
+The [fourth parallel review](audits/technical-debt-2026-12-08-fourth-review.md)
+records seven remaining findings against `c4a20e4` (runtime `f3b2e0f`). Completed
+batches below remain complete; the remaining reactive draft writers are named
+explicitly rather than assuming every persistence path was covered by F1.
+
+| Priority | Findings | Work |
+| --- | --- | --- |
+| First | G1 | Deliver a completed native cloning proposal when only its final model text fails, preserving cancellation and configuration invalidation. |
+| First | G2 | Capture heap lifetime for migration Choose/Reassess before scheduling and guard late completions before reactive storage access. |
+| First | G3 | Admit assembly/primer draft state and persisted asset together through the current full-frame boundary. |
+| Parallel services | G4 | Offload native source parsing without releasing processing admission before actual completion. |
+| Parallel science | G5, G6 | Share exact current evaluations with product finalization and gel tables; retain independent target/verification boundaries. |
+| With draft ownership | G7 | Delete redundant workflow mirroring or subscribe only to authored session changes. |
+
+The source audit is read-only. Independent CI follow-up corrected a stale pooled-
+source repository fixture, with its focused regression passing; a separate
+Windows chat-host abort has failure-preserving fixture teardown and bounded
+phase diagnostics queued for its rerun; its root cause is not yet confirmed.
+The three affected regressions pass locally. Desktop packaging/web checks passed
+and the preview is updated. CI reruns remain background work. Layout limits pass;
+the existing App ownership warning and product scope exclusions remain.
 
 ## Implemented technical-debt work (third review, 7 December 2026)
 

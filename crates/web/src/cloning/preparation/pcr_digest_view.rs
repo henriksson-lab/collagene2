@@ -1,6 +1,5 @@
 //! Source-bound PCR-product digest inspection. Only the requested fragment index
 //! is applied; the complete recipe reconstructs material again before verification.
-use crate::cloning::preparation::cloning_methods_model::MethodsState;
 use crate::cloning::preparation::pcr_digest_model;
 use crate::cloning::preparation::pcr_digest_model::InspectionPreview;
 use crate::cloning::preparation::pcr_digest_model::InspectionRequest;

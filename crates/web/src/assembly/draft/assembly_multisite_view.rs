@@ -385,10 +385,7 @@ pub fn MultisiteReview(
                     let candidate = Candidate::from_declaration(plan);
                     // Publish only the validated native compiled intent. Physical
                     // source admission and target agreement still require Verify.
-                    if let Err(error) = draft.replace(next) {
-                        status.set(error);
-                        return;
-                    }
+                    draft.replace(next)?;
                     if finalize {
                         on_finalize.run(candidate)?;
                     } else {

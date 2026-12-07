@@ -1,5 +1,4 @@
 //! The shared reaction editor writes directly into the selected preparation row.
-use super::cloning_methods_model::MethodsState;
 use crate::{
     restriction::{reaction_conditions::ReactionConditionsPanel, reaction_conditions_model::Draft},
     sources::identity::SourceInfo,

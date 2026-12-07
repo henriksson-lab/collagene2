@@ -537,17 +537,32 @@ fn checked_digest_protocol_uses_native_bands_without_recleaving() {
         catalog::select(&catalog::builtin_catalog().unwrap(), &["ecori".into()]).unwrap();
     let plan = plan(
         molecule.clone(),
-        vec![Operation::CheckedDigest {
-            template: operand(),
-            selection,
-            options: Default::default(),
-            conditions: None,
-            fragment_index: 1,
-        }],
+        vec![
+            Operation::DeclareSourceModifications {
+                template: operand(),
+                assumptions: crate::chemistry::tracked_duplex::GenerationAssumptions {
+                    host: None,
+                    dam: crate::chemistry::methylation::MethylationState::Unmodified,
+                    dcm: crate::chemistry::methylation::MethylationState::Unmodified,
+                    cpg: crate::chemistry::methylation::MethylationState::Unmodified,
+                },
+            },
+            Operation::CheckedDigest {
+                template: Source::Step(0),
+                selection,
+                options: crate::chemistry::tracked_duplex::checked_inspection_options(),
+                conditions: None,
+                fragment_index: 1,
+            },
+        ],
     );
     crate::chemistry::tracked_duplex::take_digest_kernel_count();
     let checked = CheckedProtocol::new(&plan, &molecule);
-    assert!(checked.report().product(0).is_some());
+    assert!(
+        checked.report().product(1).is_some(),
+        "{:?}",
+        checked.report().findings
+    );
     assert_eq!(
         crate::chemistry::tracked_duplex::take_digest_kernel_count(),
         1
@@ -563,8 +578,13 @@ fn checked_digest_protocol_uses_native_bands_without_recleaving() {
         crate::chemistry::tracked_duplex::take_digest_kernel_count(),
         0
     );
+    let digest_stage = lab
+        .stages
+        .iter()
+        .find(|stage| stage.step_index == 1)
+        .unwrap();
     assert_eq!(
-        lab.stages[0]
+        digest_stage
             .bands
             .iter()
             .map(|band| (band.length, band.selected))
@@ -572,7 +592,7 @@ fn checked_digest_protocol_uses_native_bands_without_recleaving() {
         vec![(10, false), (10, true)]
     );
     assert!(
-        lab.stages[0]
+        digest_stage
             .purification
             .iter()
             .any(|text| text.contains("same size"))
@@ -580,7 +600,7 @@ fn checked_digest_protocol_uses_native_bands_without_recleaving() {
 
     for change_selected_identity in [true, false] {
         let mut evaluation = engine::verify_with_tracked(&plan, &molecule);
-        let bands = evaluation.digest_bands[0].as_mut().unwrap();
+        let bands = evaluation.digest_bands[1].as_mut().unwrap();
         if change_selected_identity {
             bands.selected = 0;
         } else {

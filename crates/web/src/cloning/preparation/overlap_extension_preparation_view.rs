@@ -1,7 +1,6 @@
 //! Compact manual oligo entry for the explicit two-branch preparation graph.
 use crate::cloning::preparation::cloning_methods_model::ExtensionPrimerInput;
 use crate::cloning::preparation::cloning_methods_model::ExtensionPrimerPairInput;
-use crate::cloning::preparation::cloning_methods_model::MethodsState;
 use crate::cloning::preparation::cloning_methods_model::OverlapExtensionPcrInput;
 use leptos::prelude::*;
 

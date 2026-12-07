@@ -2543,14 +2543,16 @@ pub fn App() -> impl IntoView {
                                         Ok(oligo) => {
                                             match oligo.primer() {
                                                 Ok(primer) => {
-                                                    pair_draft
-                                                        .update(|draft| {
-                                                            if reverse {
-                                                                draft.reverse = oligo
-                                                            } else {
-                                                                draft.forward = oligo
-                                                            }
-                                                        });
+                                                    let mut next = pair_draft.get_untracked();
+                                                    if reverse {
+                                                        next.reverse = oligo;
+                                                    } else {
+                                                        next.forward = oligo;
+                                                    }
+                                                    if let Err(error) = pair_draft.replace(next) {
+                                                        message.set(error);
+                                                        return;
+                                                    }
                                                     primer_seed.set(Some(primer));
                                                     panel.set("primers");
                                                 }

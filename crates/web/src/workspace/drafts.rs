@@ -218,6 +218,7 @@ mod tests {
                 end: length,
                 reverse: false,
             };
+        draft.sync_rows();
         draft
     }
     fn pair(frame: &Workspace) -> PairDraft {

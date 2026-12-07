@@ -1,5 +1,4 @@
 //! Inspect an actual two-original oligo preparation before pinning its geometry.
-use crate::cloning::preparation::cloning_methods_model::MethodsState;
 use crate::cloning::preparation::cloning_methods_model::OverlapPreparation;
 use crate::platform::analysis::NativeAnalysisSession;
 use crate::sources::identity::SourceInfo;

@@ -40,9 +40,9 @@ in 375 directories); App's existing 4,541-line ownership warning remains tracked
 Development no-auth and existing scope exclusions remain unchanged.
 
 Independent preceding CI follow-up corrected a stale pooled-source repository
-fixture; its three affected regressions pass locally. A Windows chat-host abort
-has failure-preserving fixture teardown and bounded phase diagnostics in its
-background rerun; root-cause confirmation remains pending. Desktop/web checks
+fixture; its three affected regressions pass locally. The Windows diagnostic
+rerun passed all 58 chat-host tests and all eight marked provider cases. The
+earlier abort did not reproduce; its cause is unconfirmed. Desktop/web checks
 passed for the preceding source, whose preview remains in service until matching
 new artifacts are ready. CI does not block feature work.
 

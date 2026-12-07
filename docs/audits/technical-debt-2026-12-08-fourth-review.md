@@ -261,3 +261,20 @@ no individual parallel patch triggered its own build.
   not serialized verification authority.
 
 Verification and delivery results will be recorded after the batch is complete.
+
+The preceding Windows rerun (job `147056222183`, run `47941588919`) succeeded:
+58 chat-host tests passed, zero failed, in 2.80 seconds. Both shared-provider
+regressions passed and all eight effective-provider/configuration-change cases
+reached their completion markers. The original fail-fast abort did not reproduce;
+its cause remains unconfirmed. No stack increase, relaxed timeout or ignored test
+was needed. The completed log is
+`/big/temp/collagene2-fourth-ci-windows-rerun.log`.
+
+The coordinated native harness build passed. Its first focused run passed 200
+cases and exposed three new fixture errors: two manually pinned assembly drafts
+omitted preparation-row synchronization, and a checked-digest fixture used the
+ordinary scan defaults with unknown source modifications. Fixtures now use the
+same synchronized draft and explicit checked-digest preparation as production
+callers. Production source binding, resource and methylation guards are unchanged.
+The changed tests are rechecked after the remaining WASM diagnostics are collected;
+unchanged passing cases are retained rather than repeated.

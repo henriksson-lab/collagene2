@@ -1,5 +1,4 @@
 //! Explicit source-bound saved-material origin choice, beneath preparation controls.
-use crate::cloning::preparation::cloning_methods_model::MethodsState;
 use crate::cloning::preparation::cloning_methods_model::OverlapPreparation;
 use crate::history::run_origin_model::PinnedOrigin;
 use crate::platform::analysis::NativeAnalysisSession;

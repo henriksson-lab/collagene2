@@ -148,6 +148,51 @@ preparation option for edit requests, clearer ambiguity feedback, and showing
 the native proposal alongside the model's explanation. Do not mask these gaps
 with a natural-language classifier or claim full biological validation.
 
+## Next AI provider batch (7 December 2026)
+
+Expose four services: SciLifeLab, Hugging Face and similar, OpenAI, and
+Anthropic. The local-model label is updated; dedicated company providers and
+personal account support below are planned, not implemented.
+
+1. Add native OpenAI Responses and Anthropic Messages adapters. Reuse the
+   current context builder, native tools, proposal attachments, analysis budgets
+   and histories. Keep provider-specific messages/tool-result blocks and required
+   continuation data inside those adapters; do not make Anthropic pretend to be
+   OpenAI Chat Completions. Existing local/SciLifeLab connections retain their
+   actual OpenAI-compatible transport. Use direct Rust HTTP, not external CLIs.
+2. Offer API-key authentication for both companies, with model discovery and the
+   existing connection test. Separate administrator-provided lab connections
+   from personal connections owned by the authenticated Collagene account.
+   Personal credentials must not become shared lab configuration; protect them
+   in native secret storage, exclude them from browser responses and logs, and
+   keep account switching, disconnect and in-flight cancellation scoped correctly.
+3. Add **Continue with ChatGPT** for eligible personal plans through OpenAI's
+   documented open-source/local-app OAuth flow: stable per-installation host ID,
+   dynamic client registration, PKCE/state/nonce and ID-token validation, scoped
+   credentials and refresh/revocation. Use the public Responses API with
+   `store: false` and `stream: true`, including this route's different model-list,
+   parameter/tool restrictions and terminal usage-limit errors. Never silently
+   switch a subscription request to separately billed API usage.
+4. Start ChatGPT sign-in in Tauri/local deployments. For a self-hosted remote
+   instance, follow the documented local authorization/protected credential
+   transfer route with the server's own host ID; ordinary remote web-app sign-in
+   requires checking OpenAI's registration/partner availability. Do not copy
+   Codex credentials or use undocumented ChatGPT backend endpoints.
+5. Anthropic's documented linked billing uses Claude Console organizations and
+   excludes Pro/Max/other consumer subscriptions. API keys are the initial
+   supported route; organization OAuth/linked billing can follow if useful.
+   Do not present Claude subscription login as available. An external ChatGPT or
+   Claude client can separately use Collagene's MCP interface where that client's
+   plan supports it; that does not make the embedded chat subscription-backed.
+
+Current primary references:
+[OpenAI OSS plan usage](https://developers.openai.com/siwc/token-sharing-open-source),
+[sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in),
+[inference restrictions](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations),
+[self-hosted VMs](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms),
+[commercial registration](https://developers.openai.com/siwc/request-client-id),
+[Anthropic linked billing eligibility](https://support.claude.com/en/articles/18467148-use-your-claude-platform-account-in-a-third-party-app).
+
 ## Institutional deployment batch
 
 - [x] Use the **Collagene icon at the top right** as the account menu. In server mode

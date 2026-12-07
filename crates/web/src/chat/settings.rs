@@ -183,7 +183,7 @@ pub(crate) fn AiSettings() -> impl IntoView {
         </form>
         <p class="ai-settings-status">
             <a href="https://openllm.scilifelab.se/" target="_blank" rel="noopener noreferrer">"SciLifeLab Open LLM"</a>
-            " provides hosted models. For local Hugging Face models, choose OpenAI-compatible and connect to a model server with tool calling. OpenAI-compatible is the API format, also used by OpenAI the company; it does not require using their models."
+            " provides hosted models. For local models, choose Hugging Face and similar, and connect to a running model server with tool calling."
         </p>
     </section>}
 }
@@ -246,7 +246,7 @@ fn ConnectionEditor(
             <label>"Service"<select prop:value=move ||row.with(|row|match row.input.kind {wire::ConnectionKind::SciLifeLab=>"scilifelab",wire::ConnectionKind::OpenAiCompatible=>"openai"}) disabled=move ||!admin.get()||busy.get() on:change=move |event| {
                 let kind=if event_target_value(&event)=="scilifelab" {wire::ConnectionKind::SciLifeLab}else{wire::ConnectionKind::OpenAiCompatible};
                 row.update(|row| {row.input.kind=kind;row.input.api_key=None;row.input.clear_api_key=true;row.has_api_key=false;row.input.endpoint=if kind==wire::ConnectionKind::SciLifeLab {"https://openllm.scilifelab.se/api".into()}else{"http://127.0.0.1:8000/v1".into()};row.input.default_model=if kind==wire::ConnectionKind::SciLifeLab {"Qwen3-235B-A22B".into()}else{String::new()};});dirty.set(true);
-            }><option value="scilifelab">"SciLifeLab"</option><option value="openai">"OpenAI-compatible"</option></select></label>
+            }><option value="scilifelab">"SciLifeLab"</option><option value="openai">"Hugging Face and similar"</option></select></label>
             <label class="ai-connection-wide">"Endpoint"<input type="url" required maxlength="2048" prop:value=move ||row.with(|row|row.input.endpoint.clone()) readonly=move ||!admin.get() disabled=move ||busy.get() on:input=move |event| {row.update(|row|{row.input.endpoint=event_target_value(&event);row.input.api_key=None;row.input.clear_api_key=true;row.has_api_key=false;});dirty.set(true);}/></label>
             <label>"Default model"<select prop:value=move ||row.with(|row|row.input.default_model.clone()) disabled=move ||!admin.get()||busy.get() on:change=move |event|{row.update(|row|row.input.default_model=event_target_value(&event));dirty.set(true);}>
                 <option value="">"Automatic"</option>

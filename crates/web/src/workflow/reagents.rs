@@ -265,7 +265,7 @@ fn WorkflowPrimerConditions(handle: Handle) -> impl IntoView {
             Err(error) => handle.error(error),
         }
     });
-    view! {<details class="wf-primer-conditions"><summary>"Primer conditions"</summary>
+    view! {<details class="wf-primer-conditions"><summary>"Tm model"</summary>
         <ConditionsEditor value=Memo::new(move |_|draft.get()) on_change=changed compact=true/>
     </details>}
 }

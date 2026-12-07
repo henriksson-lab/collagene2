@@ -89,6 +89,8 @@ impl Request {
             tracked_duplex::{self, TrackedDuplex},
         };
         let request_fingerprint = self.revision()?;
+        let sources = super::native_sources::NativeSources::frozen(&self.workflow);
+        sources.admit_captures()?;
         let catalog = catalog::builtin_catalog().map_err(|error| error.to_string())?;
         let selection =
             catalog::select(&catalog, &self.enzyme_ids).map_err(|error| error.to_string())?;
@@ -114,7 +116,11 @@ impl Request {
                 (source, tracked)
             }
             Source::Step(index) => {
-                let prefix = super::native_sources::PrefixReplay::new(&self.workflow, self.index)?;
+                let prefix = super::native_sources::PrefixReplay::with_sources(
+                    &self.workflow,
+                    self.index,
+                    &sources,
+                )?;
                 let reference = Source::Step(*index);
                 let source = prefix.reference(&reference)?.clone();
                 let tracked = prefix

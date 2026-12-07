@@ -61,7 +61,7 @@ pub(crate) fn WorkspaceMethodPanels(
         active,
         workspace_restoring,
         workspace_epoch,
-        workspace_name,
+
         attachments,
         ..
     } = session;
@@ -359,14 +359,7 @@ pub(crate) fn WorkspaceMethodPanels(
                             );
                         }
                         let frame = documents
-                            .with_untracked(|docs| WorkspaceSession::snapshot(
-                                docs,
-                                active.get_untracked(),
-                                candidate.get_untracked().as_ref(),
-                                &stored_candidates.get_untracked(),
-                                &attachments.get_untracked(),
-                                &workspace_name.get_untracked(),
-                            ))?;
+                            .with_untracked(|docs| session.staged_snapshot(docs, active.get_untracked(), &attachments.get_untracked()))?;
                         crate::assembly::review::assembly_review::stage_existing(
                             &frame,
                             &opened.candidate,

@@ -82,7 +82,7 @@ pub fn validate_origin(
     Ok(())
 }
 pub fn stage(frame: &Workspace, opened: &Open) -> Result<Staged, String> {
-    frame.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&frame)?;
     let docs = DocumentHistory::restore_receipts(frame).map_err(|e| e.to_string())?;
     let original = docs
         .iter()
@@ -240,7 +240,7 @@ pub fn stage(frame: &Workspace, opened: &Open) -> Result<Staged, String> {
     } else {
         staged.active_candidate = None;
     }
-    staged.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&staged)?;
     Ok(Staged {
         workspace: staged,
         target,

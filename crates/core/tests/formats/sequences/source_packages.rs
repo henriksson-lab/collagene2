@@ -150,3 +150,46 @@ fn scientific_reconstruction_does_not_require_original_file_bytes() {
     );
     assert_eq!(result.assessment.product.unwrap().sequence, source.sequence);
 }
+
+#[test]
+fn foreign_original_exports_require_the_exact_retained_package() {
+    use collagene_core::formats::{
+        benchling, geneious,
+        sequence::file_service::{ExportProfile, ExportRequest, OriginalKind},
+    };
+    let benchling = br#"{"dnaSequences":[{"id":"seq_one","name":"One","bases":"ACGT","length":4,"isCircular":false,"annotations":[]},{"id":"seq_two","name":"Two","bases":"TTAA","length":4,"isCircular":false,"annotations":[]}]}"#;
+    let geneious = include_bytes!("../../../../../fixtures/geneious-publication-scope.geneious");
+    for (report, kind, expected) in [
+        (
+            benchling::import_api_v2(benchling).unwrap(),
+            OriginalKind::Benchling,
+            benchling.as_slice(),
+        ),
+        (
+            geneious::try_import(geneious).unwrap().unwrap(),
+            OriginalKind::Geneious,
+            geneious.as_slice(),
+        ),
+    ] {
+        assert_eq!(report.sources.len(), 1);
+        for molecule in report.molecules {
+            let mut request = ExportRequest {
+                molecule,
+                profile: ExportProfile::Original(kind),
+                sources: report.sources.clone(),
+            };
+            let artifact = request.execute().unwrap();
+            assert_eq!(artifact.bytes, expected);
+            let native = NativeDocument::save(&request.molecule, &request.sources).unwrap();
+            let reopened = NativeDocument::load(&native).unwrap();
+            assert_eq!(reopened.sources.len(), 1);
+            request.sources.clear();
+            assert!(request.execute().is_err());
+            request.sources = report.sources.clone();
+            request
+                .sources
+                .extend(source::package(b"Other private source"));
+            assert!(request.execute().is_err());
+        }
+    }
+}

@@ -1,5 +1,3 @@
-use collagene_core::documents::transfer;
-
 use leptos::prelude::*;
 use std::sync::{
     Arc,
@@ -359,9 +357,7 @@ impl LibraryController {
     }
     pub(crate) fn keep_library(
         &self,
-        candidate: RwSignal<Option<transfer::Candidate>>,
         libraries: RwSignal<Vec<crate::viewer::sequence::feature_tools::LibraryRevision>>,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
     ) -> Callback<collagene_core::sequence::annotations::library::FeatureLibrary, Result<(), String>>
     {
         let session = self.session;
@@ -369,7 +365,7 @@ impl LibraryController {
             documents,
             active,
             workspace_restoring,
-            workspace_name,
+
             attachments,
             ..
         } = self.session;
@@ -402,14 +398,7 @@ impl LibraryController {
                     },
                 );
                 let frame = documents.with_untracked(|docs| {
-                    WorkspaceSession::snapshot(
-                        docs,
-                        active.get_untracked(),
-                        candidate.get_untracked().as_ref(),
-                        &stored_candidates.get_untracked(),
-                        &assets,
-                        &workspace_name.get_untracked(),
-                    )
+                    session.staged_snapshot(docs, active.get_untracked(), &assets)
                 })?;
                 frame
                     .validate_receipt()

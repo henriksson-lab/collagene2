@@ -1,4 +1,3 @@
-use collagene_core::documents::transfer;
 use collagene_core::material::lineage::EventBinding;
 use collagene_core::planning::plan::DesignPlan;
 use collagene_core::verification::evidence::VerificationReport;
@@ -9,11 +8,11 @@ use wasm_bindgen::JsCast;
 use crate::workspace::session::RestoredWorkspace;
 use crate::workspace::session::WorkspaceSession;
 
-use crate::workspace::session::MAX_WORKSPACE_BYTES;
+use crate::workspace::admission::MAX_WORKSPACE_BYTES;
 
 use crate::workspace::session::current_event_binding;
 
-use crate::workspace::session::document_bytes;
+use crate::workspace::admission::document_bytes;
 
 use crate::viewer::sequence::selection::ViewerSelection;
 use crate::workspace::shell_state::ShellState;
@@ -183,8 +182,6 @@ impl ReadController {
     }
     pub(crate) fn navigate_check_reference(
         &self,
-        candidate: RwSignal<Option<transfer::Candidate>>,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
     ) -> Callback<crate::reads::trace_validation::ReferenceNavigation, Result<(), String>> {
         let session = self.session;
         let WorkspaceSession {
@@ -192,7 +189,7 @@ impl ReadController {
             active,
             workspace_restoring,
             workspace_epoch,
-            workspace_name,
+
             attachments,
             ..
         } = self.session;
@@ -252,14 +249,7 @@ impl ReadController {
             };
             let id = docs[index].id.clone();
             let event = docs[index].head_event().to_owned();
-            WorkspaceSession::snapshot(
-                &docs,
-                index,
-                candidate.get_untracked().as_ref(),
-                &stored_candidates.get_untracked(),
-                &attachments.get_untracked(),
-                &workspace_name.get_untracked(),
-            )?;
+            session.staged_snapshot(&docs, index, &attachments.get_untracked())?;
             let apply = move |deferred: bool| {
                 if workspace_epoch.try_get_untracked() != Some(request.epoch)
                     || workspace_restoring.try_get_untracked().unwrap_or(true)
@@ -299,18 +289,14 @@ impl ReadController {
         },
     )
     }
-    pub(crate) fn navigate_read_call(
-        &self,
-        candidate: RwSignal<Option<transfer::Candidate>>,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
-    ) -> Callback<crate::reads::contigs::ReadNavigation, ()> {
+    pub(crate) fn navigate_read_call(&self) -> Callback<crate::reads::contigs::ReadNavigation, ()> {
         let session = self.session;
         let WorkspaceSession {
             documents,
             active,
             workspace_restoring,
             workspace_epoch,
-            workspace_name,
+
             attachments,
             ..
         } = self.session;
@@ -385,14 +371,7 @@ impl ReadController {
                 let revision = fork.molecule.revision();
                 let next = docs.len();
                 docs.push(fork);
-                let frame = WorkspaceSession::snapshot(
-                    &docs,
-                    next,
-                    candidate.get_untracked().as_ref(),
-                    &stored_candidates.get_untracked(),
-                    &attachments.get_untracked(),
-                    &workspace_name.get_untracked(),
-                )?;
+                let frame = session.staged_snapshot(&docs, next, &attachments.get_untracked())?;
                 frame.validate_receipt().map_err(|e| e.to_string())?;
                 documents.set(docs);
                 message.set("Opened the retained read as a new document; its original source head is unchanged.".into());

@@ -6,12 +6,9 @@ mod objects;
 mod xml;
 
 use crate::formats::sequence::{ImportReport, MAX_IMPORT_BYTES};
-use base64::{Engine as _, engine::general_purpose::STANDARD};
 use collagene_model::{Error, Molecule, Topology};
 use xml::{child, required, value};
 
-pub const ORIGINAL_BASE64_KEY: &str = "source:geneious:original_base64";
-const ORIGINAL_HASH_KEY: &str = "source:geneious:original_blake3";
 const GENBANK_CLASS: &str = "com.biomatters.plugins.ncbi.documents.GenBankNucleotideSequence";
 const DEFAULT_CLASS: &str =
     "com.biomatters.geneious.publicapi.implementations.sequence.DefaultNucleotideSequence";
@@ -80,19 +77,6 @@ pub fn try_import(bytes: &[u8]) -> Result<Option<ImportReport>, Error> {
             "Original source recovery includes every record in this Geneious container.".into(),
         );
     }
-    let encoded_len = bytes
-        .len()
-        .div_ceil(3)
-        .checked_mul(4)
-        .ok_or(Error::TooLarge)?;
-    let retention = encoded_len
-        .checked_add(256)
-        .and_then(|n| n.checked_mul(report.molecules.len()))
-        .ok_or(Error::TooLarge)?;
-    if retention > MAX_IMPORT_BYTES {
-        return Err(Error::TooLarge);
-    }
-    crate::encoding::bounded_json::preflight(&report, MAX_IMPORT_BYTES.saturating_sub(retention))?;
     let count = report.molecules.len().to_string();
     let mut records = std::collections::BTreeSet::new();
     for molecule in &mut report.molecules {
@@ -108,17 +92,7 @@ pub fn try_import(bytes: &[u8]) -> Result<Option<ImportReport>, Error> {
             count.clone(),
         );
     }
-    let encoded = STANDARD.encode(bytes);
-    let hash = blake3::hash(bytes).to_hex().to_string();
-    for molecule in &mut report.molecules {
-        molecule
-            .metadata
-            .insert(ORIGINAL_BASE64_KEY.into(), encoded.clone());
-        molecule
-            .metadata
-            .insert(ORIGINAL_HASH_KEY.into(), hash.clone());
-    }
-    report.validate_bounds()?;
+    let report = report.with_original(bytes, super::original::source::Format::Geneious)?;
     Ok(Some(report))
 }
 fn import_member(xml_bytes: &[u8], member_name: &str) -> Result<ImportReport, Error> {
@@ -126,7 +100,7 @@ fn import_member(xml_bytes: &[u8], member_name: &str) -> Result<ImportReport, Er
     let document = xml::parse(text)?;
     let root = document.root_element();
     validate_marker(root)?;
-    let inventory = objects::inventory(root, member_name)?;
+    objects::validate_inventory(root, member_name)?;
     let documents = root
         .children()
         .filter(|n| n.is_element() && n.tag_name().name() == "geneiousDocument");
@@ -140,13 +114,6 @@ fn import_member(xml_bytes: &[u8], member_name: &str) -> Result<ImportReport, Er
         ));
     }
     if count > 1000 {
-        return Err(Error::TooLarge);
-    }
-    if inventory
-        .len()
-        .checked_mul(count)
-        .is_none_or(|n| n > MAX_IMPORT_BYTES)
-    {
         return Err(Error::TooLarge);
     }
     let mut normalized = 0usize;
@@ -222,9 +189,6 @@ fn import_member(xml_bytes: &[u8], member_name: &str) -> Result<ImportReport, Er
         molecule
             .metadata
             .insert("source:geneious:member_path".into(), member_name.into());
-        molecule
-            .metadata
-            .insert("source:geneious:object_inventory".into(), inventory.clone());
         objects::describe(doc, &mut molecule)?;
         molecule.metadata.insert(
             "source:geneious:record_id".into(),
@@ -272,35 +236,22 @@ fn import_member(xml_bytes: &[u8], member_name: &str) -> Result<ImportReport, Er
 }
 
 /// Original bytes are immutable documentary evidence, including after sequence edits.
-pub fn original_geneious_bytes(molecule: &Molecule) -> Result<Vec<u8>, Error> {
-    let encoded = molecule
-        .metadata
-        .get(ORIGINAL_BASE64_KEY)
-        .ok_or_else(|| bad("no original Geneious source attachment"))?;
-    if encoded.len() > MAX_IMPORT_BYTES.div_ceil(3) * 4 {
-        return Err(Error::TooLarge);
+pub fn original_geneious_bytes(
+    molecule: &Molecule,
+    sources: &super::original::source::Files,
+) -> Result<Vec<u8>, Error> {
+    if !super::original::source::has_format(molecule, super::original::source::Format::Geneious) {
+        return Err(bad("no original Geneious source"));
     }
-    let bytes = STANDARD
-        .decode(encoded)
-        .map_err(|_| bad("invalid original Geneious base64"))?;
-    if bytes.len() > MAX_IMPORT_BYTES {
-        return Err(Error::TooLarge);
-    }
-    let hash = molecule
-        .metadata
-        .get(ORIGINAL_HASH_KEY)
-        .ok_or_else(|| bad("missing Geneious original checksum"))?;
-    if blake3::hash(&bytes).to_hex().as_str() != hash {
-        return Err(bad("Geneious original checksum mismatch"));
-    }
+    let bytes = super::original::source::original(molecule, sources)?;
     // Metadata keys and a self-consistent checksum are not a format claim.
     // Revalidate the bounded container/XML marker without mapping models again.
-    let members = container::decode(&bytes)?
+    let members = container::decode(bytes)?
         .ok_or_else(|| bad("original attachment is not a Geneious container"))?;
     for member in members {
         let text = std::str::from_utf8(&member.xml)
             .map_err(|_| bad("original Geneious XML is not UTF-8"))?;
         validate_marker(xml::parse(text)?.root_element())?;
     }
-    Ok(bytes)
+    Ok(bytes.to_vec())
 }

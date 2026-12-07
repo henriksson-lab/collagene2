@@ -576,7 +576,14 @@ async fn geneious_binary_profile_preserves_full_sequence_and_original_without_na
     assert_eq!(model.sequence.as_str(), dna);
     assert_eq!(model.topology, collagene_model::Topology::Circular);
     assert_eq!(model.features[0].location.spans(), vec![(1, 7, true)]);
-    assert_eq!(geneious::original_geneious_bytes(&model).unwrap(), raw);
+    let exported = call(&client, "export_document", reference.clone()).await;
+    let native =
+        collagene_core::protocol::document::NativeDocument::load(&bytes(&client, &exported).await)
+            .unwrap();
+    assert_eq!(
+        geneious::original_geneious_bytes(&model, &native.sources).unwrap(),
+        raw
+    );
     assert!(model.metadata["source:geneious:import_scope"].contains("not native ancestry"));
     assert_eq!(
         model.metadata["source:geneious:unsupported_document_records"],
@@ -633,7 +640,14 @@ async fn benchling_v2_response_import_uses_same_native_owner_and_refuses_unmarke
         "CGTGAC"
     );
     assert_eq!(model.features.len(), 1);
-    assert_eq!(benchling::original_bytes(&model).unwrap(), raw);
+    let exported = call(&client, "export_document", reference.clone()).await;
+    let native =
+        collagene_core::protocol::document::NativeDocument::load(&bytes(&client, &exported).await)
+            .unwrap();
+    assert_eq!(
+        benchling::original_bytes(&model, &native.sources).unwrap(),
+        raw
+    );
     assert!(!model.metadata.contains_key("tracked_modifications"));
     let before = call(&client, "list_documents", json!({})).await;
     let unmarked = json!({"id":"seq_sdk","name":"not identified","bases":"ACGT","length":4,"isCircular":false});

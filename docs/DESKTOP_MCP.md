@@ -49,6 +49,14 @@ replay and `prepare_run_material` independently reconstruct retained exact
 sources with the existing deterministic algorithms. Neither a closure inventory
 nor a historical successful report conveys current private tracked material.
 
+Original-file grants are separate from scientific ancestry. Selected Collagene,
+XDNA, Geneious and Benchling records keep their exact source references, but the
+factory omits indivisible original containers. This allows selected-record
+inspection without importing private siblings or source-only objects; exporting
+an original-bearing native package fails when the original was not granted.
+An explicit native file import remains a whole-file grant. Shared publication
+continues to require the actual complete record roster and reviewed source scope.
+
 Preload input is capped at 64 MiB aggregate in addition to the existing MCP
 session memory/item limits and native archive bounds. A failure discards the
 unserved session. Native helper `preload_archive_bytes` avoids a base64 roundtrip

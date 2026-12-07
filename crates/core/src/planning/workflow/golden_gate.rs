@@ -160,6 +160,7 @@ impl Settings {
         workflow: &Workflow,
         native_sources: &NativeSources<'_>,
     ) -> Result<Vec<Operation>, String> {
+        native_sources.admit_captures()?;
         use crate::{
             chemistry::{
                 Strand,

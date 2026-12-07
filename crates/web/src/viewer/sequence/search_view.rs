@@ -1,4 +1,5 @@
 //! Revision-bound unified search. Results are navigation evidence, never edits.
+use super::search_lifecycle::SearchOwner;
 use crate::platform::analysis;
 use collagene_core::{
     protocol::{
@@ -32,6 +33,7 @@ pub fn SearchTools(
     let report = RwSignal::new(None::<SearchReport>);
     let page = RwSignal::new(0usize);
     let generation = RwSignal::new(0u32);
+    let requests = SearchOwner::new();
     let revision = Memo::new(move |_| molecule.with(|m| m.revision()));
     let options = Memo::new(move |_| SearchOptions {
         query: query.get(),
@@ -49,7 +51,14 @@ pub fn SearchTools(
         }
     });
     Effect::new(move |_| {
-        let _ = (revision.get(), identity.get(), epoch.get(), options.get());
+        let _ = (
+            revision.get(),
+            identity.get(),
+            epoch.get(),
+            options.get(),
+            crate::library::library_client::analysis_connection(),
+        );
+        requests.cancel();
         generation.update(|n| *n = n.wrapping_add(1));
         report.set(None);
         busy.set(false);
@@ -79,7 +88,12 @@ pub fn SearchTools(
             report.set(None);
             return;
         }
-        let source = revision.get_untracked();
+        let model = molecule.get_untracked();
+        let source = model.revision();
+        let connection = untrack(crate::library::library_client::analysis_connection);
+        let Some(task) = requests.start() else {
+            return;
+        };
         let doc_id = identity.get_untracked();
         let workspace_epoch = epoch.get_untracked();
         let id = generation.get_untracked().wrapping_add(1);
@@ -92,20 +106,28 @@ pub fn SearchTools(
         page.set(0);
         message.set(String::new());
         spawn_local(async move {
-            let result = analysis::analyze(Request {
-                id,
-                revision: source.clone(),
-                job: AnalysisJob::SearchDocument {
-                    molecule: molecule.get_untracked(),
-                    options: opts.clone(),
+            if !task.current() {
+                return;
+            }
+            let result = analysis::analyze_cancellable(
+                Request {
+                    id,
+                    revision: source.clone(),
+                    job: AnalysisJob::SearchDocument {
+                        molecule: model,
+                        options: opts.clone(),
+                    },
                 },
-            })
+                task.cancellation(),
+            )
             .await;
-            if generation.get_untracked() != id
-                || revision.get_untracked() != source
-                || identity.get_untracked() != doc_id
-                || epoch.get_untracked() != workspace_epoch
-                || options.get_untracked() != opts
+            if !task.current()
+                || generation.try_get_untracked() != Some(id)
+                || revision.try_get_untracked().as_ref() != Some(&source)
+                || identity.try_get_untracked().as_ref() != Some(&doc_id)
+                || epoch.try_get_untracked() != Some(workspace_epoch)
+                || options.try_get_untracked().as_ref() != Some(&opts)
+                || untrack(crate::library::library_client::analysis_connection) != connection
             {
                 return;
             }

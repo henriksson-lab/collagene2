@@ -70,7 +70,7 @@ pub(crate) fn validate(
             "The workspace changed before the saved-design update. Try the action again.".into(),
         );
     }
-    after.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&after)?;
     if source_state(before)? != source_state(after)? {
         return Err("A saved-design update cannot change documents, history, candidates or workspace selection.".into());
     }

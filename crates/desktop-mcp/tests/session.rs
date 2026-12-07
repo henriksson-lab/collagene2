@@ -428,80 +428,130 @@ async fn selected_native_and_workspace_sources_do_not_grant_unselected_original_
     }
 }
 
-#[test]
-fn embedded_foreign_originals_require_the_actual_complete_selected_roster() {
-    for archived in [false, true] {
-        let root = Root::new();
-        let _desktop = collagene_desktop_host::DesktopHost::open(&root.0).unwrap();
-        let mut repo = repository::Repository::open(root.0.join("repository.sqlite")).unwrap();
-        let raw = serde_json::to_vec(&json!({"dnaSequences":[
-            {"id":"seq_selected","name":"Selected foreign source","bases":"ACGTACGT","length":8,"isCircular":false,"annotations":[]},
-            {"id":"seq_private","name":"PRIVATE FOREIGN RECORD","bases":"TTTTAAAA","length":8,"isCircular":false,"annotations":[]}
-        ]})).unwrap();
-        let report = collagene_core::formats::benchling::try_import(&raw)
-            .unwrap()
-            .unwrap();
+#[tokio::test]
+async fn selected_foreign_sources_allow_science_without_granting_indivisible_originals() {
+    let raw = serde_json::to_vec(&json!({"dnaSequences":[
+        {"id":"seq_selected","name":"Selected foreign source","bases":"ACGTACGT","length":8,"isCircular":false,"annotations":[]},
+        {"id":"seq_private","name":"PRIVATE FOREIGN RECORD","bases":"TTTTAAAA","length":8,"isCircular":false,"annotations":[]}
+    ]})).unwrap();
+    let benchling = collagene_core::formats::benchling::try_import(&raw)
+        .unwrap()
+        .unwrap();
+    assert!(
+        benchling
+            .molecules
+            .iter()
+            .all(|molecule| molecule.metadata["source:benchling:unmapped_field_count"] == "0")
+    );
+    let geneious = collagene_core::formats::geneious::try_import(include_bytes!(
+        "../../../fixtures/geneious-publication-scope.geneious"
+    ))
+    .unwrap()
+    .unwrap();
+    for report in [benchling, geneious] {
         assert_eq!(report.molecules.len(), 2);
-        assert!(
-            report
-                .molecules
-                .iter()
-                .all(|molecule| molecule.metadata["source:benchling:unmapped_field_count"] == "0"),
-            "This complete-source fixture must contain no unresolved foreign objects"
-        );
-        let mut selections = Vec::new();
-        for molecule in report.molecules {
-            let payload = if archived {
-                let workspace =
-                    Workspace::from_documents("Scientific source", vec![molecule.clone()], 0)
+        assert_eq!(report.sources.len(), 1);
+        let selected_revision = report.molecules[0].revision();
+        let private_revision = report.molecules[1].revision();
+        for archived in [false, true] {
+            let root = Root::new();
+            let _desktop = collagene_desktop_host::DesktopHost::open(&root.0).unwrap();
+            let mut repo = repository::Repository::open(root.0.join("repository.sqlite")).unwrap();
+            let mut selections = Vec::new();
+            for molecule in &report.molecules {
+                let payload = if archived {
+                    let mut workspace =
+                        Workspace::from_documents("Scientific source", vec![molecule.clone()], 0)
+                            .unwrap();
+                    workspace.attachments = report.sources.clone();
+                    let document = &workspace.documents[0];
+                    repository::private_workspace(
+                        &workspace,
+                        &Selection {
+                            document_id: document.id.clone(),
+                            revision: document.head.clone(),
+                            head_event: document.head_event.clone(),
+                        },
+                    )
+                    .unwrap()
+                } else {
+                    let bytes = protocol::document::NativeDocument::save(molecule, &report.sources)
                         .unwrap();
-                let document = &workspace.documents[0];
-                repository::private_workspace(
-                    &workspace,
-                    &Selection {
-                        document_id: document.id.clone(),
-                        revision: document.head.clone(),
-                        head_event: document.head_event.clone(),
-                    },
-                )
-                .unwrap()
-            } else {
-                let bytes =
-                    protocol::document::NativeDocument::save(&molecule, &Default::default())
-                        .unwrap();
-                store::Payload {
-                    kind: store::PayloadKind::NativeDocument,
-                    archive_hash: store::Digest::parse(blake3::hash(&bytes).to_hex().to_string())
+                    store::Payload {
+                        kind: store::PayloadKind::NativeDocument,
+                        archive_hash: store::Digest::parse(
+                            blake3::hash(&bytes).to_hex().to_string(),
+                        )
                         .unwrap(),
-                    bytes,
-                    selection: None,
-                    sharing: None,
-                }
-            };
-            let document = match repo
-                .mutate_local(durable::MutationOperation::ImportDocument {
-                    folder: None,
-                    name: molecule.name.clone(),
-                    payload,
-                })
-                .unwrap()
-            {
-                durable::Applied::Imported(document) => document,
-                _ => panic!(),
-            };
-            selections.push(NativeSelection {
-                document: document.id,
-                revision: document.head.id,
+                        bytes,
+                        selection: None,
+                        sharing: None,
+                    }
+                };
+                let document = match repo
+                    .mutate_local(durable::MutationOperation::ImportDocument {
+                        folder: None,
+                        name: format!("Source record {}", selections.len() + 1),
+                        payload,
+                    })
+                    .unwrap()
+                {
+                    durable::Applied::Imported(document) => document,
+                    _ => panic!(),
+                };
+                selections.push(NativeSelection {
+                    document: document.id,
+                    revision: document.head.id,
+                });
+            }
+            // Selecting one record grants its exact scientific state, while its
+            // separately retained project bytes remain outside the MCP session.
+            let session = create(&root.0, &selections[..1]).unwrap();
+            assert_eq!(session.preloaded.len(), 1);
+            if let Some(inventory) = &session.preloaded[0].inventory {
+                assert!(inventory.attachments.is_empty());
+            }
+            let (a, b) = tokio::io::duplex(65536);
+            let server = tokio::spawn(async move {
+                session
+                    .into_server()
+                    .serve(a)
+                    .await
+                    .unwrap()
+                    .waiting()
+                    .await
+                    .unwrap();
             });
+            let client = ().serve(b).await.unwrap();
+            let listed = call(&client, "list_documents", json!({})).await;
+            assert_eq!(listed["total"], 1);
+            assert!(listed.to_string().contains(&selected_revision));
+            assert!(!listed.to_string().contains(&private_revision));
+            assert!(!listed.to_string().contains("PRIVATE FOREIGN RECORD"));
+            assert!(!listed.to_string().contains("UNSELECTED-FOREIGN-OPERATION"));
+            let reference = json!({"id":selected_revision,"revision":selected_revision});
+            let exported = client
+                .call_tool(
+                    CallToolRequestParams::new("export_document")
+                        .with_arguments(reference.as_object().unwrap().clone()),
+                )
+                .await;
+            let refusal = match exported {
+                Ok(reply) => {
+                    assert_eq!(reply.is_error, Some(true));
+                    serde_json::to_string(&reply).unwrap()
+                }
+                Err(error) => error.to_string(),
+            };
+            assert!(
+                refusal.contains("Original input is unavailable"),
+                "{refusal}"
+            );
+            assert!(!refusal.contains("PRIVATE FOREIGN RECORD"));
+            assert!(!refusal.contains("UNSELECTED-FOREIGN-OPERATION"));
+            client.cancel().await.unwrap();
+            server.await.unwrap();
+            assert_eq!(create(&root.0, &selections).unwrap().preloaded.len(), 2);
         }
-        assert!(
-            create(&root.0, &selections[..1]).is_err(),
-            "A single selected record must not grant its embedded private sibling"
-        );
-        assert_eq!(
-            create(&root.0, &selections).unwrap().preloaded.len(),
-            2,
-            "A complete selected batch must be admitted together rather than one alias at a time"
-        );
     }
 }

@@ -33,3 +33,6 @@ mod annotation_merge;
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod annotation_panel;
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod search_lifecycle;

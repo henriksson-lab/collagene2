@@ -539,7 +539,6 @@ impl AssemblyController {
         &self,
         candidate: RwSignal<Option<transfer::Candidate>>,
         pending_finalize: RwSignal<Option<std::sync::Arc<PendingFinalize>>>,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
     ) -> Callback<crate::assembly::draft::assembly_workspace::ReviewRequest, Result<(), String>>
     {
         let session = self.session;
@@ -547,7 +546,7 @@ impl AssemblyController {
             documents,
             active,
             workspace_restoring,
-            workspace_name,
+
             attachments,
             ..
         } = self.session;
@@ -558,14 +557,7 @@ impl AssemblyController {
                 return Err("Wait for the workspace operation to finish.".into());
             }
             let frame = documents.with_untracked(|docs| {
-                WorkspaceSession::snapshot(
-                    docs,
-                    active.get_untracked(),
-                    candidate.get_untracked().as_ref(),
-                    &stored_candidates.get_untracked(),
-                    &attachments.get_untracked(),
-                    &workspace_name.get_untracked(),
-                )
+                session.staged_snapshot(docs, active.get_untracked(), &attachments.get_untracked())
             })?;
             let fingerprint = collagene_core::material::lineage::workspace_receipt_fingerprint(&frame)
                 .map_err(|e| e.to_string())?;
@@ -590,7 +582,6 @@ impl AssemblyController {
     }
     pub(crate) fn finalize_reviewed_candidate(
         &self,
-        candidate: RwSignal<Option<transfer::Candidate>>,
         capture_junction_plan: Callback<(), Result<(DesignPlan, Molecule), String>>,
         last_plan_events: RwSignal<
             Option<(
@@ -602,14 +593,13 @@ impl AssemblyController {
             Option<(String, u64, collagene_core::material::lineage::EventBinding)>,
         >,
         pending_finalize: RwSignal<Option<std::sync::Arc<PendingFinalize>>>,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
     ) -> Callback<transfer::Candidate, Result<(), String>> {
         let session = self.session;
         let WorkspaceSession {
             documents,
             active,
             workspace_epoch,
-            workspace_name,
+
             attachments,
             ..
         } = self.session;
@@ -628,14 +618,7 @@ impl AssemblyController {
             let sources=last_plan_events.get_untracked().filter(|(revision,_)|*revision==value.plan_revision)
             .map(|(_,sources)|sources).ok_or("Exact source events are unavailable. Review a source-bound design before creating outputs.")?;
             let frame = documents.with_untracked(|docs| {
-                WorkspaceSession::snapshot(
-                    docs,
-                    active.get_untracked(),
-                    candidate.get_untracked().as_ref(),
-                    &stored_candidates.get_untracked(),
-                    &attachments.get_untracked(),
-                    &workspace_name.get_untracked(),
-                )
+                session.staged_snapshot(docs, active.get_untracked(), &attachments.get_untracked())
             })?;
             let fingerprint =
                 collagene_core::material::lineage::workspace_receipt_fingerprint(&frame)
@@ -688,7 +671,7 @@ impl AssemblyController {
             active,
             workspace_restoring,
             workspace_epoch,
-            workspace_name,
+
             attachments,
             ..
         } = self.session;
@@ -699,14 +682,7 @@ impl AssemblyController {
                 return Err("Wait for the workspace operation to finish.".into());
             }
             let frame = documents.with_untracked(|docs| {
-                WorkspaceSession::snapshot(
-                    docs,
-                    active.get_untracked(),
-                    candidate.get_untracked().as_ref(),
-                    &stored_candidates.get_untracked(),
-                    &attachments.get_untracked(),
-                    &workspace_name.get_untracked(),
-                )
+                session.staged_snapshot(docs, active.get_untracked(), &attachments.get_untracked())
             })?;
             let staged = crate::assembly::review::assembly_review::stage_any(
                 &frame,
@@ -743,15 +719,13 @@ impl AssemblyController {
     }
     pub(crate) fn navigate_assembly(
         &self,
-        candidate: RwSignal<Option<transfer::Candidate>>,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
     ) -> Callback<crate::assembly::draft::assembly_workspace::SelectionNavigation, ()> {
         let session = self.session;
         let WorkspaceSession {
             documents,
             active,
             workspace_restoring,
-            workspace_name,
+
             attachments,
             ..
         } = self.session;
@@ -800,16 +774,10 @@ impl AssemblyController {
                         let mut staged = docs.clone();
                         let index = staged.len();
                         staged.push(fork);
-                        WorkspaceSession::snapshot(
-                            &staged,
-                            index,
-                            candidate.get_untracked().as_ref(),
-                            &stored_candidates.get_untracked(),
-                            &attachments.get_untracked(),
-                            &workspace_name.get_untracked(),
-                        )?
-                        .validate_receipt()
-                        .map_err(|e| e.to_string())?;
+                        session
+                            .staged_snapshot(&staged, index, &attachments.get_untracked())?
+                            .validate_receipt()
+                            .map_err(|e| e.to_string())?;
                         Ok((staged, index))
                     },
                 );

@@ -118,9 +118,9 @@ async fn scientific_session_accepts_original_source_bindings_without_raw_project
     )
     .unwrap();
     let original = &mut molecule.metadata;
-    original.insert("legacy:format".into(), "collagene-xml".into());
-    original.insert("legacy:source_blake3".into(), "a".repeat(64));
-    original.insert("legacy:record_index".into(), "0".into());
+    original.insert("source:original:format".into(), "collagene-xml".into());
+    original.insert("source:original:blake3".into(), "a".repeat(64));
+    original.insert("source:original:record_index".into(), "0".into());
     assert!(collagene_core::protocol::save_document(&molecule).is_err());
     let session = session(&molecule, &[]).await;
     let read = session

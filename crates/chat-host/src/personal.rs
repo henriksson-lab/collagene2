@@ -369,8 +369,10 @@ impl Personal {
             expected_revision: personal_revision,
             rotations: self.inner.rotations.clone(),
         };
-        let mut host = base.with_configuration(config, owned, credentials)?;
-        host.validity = Some((revision, personal_revision));
+        let validity = base
+            .validity_for(shared_revision)?
+            .with_revision(revision, personal_revision);
+        let host = base.with_configuration(config, owned, credentials, validity)?;
         runtimes.insert(
             owner.into(),
             CachedRuntime {
@@ -1018,9 +1020,15 @@ mod tests {
             assert!(personal.inner.store.save(&config).is_err());
         }
     }
+    type HeldChat = (
+        tokio::sync::oneshot::Sender<()>,
+        std::sync::mpsc::Receiver<()>,
+    );
     struct ModelServer {
         endpoint: String,
         requests: Arc<std::sync::atomic::AtomicUsize>,
+        chats: Arc<std::sync::atomic::AtomicUsize>,
+        held_chat: Arc<Mutex<Option<HeldChat>>>,
         stop: Arc<std::sync::atomic::AtomicBool>,
         thread: Option<std::thread::JoinHandle<()>>,
     }
@@ -1034,6 +1042,10 @@ mod tests {
             listener.set_nonblocking(true).unwrap();
             let endpoint = format!("http://{}/v1", listener.local_addr().unwrap());
             let requests = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let chats = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let held_chat = Arc::new(Mutex::new(None::<HeldChat>));
+            let thread_chats = chats.clone();
+            let thread_held = held_chat.clone();
             let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
             let thread_requests = requests.clone();
             let thread_stop = stop.clone();
@@ -1086,6 +1098,14 @@ mod tests {
                         r#"{"data":[{"id":"local-model"}]}"#
                     } else {
                         assert!(request.starts_with(b"POST /v1/chat/completions "));
+                        thread_chats.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        let held = thread_held.lock().unwrap().take();
+                        if let Some((started, release)) = held {
+                            let _ = started.send(());
+                            if release.recv_timeout(Duration::from_secs(5)).is_err() {
+                                break;
+                            }
+                        }
                         r#"{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"Local response."}}]}"#
                     };
                     write!(socket, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body).unwrap();
@@ -1094,12 +1114,34 @@ mod tests {
             Self {
                 endpoint,
                 requests,
+                chats,
+                held_chat,
                 stop,
                 thread: Some(thread),
             }
         }
         fn count(&self) -> usize {
             self.requests.load(std::sync::atomic::Ordering::SeqCst)
+        }
+        fn chat_count(&self) -> usize {
+            self.chats.load(std::sync::atomic::Ordering::SeqCst)
+        }
+        fn hold_next_chat(
+            &self,
+        ) -> (
+            tokio::sync::oneshot::Receiver<()>,
+            std::sync::mpsc::Sender<()>,
+        ) {
+            let (started, waiting) = tokio::sync::oneshot::channel();
+            let (release, held) = std::sync::mpsc::channel();
+            assert!(
+                self.held_chat
+                    .lock()
+                    .unwrap()
+                    .replace((started, held))
+                    .is_none()
+            );
+            (waiting, release)
         }
     }
     impl Drop for ModelServer {
@@ -1162,6 +1204,149 @@ mod tests {
         let restricted = personal.host(&base, "alice", false).await.unwrap();
         assert!(restricted.selected_provider(&choice, 256).await.is_err());
         assert_eq!(server.count(), 4);
+    }
+    async fn shared_chat_hosts(
+        personal: &Personal,
+        server: &ModelServer,
+        effective: bool,
+    ) -> (Host, Host) {
+        let base = Host::new(Config {
+            connections: vec![local_connection("shared", &server.endpoint)],
+            default_connection: Some("shared".into()),
+            enabled: true,
+        })
+        .unwrap();
+        let active = if effective {
+            let mut saved = Saved::load(&personal.inner.store, "alice").unwrap();
+            saved.config.connections = vec![local_connection("own", &server.endpoint)];
+            saved.save(&personal.inner.store).unwrap();
+            personal.host(&base, "alice", true).await.unwrap()
+        } else {
+            base.clone()
+        };
+        (base, active)
+    }
+    #[tokio::test]
+    async fn shared_changes_stop_later_provider_rounds_but_settings_reads_preserve_them() {
+        use serde_json::json;
+        for effective in [false, true] {
+            for change in ["disable-ai", "disable-provider", "remove", "retarget"] {
+                let (_root, personal) = personal();
+                let server = ModelServer::new();
+                let (base, active) = shared_chat_hosts(&personal, &server, effective).await;
+                let choice = wire::ModelChoice {
+                    connection_id: "shared".into(),
+                    model: "local-model".into(),
+                };
+                let provider = active.selected_provider(&choice, 256).await.unwrap();
+                let (started, release) = server.hold_next_chat();
+                let first = tokio::spawn(async move {
+                    let answer = provider
+                        .chat(
+                            &[json!({"role":"user","content":"Inspect my plasmid."})],
+                            &[],
+                        )
+                        .await;
+                    (provider, answer)
+                });
+                tokio::time::timeout(Duration::from_secs(2), started)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                // Reading either owner's settings does not invalidate this round.
+                let _ = base.settings();
+                let _ = active.settings();
+                assert!(matches!(
+                    personal
+                        .request(&wire::Request::PersonalSettings, "alice", true)
+                        .await,
+                    Some(wire::Response::PersonalSettings(_))
+                ));
+                if effective {
+                    let cached = personal.host(&base, "alice", true).await.unwrap();
+                    assert!(Arc::ptr_eq(&active.models, &cached.models));
+                }
+                release.send(()).unwrap();
+                let (provider, answer) = tokio::time::timeout(Duration::from_secs(2), first)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                assert!(
+                    answer.is_ok(),
+                    "a settings read interrupted the first round: {answer:?}"
+                );
+                let mut next = base.configuration();
+                match change {
+                    "disable-ai" => next.enabled = false,
+                    "disable-provider" => next.connections[0].enabled = false,
+                    "remove" => {
+                        next.connections.clear();
+                        next.default_connection = None;
+                    }
+                    "retarget" => next.connections[0].endpoint = "http://127.0.0.1:9/v1".into(),
+                    _ => unreachable!(),
+                }
+                base.replace_config(next).unwrap();
+                let stopped = provider
+                    .chat(&[json!({"role":"user","content":"Here is newly inspected sequence data."})], &[])
+                    .await
+                    .unwrap_err();
+                assert!(stopped.contains("changed"), "{change}: {stopped}");
+                assert_eq!(
+                    server.chat_count(),
+                    1,
+                    "retired endpoint received another round"
+                );
+                if effective {
+                    assert!(
+                        active.selected_provider(&choice, 256).await.is_err(),
+                        "a cached effective host must not mint another provider after a shared edit"
+                    );
+                }
+            }
+        }
+    }
+    #[tokio::test]
+    async fn shared_changes_discard_an_inflight_response_for_base_and_effective_hosts() {
+        use serde_json::json;
+        for effective in [false, true] {
+            let (_root, personal) = personal();
+            let server = ModelServer::new();
+            let (base, active) = shared_chat_hosts(&personal, &server, effective).await;
+            let provider = active
+                .selected_provider(
+                    &wire::ModelChoice {
+                        connection_id: "shared".into(),
+                        model: "local-model".into(),
+                    },
+                    256,
+                )
+                .await
+                .unwrap();
+            let (started, release) = server.hold_next_chat();
+            let first = tokio::spawn(async move {
+                provider
+                    .chat(
+                        &[json!({"role":"user","content":"Inspect my plasmid."})],
+                        &[],
+                    )
+                    .await
+            });
+            tokio::time::timeout(Duration::from_secs(2), started)
+                .await
+                .unwrap()
+                .unwrap();
+            let mut disabled = base.configuration();
+            disabled.enabled = false;
+            base.replace_config(disabled).unwrap();
+            release.send(()).unwrap();
+            let answer = tokio::time::timeout(Duration::from_secs(2), first)
+                .await
+                .unwrap()
+                .unwrap();
+            assert!(answer.unwrap_err().contains("changed"));
+            assert_eq!(server.chat_count(), 1);
+        }
     }
     fn renewed(mut registration: Registration, label: &str) -> Registration {
         let mut value = serde_json::to_value(&registration).unwrap();

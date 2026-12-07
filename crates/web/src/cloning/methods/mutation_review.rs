@@ -15,7 +15,7 @@ pub fn stage(
     source: &EventBinding,
     report: &Report,
 ) -> Result<Workspace, String> {
-    frame.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&frame)?;
     let docs = DocumentHistory::restore_receipts(frame).map_err(|e| e.to_string())?;
     let original = docs
         .iter()
@@ -83,7 +83,7 @@ pub fn stage(
             bytes,
         });
     staged.active_document = target;
-    staged.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&staged)?;
     Ok(staged)
 }
 

@@ -279,16 +279,12 @@ fn lower_location(
     })
 }
 fn restore_source(molecule: &mut Molecule, bytes: &[u8], index: usize) -> Result<(), Error> {
-    molecule.metadata.insert(
-        legacy::SOURCE_HASH_KEY.into(),
-        blake3::hash(bytes).to_hex().to_string(),
-    );
-    molecule
-        .metadata
-        .insert(legacy::KIND_KEY.into(), "collagene-xml".into());
-    molecule
-        .metadata
-        .insert(legacy::source::RECORD_INDEX_KEY.into(), index.to_string());
+    legacy::source::attach(
+        molecule,
+        blake3::hash(bytes).to_hex().as_str(),
+        legacy::source::Format::CollageneXml,
+        index,
+    )?;
     crate::protocol::validate_document(molecule)
 }
 struct Count(usize);

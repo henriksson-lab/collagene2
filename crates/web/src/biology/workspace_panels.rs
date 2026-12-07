@@ -4,9 +4,8 @@ use crate::{
     protocol::controller::PlanState,
     viewer::{alignment::controller::ComparisonController, sequence::selection::ViewerSelection},
     workspace::{
-        session::{
-            MAX_WORKSPACE_BYTES, WorkspaceSession, document_bytes, recombination_source_info,
-        },
+        admission::{MAX_WORKSPACE_BYTES, document_bytes},
+        session::{WorkspaceSession, recombination_source_info},
         shell_state::ShellState,
     },
 };
@@ -89,14 +88,14 @@ pub(crate) fn WorkspaceAnalysisPanels(
         viewer,
         shell,
     };
-    let open_translated_protein = biology.open_translated_protein(candidate, stored_candidates);
+    let open_translated_protein = biology.open_translated_protein();
     let retain_translation_cds = biology.retain_translation_cds();
     let prepare_antibody = biology.prepare_antibody();
     let select_antibody_residue = biology.select_antibody_residue(biology_directed);
     let prepare_protein_liabilities = biology.prepare_protein_liabilities();
     let select_protein_liability = biology.select_protein_liability(biology_directed);
     let annotate_protein_liability = biology.annotate_protein_liability(candidate);
-    let saved_rna = biology.saved_rna(candidate, stored_candidates);
+    let saved_rna = biology.saved_rna();
     let resolve_rna = biology.resolve_rna();
     let save_rna = biology.save_rna(contig_snapshot);
     let load_rna = biology.load_rna(contig_snapshot);
@@ -106,7 +105,7 @@ pub(crate) fn WorkspaceAnalysisPanels(
         viewer,
         shell,
     };
-    let saved_comparisons = comparison.saved_comparisons(candidate, stored_candidates);
+    let saved_comparisons = comparison.saved_comparisons();
     let save_comparison = comparison.save_comparison(contig_snapshot);
     let reopen_comparison = comparison.reopen_comparison(contig_snapshot);
     let prepare_similarity = comparison.prepare_similarity();
@@ -218,14 +217,7 @@ pub(crate) fn WorkspaceAnalysisPanels(
                         });
                     assets.insert(hash, attachment);
                     let frame = documents
-                        .with_untracked(|docs| WorkspaceSession::snapshot(
-                            docs,
-                            active.get_untracked(),
-                            candidate.get_untracked().as_ref(),
-                            &stored_candidates.get_untracked(),
-                            &assets,
-                            &workspace_name.get_untracked(),
-                        ))?;
+                        .with_untracked(|docs| session.staged_snapshot(docs, active.get_untracked(), &assets))?;
                     frame.validate_receipt().map_err(|e| e.to_string())?;
                     attachments.set(assets);
                     Ok(())
@@ -421,14 +413,7 @@ pub(crate) fn WorkspaceAnalysisPanels(
                     }
                         .map_err(|e| e.to_string())?;
                     docs.push(derived);
-                    let frame = WorkspaceSession::snapshot(
-                        &docs,
-                        first,
-                        candidate.get_untracked().as_ref(),
-                        &stored_candidates.get_untracked(),
-                        &attachments.get_untracked(),
-                        &workspace_name.get_untracked(),
-                    )?;
+                    let frame = session.staged_snapshot(&docs, first, &attachments.get_untracked())?;
                     frame.validate_receipt().map_err(|e| e.to_string())?;
                     batch(|| {
                         documents.set(docs);

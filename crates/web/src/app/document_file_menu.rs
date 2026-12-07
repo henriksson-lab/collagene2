@@ -1,7 +1,6 @@
 //! The active document's File menu and its current export actions.
 use crate::workspace::{session::WorkspaceSession, shell_state::ShellState};
 use collagene_core::formats::{
-    benchling, geneious,
     sequence::{
         TextFormat,
         file_service::{ExportProfile, OriginalKind},
@@ -28,7 +27,10 @@ pub(super) fn DocumentFileMenu(
     let download = move |molecule: Molecule, profile: ExportProfile| {
         let sources = if matches!(
             profile,
-            ExportProfile::NativeDocument | ExportProfile::Original(OriginalKind::Collagene)
+            ExportProfile::NativeDocument
+                | ExportProfile::Original(
+                    OriginalKind::Collagene | OriginalKind::Benchling | OriginalKind::Geneious
+                )
         ) {
             match session.original_sources_for(&molecule) {
                 Ok(sources) => sources,
@@ -207,13 +209,13 @@ pub(super) fn DocumentFileMenu(
                         <Show when=move || molecule.get().metadata.contains_key(snapgene::ORIGINAL_BASE64_KEY)>
                             <button class="button secondary" on:click=original_snapgene>"Original .dna"</button>
                         </Show>
-                        <Show when=move || molecule.with(|m| m.metadata.contains_key(geneious::ORIGINAL_BASE64_KEY))>
+                        <Show when=move || molecule.with(|m| collagene_core::formats::original::source::has_format(m, collagene_core::formats::original::source::Format::Geneious))>
                             <button class="button secondary"
                                 title="Download the exact original Geneious input, before edits"
                                 disabled=move || workspace_restoring.get() || !has_open_document.get()
                                 on:click=original_geneious>"Original .geneious"</button>
                         </Show>
-                        <Show when=move || molecule.with(|m| m.metadata.contains_key(benchling::ORIGINAL_BASE64_KEY))>
+                        <Show when=move || molecule.with(|m| collagene_core::formats::original::source::has_format(m, collagene_core::formats::original::source::Format::Benchling))>
                             <button class="button secondary"
                                 disabled=move || workspace_restoring.get() || !has_open_document.get()
                                 on:click=original_benchling>"Original Benchling response"</button>
@@ -222,7 +224,7 @@ pub(super) fn DocumentFileMenu(
                             <button class="button secondary" on:click=original_trace>"Original trace"</button>
                         </Show>
                         <Show when=move || molecule.with(|doc| {
-                            doc.metadata.contains_key(collagene_core::formats::original::SOURCE_HASH_KEY)
+                            collagene_core::formats::original::source::binding(doc).ok().flatten().is_some_and(|binding| matches!(binding.format, collagene_core::formats::original::source::Format::CollageneXml | collagene_core::formats::original::source::Format::Xdna))
                         })>
                             <button class="button secondary" on:click=original_legacy>"Original legacy file"</button>
                         </Show>

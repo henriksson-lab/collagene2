@@ -1,4 +1,3 @@
-use collagene_core::documents::transfer;
 use collagene_core::material::lineage::EventBinding;
 
 use leptos::prelude::*;
@@ -20,25 +19,20 @@ pub(crate) struct ComparisonController {
 impl ComparisonController {
     pub(crate) fn saved_comparisons(
         &self,
-        candidate: RwSignal<Option<transfer::Candidate>>,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
     ) -> Memo<Vec<collagene_core::alignment::history::Summary>> {
+        let session = self.session;
         let WorkspaceSession {
             documents,
             active,
             attachments,
-            workspace_name,
             ..
         } = self.session;
         let ShellState { message, .. } = self.shell;
         Memo::new(move |_| {
-            let frame = WorkspaceSession::snapshot(
+            let frame = session.staged_snapshot(
                 &documents.get(),
                 active.get_untracked(),
-                candidate.get_untracked().as_ref(),
-                &stored_candidates.get_untracked(),
                 &attachments.get(),
-                &workspace_name.get_untracked(),
             );
             match frame.and_then(|frame| {
                 collagene_core::alignment::history::list(&frame).map_err(|e| e.to_string())
@@ -73,7 +67,7 @@ impl ComparisonController {
                 let (staged, _) =
                     collagene_core::alignment::history::capture_receipt(&frame, &record)
                         .map_err(|e| e.to_string())?;
-                staged.validate_receipt().map_err(|e| e.to_string())?;
+                crate::workspace::admission::validate(&staged)?;
                 attachments.set(staged.attachments);
                 message.set("Comparison saved.".into());
                 Ok(())

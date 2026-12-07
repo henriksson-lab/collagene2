@@ -104,29 +104,43 @@ fn full_sequence_classes_topology_and_exact_original_survive_native_reopen_and_e
                     .any(|w| w.contains("1 unsupported/reference-only"))
             );
             for molecule in &report.molecules {
-                let reopened = collagene_core::protocol::load_document(
-                    &collagene_core::protocol::save_document(molecule).unwrap(),
+                assert!(
+                    !molecule
+                        .metadata
+                        .contains_key("source:geneious:object_inventory")
+                );
+                let package = collagene_core::protocol::document::NativeDocument::load(
+                    &collagene_core::protocol::document::NativeDocument::save(
+                        molecule,
+                        &report.sources,
+                    )
+                    .unwrap(),
                 )
                 .unwrap();
-                assert_eq!(geneious::original_geneious_bytes(&reopened).unwrap(), bytes);
+                let reopened = package.molecule;
+                assert_eq!(
+                    geneious::original_geneious_bytes(&reopened, &package.sources).unwrap(),
+                    bytes
+                );
                 let edited = reopened.replace(0, 1, "T").unwrap();
-                assert_eq!(geneious::original_geneious_bytes(&edited).unwrap(), bytes);
-                let mut forged = reopened.clone();
-                forged
-                    .metadata
-                    .insert(geneious::ORIGINAL_BASE64_KEY.into(), "AAAA".into());
-                assert!(geneious::original_geneious_bytes(&forged).is_err());
-                use base64::{Engine as _, engine::general_purpose::STANDARD};
+                assert_eq!(
+                    geneious::original_geneious_bytes(&edited, &package.sources).unwrap(),
+                    bytes
+                );
+                let mut files = package.sources.clone();
+                files.values_mut().next().unwrap().bytes[0] ^= 1;
+                assert!(geneious::original_geneious_bytes(&reopened, &files).is_err());
                 let unrelated = b">not-a-container\nACGT\n";
-                forged.metadata.insert(
-                    geneious::ORIGINAL_BASE64_KEY.into(),
-                    STANDARD.encode(unrelated),
-                );
-                forged.metadata.insert(
-                    "source:geneious:original_blake3".into(),
-                    blake3::hash(unrelated).to_hex().to_string(),
-                );
-                assert!(geneious::original_geneious_bytes(&forged).is_err());
+                let files = collagene_core::formats::original::source::package(unrelated);
+                let mut forged = reopened.clone();
+                collagene_core::formats::original::source::attach(
+                    &mut forged,
+                    blake3::hash(unrelated).to_hex().as_str(),
+                    collagene_core::formats::original::source::Format::Geneious,
+                    0,
+                )
+                .unwrap();
+                assert!(geneious::original_geneious_bytes(&forged, &files).is_err());
             }
         }
     }
@@ -236,7 +250,10 @@ fn official_research_only_geneious_observations() {
         assert_eq!(m.sequence.len(), length);
         assert_eq!(m.topology, topology);
         assert_eq!(m.features.len(), features);
-        assert_eq!(geneious::original_geneious_bytes(m).unwrap(), bytes);
+        assert_eq!(
+            geneious::original_geneious_bytes(m, &report.sources).unwrap(),
+            bytes
+        );
     }
 }
 
@@ -288,7 +305,7 @@ fn folder_export_retains_members_and_resolves_foreign_identity_without_native_an
         "promoters/template.geneious"
     );
     assert_eq!(
-        geneious::original_geneious_bytes(&imported.molecules[1]).unwrap(),
+        geneious::original_geneious_bytes(&imported.molecules[1], &imported.sources).unwrap(),
         bytes
     );
     let workspace = Workspace::from_documents(

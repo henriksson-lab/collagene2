@@ -6,11 +6,11 @@ use leptos::prelude::*;
 
 use crate::workspace::session::WorkspaceSession;
 
-use crate::workspace::session::MAX_WORKSPACE_BYTES;
+use crate::workspace::admission::MAX_WORKSPACE_BYTES;
 
 use crate::workspace::session::current_event_binding;
 
-use crate::workspace::session::document_bytes;
+use crate::workspace::admission::document_bytes;
 
 use crate::viewer::sequence::selection::ViewerSelection;
 use crate::workspace::shell_state::ShellState;
@@ -200,28 +200,21 @@ impl BiologyController {
     }
     pub(crate) fn saved_rna(
         &self,
-        candidate: RwSignal<Option<transfer::Candidate>>,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
     ) -> Memo<Result<Vec<collagene_core::documents::rna_history::Summary>, String>> {
+        let session = self.session;
         let WorkspaceSession {
             documents,
             active,
             attachments,
-            workspace_name,
             ..
         } = self.session;
         Memo::new(move |_| {
-            WorkspaceSession::snapshot(
-                &documents.get(),
-                active.get_untracked(),
-                candidate.get_untracked().as_ref(),
-                &stored_candidates.get_untracked(),
-                &attachments.get(),
-                &workspace_name.get_untracked(),
-            )
-            .and_then(|w| {
-                collagene_core::documents::rna_history::list_receipt(&w).map_err(|e| e.to_string())
-            })
+            session
+                .staged_snapshot(&documents.get(), active.get_untracked(), &attachments.get())
+                .and_then(|w| {
+                    collagene_core::documents::rna_history::list_receipt(&w)
+                        .map_err(|e| e.to_string())
+                })
         })
     }
     pub(crate) fn resolve_rna(&self) -> Callback<EventBinding, Result<Molecule, String>> {
@@ -328,8 +321,6 @@ impl BiologyController {
     }
     pub(crate) fn open_translated_protein(
         &self,
-        candidate: RwSignal<Option<transfer::Candidate>>,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
     ) -> Callback<crate::biology::biology::ProteinOutput, Result<(), String>> {
         let session = self.session;
         let WorkspaceSession {
@@ -337,7 +328,7 @@ impl BiologyController {
             active,
             workspace_restoring,
             workspace_epoch,
-            workspace_name,
+
             attachments,
             ..
         } = self.session;
@@ -406,14 +397,8 @@ impl BiologyController {
                             .into(),
                     );
                 }
-                let frame = WorkspaceSession::snapshot(
-                    &docs,
-                    new_index,
-                    candidate.get_untracked().as_ref(),
-                    &stored_candidates.get_untracked(),
-                    &attachments.get_untracked(),
-                    &workspace_name.get_untracked(),
-                )?;
+                let frame =
+                    session.staged_snapshot(&docs, new_index, &attachments.get_untracked())?;
                 frame.validate_receipt().map_err(|e| e.to_string())?;
                 batch(|| {
                     documents.set(docs);

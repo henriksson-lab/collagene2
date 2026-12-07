@@ -4,7 +4,7 @@ use crate::{
     platform::analysis::analyze_cancellable,
     viewer::sequence::{editing::SequenceEditor, selection::ViewerSelection},
     workflow::view::{Capture, Controller as Workflows, Handle},
-    workspace::session::{WorkspaceSession, current_event_binding, document_bytes},
+    workspace::session::{WorkspaceSession, current_event_binding},
 };
 use collagene_core::{
     cloning::pcr::{mutagenesis, mutation_intent, primer_mapping},
@@ -219,20 +219,11 @@ impl Controller {
                 "Designed PCR mutagenesis primers",
             )
             .map_err(|error| error.to_string())?;
-        let bytes = self
-            .session
-            .documents
-            .with_untracked(|docs| {
-                docs.iter()
-                    .filter(|doc| doc.id != staged.id)
-                    .try_fold(document_bytes(&staged.molecule), |sum, doc| {
-                        sum.checked_add(document_bytes(&doc.molecule))
-                    })
-            })
-            .ok_or("The workspace is too large.")?;
-        if bytes > crate::workspace::session::MAX_WORKSPACE_BYTES {
-            return Err("The primer annotations exceed the workspace size limit.".into());
-        }
+        self.workflows.admit_document_workflow(
+            &staged,
+            &workflow,
+            seed.existing.map(|(handle, _)| handle.id),
+        )?;
         self.guard(seed)?;
         batch(|| {
             // Publish the fallible workflow admission first. Every remaining

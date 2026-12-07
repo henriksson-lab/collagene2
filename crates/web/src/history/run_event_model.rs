@@ -207,7 +207,7 @@ pub fn fork(frame: &Workspace, request: &Request, new_id: &str) -> Result<Worksp
     let mut next = frame.clone();
     fork.contribute(&mut next).map_err(|e| e.to_string())?;
     next.active_document = new_id.into();
-    next.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&next)?;
     Ok(next)
 }
 

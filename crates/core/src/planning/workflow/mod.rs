@@ -376,6 +376,7 @@ impl Workflow {
     pub fn refresh_builder(&mut self) -> Result<(), String> {
         let compiled = {
             let sources = native_sources::NativeSources::frozen(self);
+            sources.admit_captures()?;
             self.compile_builder(&sources)
         };
         self.adopt_builder(compiled)
@@ -846,6 +847,7 @@ impl Workflow {
         &self,
         sources: &native_sources::NativeSources<'_>,
     ) -> Result<Vec<Operation>, String> {
+        sources.admit_captures()?;
         self.target()?;
         let builder = self.builder.as_ref().ok_or("No builder attached.")?;
         let mut steps = match builder.method.as_ref().ok_or("Choose a cloning method.")? {
@@ -856,7 +858,7 @@ impl Workflow {
             | BuilderMethod::BluntLigation(settings)
             | BuilderMethod::TaCloning(settings) => settings.compile_with_sources(self, sources),
             BuilderMethod::Recombination(settings) => settings.compile_with_sources(self, sources),
-            BuilderMethod::Annealing(settings) => settings.compile(self),
+            BuilderMethod::Annealing(settings) => settings.compile_with_sources(self, sources),
             BuilderMethod::Topo(settings) => settings.compile_with_sources(self, sources),
         }?;
         self.apply_pcr_cleanup(&mut steps)?;
@@ -1220,8 +1222,6 @@ impl Workflow {
                     .find(|input| input.id == c.id)
                     .ok_or("Captured source is unavailable.")?;
                 capture.validate_source(&source.molecule)?;
-                #[cfg(not(target_arch = "wasm32"))]
-                capture.validate_native(&source.molecule)?;
             }
         }
         if let Some(builder) = &self.builder {
@@ -1268,21 +1268,37 @@ impl Workflow {
     pub(crate) fn validate_draft(&self) -> Result<(), String> {
         // An authored builder may await native compilation. No implementation
         // exists in this state; a nonempty route must still implement the builder.
+        let sources = native_sources::NativeSources::frozen(self);
+        sources.admit_captures()?;
         if self.builder_enabled() && self.plan.steps.is_empty() {
             self.validate_structure()
         } else {
-            self.validate()
+            self.validate_with_sources(&sources)
         }
+    }
+    /// Native entrypoints admit captured digest evidence independently of shape
+    /// validation. No caller-supplied receipt can grant this phase's admission.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn validate_captures_native(&self) -> Result<(), String> {
+        native_sources::NativeSources::frozen(self).admit_captures()
     }
     #[cfg(not(target_arch = "wasm32"))]
     pub fn validate(&self) -> Result<(), String> {
-        self.validate_structure()?;
+        let sources = native_sources::NativeSources::frozen(self);
+        self.validate_with_sources(&sources)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    fn validate_with_sources(
+        &self,
+        sources: &native_sources::NativeSources<'_>,
+    ) -> Result<(), String> {
+        sources.admit_captures()?;
         if let Some(builder) = self.builder.as_ref().filter(|b| b.enabled) {
             match &builder.method {
                 None if !self.plan.steps.is_empty() => {
                     return Err("Choose a builder method before adding workflow steps.".into());
                 }
-                Some(_) => match self.generate() {
+                Some(_) => match self.generate_with_sources(sources) {
                     Ok(expected) => {
                         if postcard::to_allocvec(&expected).map_err(|e| e.to_string())?
                             != postcard::to_allocvec(&self.plan.steps).map_err(|e| e.to_string())?
@@ -1303,6 +1319,24 @@ impl Workflow {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn encode(&self) -> Result<Vec<u8>, String> {
         self.validate_draft()?;
+        self.encoded()
+    }
+    /// Save a refreshed builder using the same immutable capture admission as
+    /// compilation; installing derived steps does not change captured sources.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn refresh_and_encode(&mut self) -> Result<Vec<u8>, String> {
+        let compiled = {
+            let sources = native_sources::NativeSources::frozen(self);
+            sources.admit_captures()?;
+            self.compile_builder(&sources)
+        };
+        // Incomplete builders are valid saved drafts and retain no stale steps.
+        let _ = self.adopt_builder(compiled);
+        self.validate_structure()?;
+        self.encoded()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    fn encoded(&self) -> Result<Vec<u8>, String> {
         let body = postcard::to_allocvec(self).map_err(|e| e.to_string())?;
         if body.len() > MAX_FILE_BYTES - MAGIC.len() {
             return Err("Workflow file exceeds 8 MiB.".into());
@@ -1464,16 +1498,18 @@ impl BuilderChoices {
                     },
                 })
             }
-            BuilderMethod::Annealing(settings) => Some(match settings.choices(workflow) {
-                Ok(choices) => Self::Annealing {
-                    choices: Some(choices),
-                    error: None,
-                },
-                Err(error) => Self::Annealing {
-                    choices: None,
-                    error: Some(error),
-                },
-            }),
+            BuilderMethod::Annealing(settings) => {
+                Some(match settings.choices_with_sources(workflow, sources) {
+                    Ok(choices) => Self::Annealing {
+                        choices: Some(choices),
+                        error: None,
+                    },
+                    Err(error) => Self::Annealing {
+                        choices: None,
+                        error: Some(error),
+                    },
+                })
+            }
             _ => None,
         }
     }
@@ -1622,6 +1658,7 @@ pub(crate) fn resolve_for_protocol(
     // the emitted plan is still independently executed below.
     let (compiled, choices) = {
         let sources = native_sources::NativeSources::frozen(&workflow);
+        sources.admit_captures().map_err(Error::Format)?;
         (
             workflow.compile_builder(&sources),
             BuilderChoices::calculate_with_sources(&workflow, &sources),

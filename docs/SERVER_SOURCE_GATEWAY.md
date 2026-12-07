@@ -1,6 +1,6 @@
 # Shared server source imports
 
-The Rust shared-library server mounts `POST /api/source-import/v1` on its existing listener. Requests use the source gateway's CGSQ version 1 binary envelope and `application/vnd.collagene.source+postcard`; replies use its bounded CGSR envelope. The library v1 and reliable-sync routes retain their existing binary formats and media types.
+The Rust shared-library server mounts `POST /api/source-import/v1` on its existing listener. Requests use the source gateway's CGSQ version 4 binary envelope and `application/vnd.collagene.source+postcard`; replies use its bounded CGSR envelope. The library v1 and reliable-sync routes retain their existing binary formats and media types.
 
 Every source request requires the same lab bearer key, exact configured Host, and matching Origin when present. `X-Collagene-Expected-Lab` is required and must match the trusted startup lab. Authentication and origin checks precede the lab assertion; all precede reading or polling the body. Missing, wrong, and duplicate lab assertions return 428, 412, and 400 respectively. The assertion never selects a lab or grants access. Request bodies are limited to 16 KiB including framing (or the configured smaller server body limit), and source replies to 64 MiB including framing. Unsupported media, ambiguous encoding/length headers, URI authority/query components, and malformed frames are rejected.
 

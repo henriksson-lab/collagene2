@@ -16,6 +16,29 @@ The foundation comprises shared `collagene-model` document/location types, a nat
 This is the single current implementation plan. Product scope, current work and
 validation evidence are kept separate; dated execution histories are not pending tasks.
 
+## Implemented technical-debt work (third review, 7 December 2026)
+
+F1–F6 from the [third parallel review](audits/technical-debt-2026-12-07-third-review.md)
+are implemented in one coordinated batch. Focused native/WASM verification is
+running; the audit records the final results. Completed R1–R9 and S1–S6 below
+remain complete.
+
+| Workstream | Findings | Implementation |
+| --- | --- | --- |
+| Workspace integrity | F1 | One full staged-frame admission owner covers edits, imports, retained assets, workflow changes and compound mutations before live state changes. |
+| AI configuration | F2 | Active base/effective providers pin shared and personal generations; settings reads remain non-cancelling. |
+| Find lifetime | F3 | Component-owned cancellable tasks capture their request before scheduling and guard disposed/stale completions. |
+| Native workflow ownership | F4, F6 | Fingerprints and receipts are structural; explicit native capture admission is shared within its phase. Stage replay stops after the latest requested producer. |
+| Original-container ownership | F5 | Benchling/Geneious join the pooled source owner; exact originals and container-wide inventories stay outside scientific-only selections. |
+
+The native document payload remains current version 2. Original-source packages
+use version 2 and one generic format/hash/record binding; obsolete embedded/source
+encodings are rejected without adapters. Worker messages are 173, source gateway
+messages 4, scientific reports `science-56`, file-service contexts 3 and publication
+closures `library-document-closure-7`. Existing database/configuration files and
+development no-auth are preserved. Layout limits pass; App's existing ownership
+warning remains tracked. CI and matching preview delivery stay background work.
+
 ## Implemented technical-debt follow-up (7 December 2026)
 
 S1–S6 from the [second parallel review](audits/technical-debt-2026-12-07-followup.md)

@@ -98,10 +98,7 @@ pub(super) fn dispatch(
             if fingerprint != *context.revision {
                 return Err(Error::Format("Workflow request source changed".into()));
             }
-            if workflow.builder_enabled() {
-                let _ = workflow.refresh_builder();
-            }
-            let bytes = workflow.encode().map_err(Error::Format)?;
+            let bytes = workflow.refresh_and_encode().map_err(Error::Format)?;
             crate::formats::sequence::file_service::Artifact::new(
                 context.revision.clone(),
                 fingerprint,

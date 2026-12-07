@@ -50,7 +50,10 @@ fn detected_geneious_container_uses_existing_atomic_migration_and_original_attac
     let molecule = restored.head(&imported.document_id).unwrap();
     assert_eq!(molecule.sequence.as_str(), "ACGTAC");
     assert_eq!(molecule.topology, Topology::Circular);
-    assert_eq!(geneious::original_geneious_bytes(molecule).unwrap(), bytes);
+    assert_eq!(
+        geneious::original_geneious_bytes(molecule, &restored.attachments).unwrap(),
+        bytes
+    );
     assert_eq!(
         restored.attachments[&blake3::hash(&bytes).to_hex().to_string()].bytes,
         bytes

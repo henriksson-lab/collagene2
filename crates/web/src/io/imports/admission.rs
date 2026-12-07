@@ -1,30 +1,5 @@
-//! Admit one staged sequence addition against the complete existing workspace.
-use collagene_core::{
-    documents::{history::DocumentHistory, workspace::Workspace},
-    formats::original::source::{self, Files},
-};
-
-pub(crate) fn stage(
-    mut workspace: Workspace,
-    additions: &[DocumentHistory],
-    sources: Files,
-) -> Result<Files, String> {
-    source::merge(&mut workspace.attachments, sources).map_err(|error| error.to_string())?;
-    for document in additions {
-        document
-            .contribute(&mut workspace)
-            .map_err(|error| error.to_string())?;
-    }
-    if let Some(first) = additions.first() {
-        workspace.active_document = first.id.clone();
-    }
-    workspace
-        .validate_receipt()
-        .map_err(|error| error.to_string())?;
-    source::validate_references(workspace.revisions.values(), &workspace.attachments)
-        .map_err(|error| error.to_string())?;
-    Ok(workspace.attachments)
-}
+//! Incremental accounting for one multi-file sequence upload.
+use collagene_core::formats::original::source::{self, Files};
 
 /// One upload's retained results. Admission precedes mutation, so a failed file
 /// cannot grow this owner beyond the existing import-report contract.
@@ -141,62 +116,5 @@ mod tests {
         let report = batch.finish().unwrap();
         assert_eq!(report.sources.len(), 1);
         assert_eq!(report.molecules.len(), 2);
-    }
-
-    #[test]
-    fn full_workspace_admission_charges_models_history_and_sources_together() {
-        let molecules = (0..3)
-            .map(|index| {
-                Molecule::dna(
-                    format!("Existing {index}"),
-                    &"A".repeat(9 << 20),
-                    Topology::Linear,
-                )
-                .unwrap()
-            })
-            .collect();
-        let mut current = Workspace::from_documents("Near full", molecules, 0).unwrap();
-        for byte in [b'b', b'c', b'd'] {
-            let bytes = vec![byte; 31 << 20];
-            current.attachments.insert(
-                blake3::hash(&bytes).to_hex().to_string(),
-                WorkspaceAttachment {
-                    kind: "retained-note".into(),
-                    name: "Retained source".into(),
-                    media_type: "application/octet-stream".into(),
-                    bytes,
-                },
-            );
-        }
-        current.validate_receipt().unwrap();
-        let before = current.receipt_expanded_bytes().unwrap();
-        for with_sources in [false, true] {
-            let (molecule, sources) = if with_sources {
-                let mut report = original("New with original", 10 << 20);
-                (report.molecules.remove(0), report.sources)
-            } else {
-                (
-                    Molecule::dna("New plain sequence", &"C".repeat(9 << 20), Topology::Linear)
-                        .unwrap(),
-                    Files::new(),
-                )
-            };
-            let addition = DocumentHistory::new("added", molecule).unwrap();
-            assert!(stage(current.clone(), &[addition], sources).is_err());
-            assert_eq!(current.documents.len(), 3);
-            assert_eq!(current.attachments.len(), 3);
-            assert_eq!(current.receipt_expanded_bytes().unwrap(), before);
-        }
-    }
-
-    #[test]
-    fn staged_import_reuses_existing_original_without_charging_its_bytes_twice() {
-        let mut report = original("Imported", 1024);
-        let addition = DocumentHistory::new("added", report.molecules.remove(0)).unwrap();
-        let existing = Molecule::dna("Existing", "GCTA", Topology::Linear).unwrap();
-        let mut current = Workspace::from_documents("Current", vec![existing], 0).unwrap();
-        current.attachments = report.sources.clone();
-        let files = stage(current, &[addition], report.sources).unwrap();
-        assert_eq!(files.len(), 1);
     }
 }

@@ -125,6 +125,7 @@ impl Settings {
         workflow: &Workflow,
         sources: &NativeSources<'_>,
     ) -> Result<Choices, String> {
+        sources.admit_captures()?;
         let context = Context::new(self, workflow, sources)?;
         let crate::cloning::recombination::physical::ReferenceBatch::TwoParent(batch) =
             &context.geometry.batch
@@ -220,6 +221,7 @@ impl Settings {
         workflow: &Workflow,
         sources: &NativeSources<'_>,
     ) -> Result<Vec<crate::planning::plan::Operation>, String> {
+        sources.admit_captures()?;
         use crate::{
             cloning::recombination::{self, physical},
             planning::plan::Operation,

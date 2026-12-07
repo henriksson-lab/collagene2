@@ -85,6 +85,7 @@ impl Capture {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn execute(&self) -> Result<Captured, Error> {
         let context_revision = self.revision()?;
+        self.workflow.validate_captures_native().map_err(bad)?;
         let workspace = effective_workspace(&self.workspace, &self.workflow)?;
         validate_origins(&workspace, &self.workflow)?;
         let source = resolve(&workspace, &self.source)?;

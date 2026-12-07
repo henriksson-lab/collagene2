@@ -15,9 +15,9 @@ use web_sys::HtmlInputElement;
 
 use crate::workspace::session::OpenDocument;
 
-use crate::workspace::session::MAX_WORKSPACE_BYTES;
+use crate::workspace::admission::MAX_WORKSPACE_BYTES;
 
-use crate::workspace::session::document_bytes;
+use crate::workspace::admission::document_bytes;
 use crate::workspace::session::open_histories;
 
 use crate::viewer::sequence::selection::ViewerSelection;
@@ -470,8 +470,6 @@ impl ImportController {
     }
     pub(crate) fn open_variant_preview(
         &self,
-        candidate: RwSignal<Option<transfer::Candidate>>,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
         variant_asset: impl Fn() -> Result<
             (
                 String,
@@ -489,7 +487,7 @@ impl ImportController {
             active,
             workspace_restoring,
             workspace_epoch,
-            workspace_name,
+
             attachments,
             ..
         } = self.session;
@@ -544,14 +542,7 @@ impl ImportController {
             let mut staged=docs.clone();staged.push(derived);Ok(staged)
         })?;
                 let index = staged.len() - 1;
-                let frame = WorkspaceSession::snapshot(
-                    &staged,
-                    index,
-                    candidate.get_untracked().as_ref(),
-                    &stored_candidates.get_untracked(),
-                    &assets,
-                    &workspace_name.get_untracked(),
-                )?;
+                let frame = session.staged_snapshot(&staged, index, &assets)?;
                 frame.validate_receipt().map_err(|e| e.to_string())?;
                 batch(|| {
                     documents.set(std::mem::take(&mut staged));
@@ -566,7 +557,6 @@ impl ImportController {
     }
     pub(crate) fn keep_read_source(
         &self,
-        candidate: RwSignal<Option<transfer::Candidate>>,
         pending_read_alignment: RwSignal<
             Option<(
                 std::sync::Arc<Vec<u8>>,
@@ -574,14 +564,13 @@ impl ImportController {
                 String,
             )>,
         >,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
     ) -> Callback<(), Result<(), String>> {
         let session = self.session;
         let WorkspaceSession {
             documents,
             active,
             workspace_restoring,
-            workspace_name,
+
             attachments,
             ..
         } = self.session;
@@ -610,14 +599,7 @@ impl ImportController {
             let mut assets = attachments.get_untracked();
             assets.insert(hash, asset);
             let frame = documents.with_untracked(|docs| {
-                WorkspaceSession::snapshot(
-                    docs,
-                    active.get_untracked(),
-                    candidate.get_untracked().as_ref(),
-                    &stored_candidates.get_untracked(),
-                    &assets,
-                    &workspace_name.get_untracked(),
-                )
+                session.staged_snapshot(docs, active.get_untracked(), &assets)
             })?;
             frame.validate_receipt().map_err(|e| e.to_string())?;
             attachments.set(assets);
@@ -628,8 +610,6 @@ impl ImportController {
     pub(crate) fn keep_alignment(
         &self,
         alignments: RwSignal<Vec<crate::viewer::alignment::alignment_view::AlignmentRevision>>,
-        candidate: RwSignal<Option<transfer::Candidate>>,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
     ) -> Callback<crate::viewer::alignment::alignment_view::AlignmentRevision, Result<String, String>>
     {
         let session = self.session;
@@ -637,7 +617,7 @@ impl ImportController {
             documents,
             active,
             workspace_restoring,
-            workspace_name,
+
             attachments,
             ..
         } = self.session;
@@ -669,14 +649,7 @@ impl ImportController {
                     },
                 );
                 let frame = documents.with_untracked(|docs| {
-                    WorkspaceSession::snapshot(
-                        docs,
-                        active.get_untracked(),
-                        candidate.get_untracked().as_ref(),
-                        &stored_candidates.get_untracked(),
-                        &assets,
-                        &workspace_name.get_untracked(),
-                    )
+                    session.staged_snapshot(docs, active.get_untracked(), &assets)
                 })?;
                 frame.validate_receipt().map_err(|e| e.to_string())?;
                 batch(|| {
@@ -689,16 +662,14 @@ impl ImportController {
     }
     pub(crate) fn import_oligos(
         &self,
-        candidate: RwSignal<Option<transfer::Candidate>>,
         oligo_tables: RwSignal<Vec<std::sync::Arc<collagene_core::formats::oligos::OligoTable>>>,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
     ) -> Callback<(oligo_formats::OligoTable, formats::ImportReport), Result<(), String>> {
         let session = self.session;
         let WorkspaceSession {
             documents,
             active,
             workspace_restoring,
-            workspace_name,
+
             attachments,
             ..
         } = self.session;
@@ -753,14 +724,8 @@ impl ImportController {
                 } else {
                     first
                 };
-                let frame = WorkspaceSession::snapshot(
-                    &staged_docs,
-                    staged_active,
-                    candidate.get_untracked().as_ref(),
-                    &stored_candidates.get_untracked(),
-                    &staged_attachments,
-                    &workspace_name.get_untracked(),
-                )?;
+                let frame =
+                    session.staged_snapshot(&staged_docs, staged_active, &staged_attachments)?;
                 frame.validate_receipt().map_err(|e| e.to_string())?;
                 let table = std::sync::Arc::new(table);
                 batch(|| {

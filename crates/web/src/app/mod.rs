@@ -27,10 +27,10 @@ use web_sys::HtmlInputElement;
 
 use crate::app::shell::dismiss_viewer_menus;
 use crate::viewer::sequence::selection::ViewerSelection;
-use crate::workspace::session::MAX_WORKSPACE_BYTES;
+use crate::workspace::admission::MAX_WORKSPACE_BYTES;
+use crate::workspace::admission::document_bytes;
 use crate::workspace::session::bound_primer_source;
 use crate::workspace::session::current_event_binding;
-use crate::workspace::session::document_bytes;
 use crate::workspace::session::recombination_source_info;
 use crate::workspace::shell_state::ShellState;
 
@@ -178,7 +178,6 @@ pub fn App() -> impl IntoView {
     // the archive's last working document index (which must remain valid).
     let open_tabs = RwSignal::new(crate::workspace::document_tabs_model::Tabs::default());
     let workflows = crate::workflow::view::Controller::new(open_tabs);
-    session.bind_workflow_count(Signal::derive(move || workflows.entries.with(Vec::len)));
     let workflow_items = workflows.items();
     let selection_menu = crate::workspace::selection_menu::Menu::new();
     let component_transfer = crate::workspace::component_transfer::Transfer::new();
@@ -1132,7 +1131,7 @@ pub fn App() -> impl IntoView {
         )?;
         Ok::<_, String>(frame)
     });
-    session.configure_imports(library_snapshot);
+    session.configure_snapshot(library_snapshot);
     workflows.configure(library_snapshot, workspace_epoch, workspace_restoring);
     let library_capture = LibraryController {
         session,
@@ -1393,12 +1392,10 @@ pub fn App() -> impl IntoView {
         state: pcr_state,
     }
     .create_pcr_outputs(
-        candidate,
         library_snapshot,
         oligo_tables,
         pcr_review_current,
         pending_material,
-        stored_candidates,
     );
     let run_plan = ProtocolController {
         session,
@@ -1495,19 +1492,17 @@ pub fn App() -> impl IntoView {
         viewer,
         shell,
     }
-    .finalize_assembly(candidate, pending_finalize, stored_candidates);
+    .finalize_assembly(candidate, pending_finalize);
     let finalize_reviewed_candidate = AssemblyController {
         session,
         viewer,
         shell,
     }
     .finalize_reviewed_candidate(
-        candidate,
         capture_junction_plan,
         last_plan_events,
         last_plan_target,
         pending_finalize,
-        stored_candidates,
     );
     let reviewed_product_current = Memo::new(move |_| {
         let _ = (workspace_epoch.get(), workspace_restoring.get());
@@ -1540,14 +1535,7 @@ pub fn App() -> impl IntoView {
                 .get_untracked()
                 .ok_or("No assembly output choice is pending.")?;
             let current = documents.with_untracked(|docs| {
-                WorkspaceSession::snapshot(
-                    docs,
-                    active.get_untracked(),
-                    candidate.get_untracked().as_ref(),
-                    &stored_candidates.get_untracked(),
-                    &attachments.get_untracked(),
-                    &workspace_name.get_untracked(),
-                )
+                session.staged_snapshot(docs, active.get_untracked(), &attachments.get_untracked())
             })?;
             if collagene_core::material::lineage::workspace_receipt_fingerprint(&current)
                 .map_err(|e| e.to_string())?
@@ -1582,7 +1570,7 @@ pub fn App() -> impl IntoView {
         viewer,
         shell,
     }
-    .navigate_assembly(candidate, stored_candidates);
+    .navigate_assembly();
 
     let variant_asset =
         move || -> Result<(String, collagene_core::documents::workspace::WorkspaceAttachment), String> {
@@ -1609,14 +1597,7 @@ pub fn App() -> impl IntoView {
         }
         assets.insert(hash, asset);
         let frame = documents.with_untracked(|docs| {
-            WorkspaceSession::snapshot(
-                docs,
-                active.get_untracked(),
-                candidate.get_untracked().as_ref(),
-                &stored_candidates.get_untracked(),
-                &assets,
-                &workspace_name.get_untracked(),
-            )
+            session.staged_snapshot(docs, active.get_untracked(), &assets)
         })?;
         frame.validate_receipt().map_err(|e| e.to_string())?;
         attachments.set(assets);
@@ -1627,25 +1608,25 @@ pub fn App() -> impl IntoView {
         viewer,
         shell,
     }
-    .open_variant_preview(candidate, stored_candidates, variant_asset);
+    .open_variant_preview(variant_asset);
     let keep_read_source = ImportController {
         session,
         viewer,
         shell,
     }
-    .keep_read_source(candidate, pending_read_alignment, stored_candidates);
+    .keep_read_source(pending_read_alignment);
     let keep_alignment = ImportController {
         session,
         viewer,
         shell,
     }
-    .keep_alignment(alignments, candidate, stored_candidates);
+    .keep_alignment(alignments);
     let keep_library = LibraryController {
         session,
         viewer,
         shell,
     }
-    .keep_library(candidate, libraries, stored_candidates);
+    .keep_library(libraries);
     let reference_copy_selection = ReferenceController {
         session,
         viewer,
@@ -1711,12 +1692,7 @@ pub fn App() -> impl IntoView {
         viewer,
         shell,
     }
-    .apply_reference_paste(
-        candidate,
-        pending_reference_paste,
-        reference_paste_guard,
-        stored_candidates,
-    );
+    .apply_reference_paste(pending_reference_paste, reference_paste_guard);
     let commit_annotations = Callback::new(move |(base, actions): (String, Vec<ReferenceEdit>)| {
         session.commit_document(&base, actions)?;
         selected_feature.set(None);
@@ -1728,14 +1704,14 @@ pub fn App() -> impl IntoView {
         viewer,
         shell,
     }
-    .import_oligos(candidate, oligo_tables, stored_candidates);
+    .import_oligos(oligo_tables);
     let open_mismatch_outputs = PcrController {
         session,
         viewer,
         shell,
         state: pcr_state,
     }
-    .open_mismatch_outputs(candidate, oligo_tables, stored_candidates);
+    .open_mismatch_outputs(oligo_tables);
     let restore_revision = Callback::new(move |event: String| {
         if workspace_restoring.get_untracked() {
             return Err("Wait for workspace restoration to finish.".into());
@@ -1754,6 +1730,7 @@ pub fn App() -> impl IntoView {
         {
             return Err("Restoring this revision exceeds the current document size limit; open it in a smaller workspace.".into());
         }
+        session.admit_documents(&docs, index, &attachments.get_untracked())?;
         documents.set(docs);
         Ok(())
     });
@@ -1762,21 +1739,14 @@ pub fn App() -> impl IntoView {
         viewer,
         shell,
     }
-    .fork_revision(candidate, stored_candidates);
+    .fork_revision();
 
     let contig_snapshot = Callback::new(move |()| {
         documents.with_untracked(|docs| {
             stored_candidates.with_untracked(|plans| {
                 attachments.with_untracked(|assets| {
                     candidate.with_untracked(|current| {
-                        WorkspaceSession::snapshot(
-                            docs,
-                            active.get_untracked(),
-                            current.as_ref(),
-                            plans,
-                            assets,
-                            &workspace_name.get_untracked(),
-                        )
+                        session.staged_snapshot(docs, active.get_untracked(), assets)
                     })
                 })
             })
@@ -1846,7 +1816,7 @@ pub fn App() -> impl IntoView {
         viewer,
         shell,
     }
-    .apply_annotation_batch(candidate, stored_candidates);
+    .apply_annotation_batch();
     let restriction_controller = RestrictionController {
         session,
         viewer,
@@ -1871,7 +1841,7 @@ pub fn App() -> impl IntoView {
             })
         },
     );
-    let saved_digests = restriction_controller.saved_digests(candidate, stored_candidates);
+    let saved_digests = restriction_controller.saved_digests();
     let save_digest_setup = RestrictionController {
         session,
         viewer,
@@ -1885,8 +1855,7 @@ pub fn App() -> impl IntoView {
         resolve_retained_source,
         gel_digest_seeds,
     );
-    let fork_digest_source =
-        restriction_controller.fork_digest_source(candidate, stored_candidates);
+    let fork_digest_source = restriction_controller.fork_digest_source();
     let biology_controller = BiologyController {
         session,
         viewer,
@@ -1988,7 +1957,7 @@ pub fn App() -> impl IntoView {
         viewer,
         shell,
     }
-    .navigate_check_reference(candidate, stored_candidates);
+    .navigate_check_reference();
 
     let contig_restore = Callback::new(
         move |frame: collagene_core::documents::workspace::Workspace| {
@@ -2092,7 +2061,7 @@ pub fn App() -> impl IntoView {
         viewer,
         shell,
     }
-    .navigate_read_call(candidate, stored_candidates);
+    .navigate_read_call();
 
     let capture_workflow_component = Callback::new(move |(): ()| {
         if workspace_restoring.get_untracked() || !has_open_document.get_untracked() {
@@ -3907,6 +3876,7 @@ pub fn App() -> impl IntoView {
                                                             &after,
                                                             &current,
                                                         )?;
+                                                        session.admit_attachments(&after.attachments)?;
                                                         attachments.set(after.attachments);
                                                         Ok(())
                                                     })

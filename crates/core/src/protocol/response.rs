@@ -119,9 +119,13 @@ impl Response {
                     .output
                     .validate_binding(&value.output.receipt.context_revision)?;
             }
-            AnalysisResult::WorkflowLoaded(value) => value.validate().map_err(Error::Format)?,
+            // The execution/import owners already admit native capture geometry.
+            // Outbound documentary receipts do not replay their scientific work.
+            AnalysisResult::WorkflowLoaded(value) => {
+                value.validate_structure().map_err(Error::Format)?
+            }
             AnalysisResult::WorkflowResolved(value) => {
-                value.validate_native().map_err(Error::Format)?;
+                value.validate_receipt().map_err(Error::Format)?;
                 if value.request_fingerprint != self.revision {
                     return Err(Error::Format("Workflow response source changed".into()));
                 }

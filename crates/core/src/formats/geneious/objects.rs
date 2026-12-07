@@ -39,7 +39,7 @@ pub(super) fn references(document: Node<'_, '_>) -> Result<Vec<String>, Error> {
     }
     Ok(result)
 }
-pub(super) fn inventory(root: Node<'_, '_>, member: &str) -> Result<String, Error> {
+pub(super) fn validate_inventory(root: Node<'_, '_>, member: &str) -> Result<(), Error> {
     let mut objects = Vec::new();
     for (ordinal, document) in root
         .children()
@@ -62,7 +62,7 @@ pub(super) fn inventory(root: Node<'_, '_>, member: &str) -> Result<String, Erro
     if encoded.len() > 1 << 20 {
         return Err(Error::TooLarge);
     }
-    Ok(encoded)
+    Ok(())
 }
 pub(super) fn describe(
     document: Node<'_, '_>,

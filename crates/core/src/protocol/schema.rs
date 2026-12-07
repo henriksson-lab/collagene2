@@ -2,7 +2,7 @@
 use crate::sequence::analysis::{CutSite, Enzyme, Match};
 use collagene_model::{Alphabet, Molecule};
 use serde::{Deserialize, Serialize};
-pub const WORKER_SCHEMA_VERSION: u16 = 172;
+pub const WORKER_SCHEMA_VERSION: u16 = 173;
 pub const CANDIDATE_SCHEMA_VERSION: u16 = 48;
 
 /// Resource class is declared with each operation, beside its wire-order entry.

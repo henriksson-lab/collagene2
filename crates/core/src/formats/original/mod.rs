@@ -4,8 +4,8 @@ use crate::formats::sequence::{ImportReport, MAX_IMPORT_BYTES};
 pub mod source;
 use collagene_model::{Alphabet, Error, Feature, Location, Molecule, Sequence, Topology};
 use roxmltree::{Document, Node, ParsingOptions};
-pub const KIND_KEY: &str = "legacy:format";
-pub const SOURCE_HASH_KEY: &str = "legacy:source_blake3";
+pub const KIND_KEY: &str = "source:original:format";
+pub const SOURCE_HASH_KEY: &str = "source:original:blake3";
 pub const MAX_RECORDS: usize = 1000;
 pub const MAX_FEATURES: usize = 100_000;
 fn bad(s: impl Into<String>) -> Error {
@@ -56,17 +56,29 @@ pub fn original_legacy_bytes(
     sources: &source::Files,
 ) -> Result<Vec<u8>, Error> {
     molecule.validate()?;
+    if !source::binding(molecule)?.is_some_and(|binding| {
+        matches!(
+            binding.format,
+            source::Format::CollageneXml | source::Format::Xdna
+        )
+    }) {
+        return Err(unsupported("not an original Collagene or XDNA reference"));
+    }
+
     Ok(source::original(molecule, sources)?.to_vec())
 }
 fn attach(molecule: &mut Molecule, bytes: &[u8], kind: &str, index: usize) -> Result<(), Error> {
-    molecule.metadata.insert(KIND_KEY.into(), kind.into());
-    molecule.metadata.insert(
-        SOURCE_HASH_KEY.into(),
-        blake3::hash(bytes).to_hex().to_string(),
-    );
-    molecule
-        .metadata
-        .insert(source::RECORD_INDEX_KEY.into(), index.to_string());
+    let format = match kind {
+        "collagene-xml" => source::Format::CollageneXml,
+        "xdna" => source::Format::Xdna,
+        _ => return Err(unsupported("unknown original source format")),
+    };
+    source::attach(
+        molecule,
+        blake3::hash(bytes).to_hex().as_str(),
+        format,
+        index,
+    )?;
     crate::protocol::validate_document(molecule)
 }
 fn attr<'a>(node: Node<'a, 'a>, name: &str) -> Result<&'a str, Error> {

@@ -16,6 +16,7 @@ use document::NativeDocument;
 pub fn validate_document(mol: &Molecule) -> Result<(), Error> {
     collagene_model::bounds::annotation_edit_preflight(&[mol])?;
     mol.validate()?;
+    crate::formats::original::source::binding(mol)?;
     envelope::payload_size(mol, crate::formats::sequence::MAX_IMPORT_BYTES)?;
     Ok(())
 }

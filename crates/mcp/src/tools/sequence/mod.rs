@@ -678,7 +678,8 @@ impl CollageneServer {
                 let store = server.session.store.lock().unwrap();
                 let molecule = store.document(&reference)?;
                 let mut sources = collagene_core::formats::original::source::Files::new();
-                if let Some((hash, _)) = collagene_core::formats::original::source::binding(molecule).map_err(bad)? {
+                if let Some(binding) = collagene_core::formats::original::source::binding(molecule).map_err(bad)? {
+                    let hash = binding.hash;
                     let file = store.original_sources.get(hash)
                         .or_else(|| store.workspaces.values().find_map(|workspace| workspace.attachments.get(hash)))
                         .ok_or_else(|| bad("Original input is unavailable in this scientific-only session."))?;

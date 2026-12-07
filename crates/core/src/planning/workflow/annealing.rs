@@ -122,10 +122,11 @@ impl Settings {
     fn preview(
         &self,
         workflow: &Workflow,
+        sources: &super::native_sources::NativeSources<'_>,
     ) -> Result<crate::verification::terminal::AnnealPreview, String> {
         self.validate()?;
-        workflow.validate_structure()?;
-        let (top, bottom) = sources(workflow, self)?;
+        sources.admit_captures()?;
+        let (top, bottom) = self::sources(workflow, self)?;
         crate::verification::terminal::simulate_oligo_annealing(top, bottom, &self.options)
             .map_err(|error| error.to_string())
     }
@@ -134,8 +135,17 @@ impl Settings {
     /// errors bound to this draft; malformed request bounds are rejected.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn choices(&self, workflow: &Workflow) -> Result<PairingChoices, String> {
+        let sources = super::native_sources::NativeSources::frozen(workflow);
+        self.choices_with_sources(workflow, &sources)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn choices_with_sources(
+        &self,
+        workflow: &Workflow,
+        sources: &super::native_sources::NativeSources<'_>,
+    ) -> Result<PairingChoices, String> {
         let context_revision = self.context_revision(workflow)?;
-        let preview = match self.preview(workflow) {
+        let preview = match self.preview(workflow, sources) {
             Ok(preview) => preview,
             Err(error) => {
                 return Ok(PairingChoices {
@@ -210,10 +220,20 @@ impl Settings {
         workflow: &Workflow,
         top_component: &str,
     ) -> Result<(crate::planning::plan::Operation, chemistry::Duplex), String> {
+        let sources = super::native_sources::NativeSources::frozen(workflow);
+        self.compile_preparation_with_sources(workflow, top_component, &sources)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn compile_preparation_with_sources(
+        &self,
+        workflow: &Workflow,
+        top_component: &str,
+        sources: &super::native_sources::NativeSources<'_>,
+    ) -> Result<(crate::planning::plan::Operation, chemistry::Duplex), String> {
         if top_component != self.top {
             return Err("Choose this preparation's original top oligo component.".into());
         }
-        let preview = self.preview(workflow)?;
+        let preview = self.preview(workflow, sources)?;
         if !preview.annealing.complete {
             return Err("Pairing search is incomplete; increase its limits first.".into());
         }
@@ -239,6 +259,16 @@ impl Settings {
         &self,
         workflow: &Workflow,
     ) -> Result<Vec<crate::planning::plan::Operation>, String> {
+        let sources = super::native_sources::NativeSources::frozen(workflow);
+        self.compile_with_sources(workflow, &sources)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn compile_with_sources(
+        &self,
+        workflow: &Workflow,
+        sources: &super::native_sources::NativeSources<'_>,
+    ) -> Result<Vec<crate::planning::plan::Operation>, String> {
+        sources.admit_captures()?;
         let builder = workflow
             .builder
             .as_ref()
@@ -253,7 +283,7 @@ impl Settings {
             [super::Placement::Component {component,reverse:false}] if *component==self.top=>(),
             _=>return Err("Place only the original top oligo in the construct; keep its complementary oligo collected. Choose the opposite oligo as top to change strands.".into()),
         }
-        self.compile_preparation(workflow, &self.top)
+        self.compile_preparation_with_sources(workflow, &self.top, sources)
             .map(|(operation, _)| vec![operation])
     }
 }

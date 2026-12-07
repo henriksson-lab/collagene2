@@ -44,7 +44,10 @@ fn ordinary_profile_is_identical_and_mixed_lower_project_requires_explicit_revie
         "literal & retained"
     );
     for (index, molecule) in report.molecules.iter().enumerate() {
-        assert_eq!(molecule.metadata["legacy:record_index"], index.to_string());
+        assert_eq!(
+            molecule.metadata[collagene_core::formats::original::source::RECORD_INDEX_KEY],
+            index.to_string()
+        );
         assert_eq!(
             legacy::original_legacy_bytes(molecule, &report.sources).unwrap(),
             bytes

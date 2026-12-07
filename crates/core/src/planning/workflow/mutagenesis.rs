@@ -146,6 +146,7 @@ impl Settings {
         workflow: &Workflow,
         sources: &NativeSources<'_>,
     ) -> Result<Vec<crate::planning::plan::Operation>, String> {
+        sources.admit_captures()?;
         use crate::{cloning::pcr::mutagenesis, planning::plan::Source};
         let source = self.source(workflow)?;
         if self.options.edit_start == self.options.edit_end && self.options.inserted.is_empty() {

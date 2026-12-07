@@ -34,3 +34,6 @@ pub(crate) mod workspace_view;
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod component_transfer;
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod admission;

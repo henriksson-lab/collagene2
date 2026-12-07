@@ -12,6 +12,7 @@ mod session;
 mod store;
 mod tools;
 mod trace;
+mod validity;
 
 use collagene_chat_protocol::{
     ConnectionModels, Message, ModelCatalog, ModelChoice, Response, Settings, Source,
@@ -20,7 +21,10 @@ use collagene_model::Molecule;
 pub use config::{Config, Connection, DEFAULT_ENDPOINT, DEFAULT_MODEL};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    sync::{Arc, RwLock},
+    sync::{
+        Arc, RwLock,
+        atomic::{AtomicU64, Ordering},
+    },
     time::{Duration, Instant},
 };
 pub use store::ConfigStore;
@@ -30,7 +34,7 @@ pub type ToolObserver = Arc<dyn Fn(collagene_chat_protocol::ToolCall) + Send + S
 
 struct Configuration {
     config: Config,
-    revision: u64,
+    revision: Arc<AtomicU64>,
 }
 struct CachedModels {
     revision: u64,
@@ -44,7 +48,7 @@ pub struct Host {
     personal_connections: Arc<BTreeSet<String>>,
     credentials: Option<personal::Credentials>,
     permits: Arc<Semaphore>,
-    validity: Option<(Arc<std::sync::atomic::AtomicU64>, u64)>,
+    validity: validity::Validity,
 }
 impl Host {
     pub fn new(config: Config) -> Result<Self, String> {
@@ -55,13 +59,13 @@ impl Host {
         Self {
             config: Arc::new(RwLock::new(Configuration {
                 config,
-                revision: 0,
+                revision: Arc::new(AtomicU64::new(0)),
             })),
             models: Arc::new(Mutex::new(BTreeMap::new())),
             personal_connections: Arc::new(BTreeSet::new()),
             credentials: None,
             permits: Arc::new(Semaphore::new(2)),
-            validity: None,
+            validity: validity::Validity::default(),
         }
     }
     pub(crate) fn with_configuration(
@@ -69,12 +73,15 @@ impl Host {
         config: Config,
         personal_connections: BTreeSet<String>,
         credentials: personal::Credentials,
+        validity: validity::Validity,
     ) -> Result<Self, String> {
         config.validate_effective()?;
+        validity.current()?;
         let mut host = Self::configured(config);
         host.permits = self.permits.clone();
         host.personal_connections = Arc::new(personal_connections);
         host.credentials = Some(credentials);
+        host.validity = validity;
         Ok(host)
     }
     /// Resolve ownership from the native roster, never a request-supplied prefix.
@@ -82,11 +89,24 @@ impl Host {
         self.personal_connections.contains(id)
     }
     fn configuration_snapshot(&self) -> Result<(Config, u64), String> {
+        self.validity.current()?;
         let state = self
             .config
             .read()
             .map_err(|_| "AI settings are unavailable.")?;
-        Ok((state.config.clone(), state.revision))
+        Ok((state.config.clone(), state.revision.load(Ordering::SeqCst)))
+    }
+    fn validity_for(&self, revision: u64) -> Result<validity::Validity, String> {
+        let state = self
+            .config
+            .read()
+            .map_err(|_| "AI settings are unavailable.")?;
+        let validity = self
+            .validity
+            .clone()
+            .with_revision(state.revision.clone(), revision);
+        validity.current()?;
+        Ok(validity)
     }
     pub fn settings(&self) -> Settings {
         self.configuration().settings()
@@ -106,7 +126,12 @@ impl Host {
             .config
             .write()
             .map_err(|_| "AI settings are unavailable.")?;
-        state.revision = state.revision.wrapping_add(1);
+        let next = state
+            .revision
+            .load(Ordering::SeqCst)
+            .checked_add(1)
+            .ok_or("AI settings generation limit reached.")?;
+        state.revision.store(next, Ordering::SeqCst);
         state.config = config;
         Ok(settings)
     }
@@ -168,6 +193,7 @@ impl Host {
             let result = async {
                 let connection = self.resolve_connection(connection).await?;
                 provider::Provider::new(&connection, String::new(), 256)?
+                    .with_validity(self.validity_for(revision)?)
                     .models()
                     .await
             }
@@ -239,8 +265,11 @@ impl Host {
         if self.configuration_snapshot()?.1 != revision {
             return Err("AI connections changed. Refresh the model list.".into());
         }
-        provider::Provider::new(&connection, choice.model.clone(), max_tokens)
-            .map(|provider| provider.with_validity(self.validity.clone()))
+        let validity = self.validity_for(revision)?;
+        Ok(
+            provider::Provider::new(&connection, choice.model.clone(), max_tokens)?
+                .with_validity(validity),
+        )
     }
     pub async fn test_connection(&self, selection: ModelChoice) -> Response {
         let Ok(_permit) = self.permits.clone().try_acquire_owned() else {

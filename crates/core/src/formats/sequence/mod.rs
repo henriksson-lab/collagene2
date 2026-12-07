@@ -180,6 +180,27 @@ pub struct ImportReport {
 }
 
 impl ImportReport {
+    pub fn with_original(
+        mut self,
+        bytes: &[u8],
+        format: crate::formats::original::source::Format,
+    ) -> Result<Self, Error> {
+        use crate::formats::original::source;
+        if !self.sources.is_empty() {
+            return Err(Error::Format("original source is already retained".into()));
+        }
+        if bytes.len() > MAX_IMPORT_BYTES {
+            return Err(Error::TooLarge);
+        }
+        let hash = blake3::hash(bytes).to_hex().to_string();
+        for (index, molecule) in self.molecules.iter_mut().enumerate() {
+            source::attach(molecule, &hash, format, index)?;
+        }
+        self.sources = source::package(bytes);
+        self.validate_bounds()?;
+        Ok(self)
+    }
+
     /// Borrowed aggregate admission for normalized models, retained originals and
     /// documentary warnings. This does not establish scientific/provider authority.
     pub fn validate_bounds(&self) -> Result<(), Error> {
@@ -553,16 +574,16 @@ pub fn export_with_report(molecule: &Molecule, format: TextFormat) -> Result<Exp
     {
         warnings.push("SnapGene primers/history/attachments and unmapped source details are not preserved by this text export. Keep .cg2 or the original .dna evidence.".into());
     }
-    if molecule
-        .metadata
-        .contains_key(crate::formats::geneious::ORIGINAL_BASE64_KEY)
-    {
+    if crate::formats::original::source::has_format(
+        molecule,
+        crate::formats::original::source::Format::Geneious,
+    ) {
         warnings.push("Geneious history, links, repositories and unmapped annotation details are omitted by this text export. Keep the native document or original .geneious container.".into());
     }
-    if molecule
-        .metadata
-        .contains_key(crate::formats::benchling::ORIGINAL_BASE64_KEY)
-    {
+    if crate::formats::original::source::has_format(
+        molecule,
+        crate::formats::original::source::Format::Benchling,
+    ) {
         warnings.push("Benchling API source IDs, primers, linked parts, translations, custom fields, pagination and original response details are omitted by this text export. Retain the native document or original response.".into());
     }
     if molecule.metadata.contains_key("trace_original_base64") {
@@ -596,10 +617,13 @@ pub fn export_with_report(molecule: &Molecule, format: TextFormat) -> Result<Exp
     {
         warnings.push("Original GFF3/BED annotation tables, explicit reference mappings and import applications require native storage or the original source. Rich source-row qualifiers may not survive INSDC physical line wrapping exactly; this text export is not a lossless annotation-dataset interchange.".into());
     }
-    if molecule
-        .metadata
-        .contains_key(crate::formats::original::SOURCE_HASH_KEY)
-    {
+    if crate::formats::original::source::binding(molecule)?.is_some_and(|binding| {
+        matches!(
+            binding.format,
+            crate::formats::original::source::Format::CollageneXml
+                | crate::formats::original::source::Format::Xdna
+        )
+    }) {
         warnings.push("Original legacy XML/XDNA source fields and primer/aligned-strand evidence are not fully represented by this text export; retain the native workspace or original legacy file.".into());
     }
     if molecule

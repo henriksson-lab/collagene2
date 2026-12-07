@@ -15,10 +15,16 @@ use std::{cell::RefCell, collections::BTreeMap};
 #[cfg(test)]
 thread_local! {
     static SOURCE_REPLAYS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static PREFIX_STEPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 #[cfg(test)]
 pub(super) fn take_replay_count() -> usize {
     SOURCE_REPLAYS.with(|count| count.replace(0))
+}
+
+#[cfg(test)]
+pub(super) fn take_prefix_step_count() -> usize {
+    PREFIX_STEPS.with(|count| count.replace(0))
 }
 
 #[derive(Clone)]
@@ -46,6 +52,7 @@ pub(super) struct NativeSources<'a> {
     workflow: &'a Workflow,
     actual: BTreeMap<String, PreparedInput>,
     cache: RefCell<BTreeMap<String, PreparedInput>>,
+    captures: RefCell<Option<Result<(), String>>>,
 }
 impl<'a> NativeSources<'a> {
     pub fn frozen(workflow: &'a Workflow) -> Self {
@@ -53,6 +60,7 @@ impl<'a> NativeSources<'a> {
             workflow,
             actual: BTreeMap::new(),
             cache: RefCell::new(BTreeMap::new()),
+            captures: RefCell::new(None),
         }
     }
     pub fn replayed(
@@ -85,7 +93,49 @@ impl<'a> NativeSources<'a> {
             workflow,
             actual,
             cache: RefCell::new(BTreeMap::new()),
+            captures: RefCell::new(None),
         })
+    }
+    /// Admit documentary capture geometry once for this immutable native phase.
+    /// A fingerprint/transport receipt never replays material or supplies this state.
+    pub fn admit_captures(&self) -> Result<(), String> {
+        if let Some(result) = self.captures.borrow().as_ref() {
+            return result.clone();
+        }
+        let result = self.inspect_captures();
+        *self.captures.borrow_mut() = Some(result.clone());
+        result
+    }
+    fn inspect_captures(&self) -> Result<(), String> {
+        self.workflow.validate_structure()?;
+        let mut groups = BTreeMap::<String, Vec<_>>::new();
+        for component in &self.workflow.components {
+            let Some(capture) = &component.digest_capture else {
+                continue;
+            };
+            let source = &self
+                .workflow
+                .plan
+                .inputs
+                .iter()
+                .find(|input| input.id == component.id)
+                .ok_or("Captured source is unavailable.")?
+                .molecule;
+            let key = capture
+                .recipe
+                .inspection_revision(source)
+                .map_err(|error| error.to_string())?;
+            groups.entry(key).or_default().push((source, capture));
+        }
+        // Retain only one inspection at a time, even when many recipes differ.
+        for group in groups.values() {
+            let (source, first) = group[0];
+            let preview = first.inspect_source(source)?;
+            for (_, capture) in group {
+                capture.validate_inspection(&preview)?;
+            }
+        }
+        Ok(())
     }
     pub fn input(&self, id: &str) -> Result<PreparedInput, String> {
         let root = self.workflow.source_input(id)?;
@@ -154,6 +204,7 @@ impl<'a> NativeSources<'a> {
         }
     }
     pub fn bind_sources(&self, roles: &[TopoSource]) -> Result<BoundSources, String> {
+        self.admit_captures()?;
         if roles.len() > 32 {
             return Err("Too many native source roles.".into());
         }
@@ -172,7 +223,9 @@ impl<'a> NativeSources<'a> {
         preparation.builder = None;
         preparation.topo_preparations.clear();
         preparation.plan.steps = steps.clone();
-        let prefix = PrefixReplay::new(&preparation, steps.len())?;
+        // This local plan changes only derived steps and builder state; its
+        // immutable captures were admitted by this source owner above.
+        let prefix = PrefixReplay::reconstruct(&preparation, steps.len())?;
         let mut inputs = Vec::with_capacity(bindings.len());
         for binding in &bindings {
             let input = match &binding.source {
@@ -409,7 +462,21 @@ impl PrefixEvaluation<'_> {
 }
 impl<'a> PrefixReplay<'a> {
     pub fn new(workflow: &'a Workflow, end: usize) -> Result<Self, String> {
-        workflow.validate_structure()?;
+        let sources = NativeSources::frozen(workflow);
+        Self::with_sources(workflow, end, &sources)
+    }
+    pub fn with_sources(
+        workflow: &'a Workflow,
+        end: usize,
+        sources: &NativeSources<'_>,
+    ) -> Result<Self, String> {
+        if !std::ptr::eq(workflow, sources.workflow) {
+            return Err("The native source owner belongs to another workflow.".into());
+        }
+        sources.admit_captures()?;
+        Self::reconstruct(workflow, end)
+    }
+    fn reconstruct(workflow: &'a Workflow, end: usize) -> Result<Self, String> {
         if end > workflow.plan.steps.len() {
             return Err("The requested workflow prefix is unavailable.".into());
         }
@@ -434,6 +501,16 @@ impl<'a> PrefixReplay<'a> {
                 crate::verification::engine::reconstruct_with_tracked(&prefix)
             }))
         };
+        #[cfg(test)]
+        PREFIX_STEPS.with(|count| {
+            count.set(
+                count.get()
+                    + evaluation
+                        .as_ref()
+                        .map(|evaluation| evaluation.current().report.steps.len())
+                        .unwrap_or(0),
+            )
+        });
         Ok(Self {
             workflow,
             end,
@@ -450,7 +527,8 @@ impl<'a> PrefixReplay<'a> {
         if end > workflow.plan.steps.len() {
             return Err("The requested workflow prefix is unavailable.".into());
         }
-        let (plan, _) = workflow.request()?;
+        workflow.validate_structure()?;
+        let (plan, _) = workflow.request_context()?;
         evaluation
             .report
             .validate_for_plan(&plan)

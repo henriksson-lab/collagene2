@@ -4,7 +4,7 @@ use crate::formats::{original, protein};
 use collagene_model::{Alphabet, Error, Molecule};
 use serde::{Deserialize, Serialize};
 
-const ENGINE: &str = "native-sequence-files-2";
+const ENGINE: &str = "native-sequence-files-3";
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ImportReview {
     Sbol,
@@ -230,7 +230,10 @@ impl ExportRequest {
         original::source::validate(&self.sources)?;
         if matches!(
             self.profile,
-            ExportProfile::NativeDocument | ExportProfile::Original(OriginalKind::Collagene)
+            ExportProfile::NativeDocument
+                | ExportProfile::Original(
+                    OriginalKind::Collagene | OriginalKind::Benchling | OriginalKind::Geneious
+                )
         ) {
             if original::source::required(&self.molecule, &self.sources)?.len()
                 != self.sources.len()
@@ -346,12 +349,12 @@ impl ExportRequest {
                         "application/octet-stream",
                     ),
                     OriginalKind::Geneious => (
-                        crate::formats::geneious::original_geneious_bytes(m)?,
+                        crate::formats::geneious::original_geneious_bytes(m, &self.sources)?,
                         ".geneious",
                         "application/octet-stream",
                     ),
                     OriginalKind::Benchling => (
-                        crate::formats::benchling::original_bytes(m)?,
+                        crate::formats::benchling::original_bytes(m, &self.sources)?,
                         "-benchling.json",
                         "application/json",
                     ),

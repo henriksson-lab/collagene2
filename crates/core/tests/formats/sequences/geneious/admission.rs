@@ -68,14 +68,15 @@ fn positive_marker_versions_depth_entities_and_scalar_conflicts_cannot_fall_thro
     assert!(sequence::import_bytes(&archive("t.geneious", &alien, true, true)).is_err());
 }
 #[test]
-fn repeated_originals_are_aggregate_admitted_before_base64_clones() {
+fn many_records_retain_a_single_original_container() {
     // One modest literal XML repeated across many models would amplify a full
     // per-record container attachment beyond the native report envelope.
     let records = record(DEFAULT, "small", "ACGT", "linear", "").repeat(240);
     let file = archive("large.geneious", &xml(&records), false, false);
     assert!(file.len() < 1 << 20);
-    assert!(matches!(
-        sequence::import_bytes(&file),
-        Err(Error::TooLarge)
-    ));
+    let report = sequence::import_bytes(&file).unwrap();
+    assert_eq!(report.molecules.len(), 240);
+    assert_eq!(report.sources.len(), 1);
+    assert_eq!(report.sources.values().next().unwrap().bytes, file);
+    report.validate_bounds().unwrap();
 }

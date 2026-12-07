@@ -15,6 +15,14 @@ pub struct DigestCapture {
     pub bottom_start: i64,
     pub bottom_length: usize,
 }
+#[cfg(all(test, not(target_arch = "wasm32")))]
+thread_local! {
+    static CAPTURE_INSPECTIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+#[cfg(all(test, not(target_arch = "wasm32")))]
+pub(super) fn take_capture_inspection_count() -> usize {
+    CAPTURE_INSPECTIONS.with(|count| count.replace(0))
+}
 impl DigestCapture {
     pub fn validate_source(&self, source: &Molecule) -> Result<(), String> {
         self.recipe.validate().map_err(|e| e.to_string())?;
@@ -32,9 +40,22 @@ impl DigestCapture {
         Ok(())
     }
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn validate_native(&self, source: &Molecule) -> Result<(), String> {
+    pub(super) fn inspect_source(
+        &self,
+        source: &Molecule,
+    ) -> Result<crate::material::derivation::digest::DigestPreview, String> {
         self.validate_source(source)?;
-        let preview = self.recipe.inspect(source).map_err(|e| e.to_string())?;
+        #[cfg(test)]
+        CAPTURE_INSPECTIONS.with(|count| count.set(count.get() + 1));
+        self.recipe
+            .inspect(source)
+            .map_err(|error| error.to_string())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn validate_inspection(
+        &self,
+        preview: &crate::material::derivation::digest::DigestPreview,
+    ) -> Result<(), String> {
         let fragment = preview
             .inspection
             .fragments

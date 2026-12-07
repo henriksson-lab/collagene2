@@ -1,6 +1,5 @@
 use crate::platform::analysis;
 use collagene_core::documents::history::transition::{AnalysisOrigin, AnalysisProducer};
-use collagene_core::documents::transfer;
 use collagene_core::documents::workspace;
 use collagene_core::protocol;
 use collagene_core::sequence::analysis::Primer;
@@ -11,11 +10,11 @@ use wasm_bindgen_futures::spawn_local;
 
 use crate::workspace::session::WorkspaceSession;
 
-use crate::workspace::session::MAX_WORKSPACE_BYTES;
+use crate::workspace::admission::MAX_WORKSPACE_BYTES;
 
 use crate::workspace::session::current_event_binding;
 
-use crate::workspace::session::document_bytes;
+use crate::workspace::admission::document_bytes;
 
 use crate::viewer::sequence::selection::ViewerSelection;
 use crate::workspace::shell_state::ShellState;
@@ -377,7 +376,6 @@ impl PcrController {
     }
     pub(crate) fn create_pcr_outputs(
         &self,
-        candidate: RwSignal<Option<transfer::Candidate>>,
         library_snapshot: Callback<
             (),
             Result<collagene_core::documents::workspace::Workspace, String>,
@@ -385,14 +383,13 @@ impl PcrController {
         oligo_tables: RwSignal<Vec<std::sync::Arc<collagene_core::formats::oligos::OligoTable>>>,
         pcr_review_current: Callback<crate::primers::pcr::pcr_outputs::Review, bool>,
         pending_material: RwSignal<Option<crate::restriction::digest_product::MaterialOpenRequest>>,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
     ) -> Callback<crate::primers::pcr::pcr_outputs::Choice, ()> {
         let session = self.session;
         let WorkspaceSession {
             documents,
             active,
             workspace_epoch,
-            workspace_name,
+
             attachments,
             ..
         } = self.session;
@@ -672,16 +669,10 @@ impl PcrController {
                             bytes: receipt,
                         },
                     );
-                    WorkspaceSession::snapshot(
-                        &staged_docs,
-                        staged_active,
-                        candidate.get_untracked().as_ref(),
-                        &stored_candidates.get_untracked(),
-                        &staged_assets,
-                        &workspace_name.get_untracked(),
-                    )?
-                    .validate_receipt()
-                    .map_err(|e| e.to_string())?;
+                    session
+                        .staged_snapshot(&staged_docs, staged_active, &staged_assets)?
+                        .validate_receipt()
+                        .map_err(|e| e.to_string())?;
                     batch(|| {
                         documents.set(staged_docs);
                         active.set(staged_active);
@@ -709,9 +700,7 @@ impl PcrController {
     }
     pub(crate) fn open_mismatch_outputs(
         &self,
-        candidate: RwSignal<Option<transfer::Candidate>>,
         oligo_tables: RwSignal<Vec<std::sync::Arc<collagene_core::formats::oligos::OligoTable>>>,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
     ) -> Callback<crate::cloning::methods::mutagenesis::OutputOpen, Result<(), String>> {
         let session = self.session;
         let WorkspaceSession {
@@ -719,7 +708,7 @@ impl PcrController {
             active,
             workspace_restoring,
             workspace_epoch,
-            workspace_name,
+
             attachments,
             ..
         } = self.session;
@@ -846,16 +835,10 @@ impl PcrController {
                         bytes,
                     },
                 );
-                WorkspaceSession::snapshot(
-                    &staged_docs,
-                    staged_active,
-                    candidate.get_untracked().as_ref(),
-                    &stored_candidates.get_untracked(),
-                    &assets,
-                    &workspace_name.get_untracked(),
-                )?
-                .validate_receipt()
-                .map_err(|e| e.to_string())?;
+                session
+                    .staged_snapshot(&staged_docs, staged_active, &assets)?
+                    .validate_receipt()
+                    .map_err(|e| e.to_string())?;
                 batch(|| {
                     documents.set(staged_docs);
                     active.set(staged_active);

@@ -3,7 +3,8 @@ use super::controller::ImportState;
 use crate::{
     viewer::sequence::selection::ViewerSelection,
     workspace::{
-        session::{MAX_WORKSPACE_BYTES, WorkspaceSession, document_bytes, open_histories},
+        admission::{MAX_WORKSPACE_BYTES, document_bytes},
+        session::{WorkspaceSession, open_histories},
         shell_state::ShellState,
     },
 };
@@ -548,7 +549,7 @@ pub(crate) fn SbolImportDialog(
         active,
         workspace_restoring,
         workspace_epoch,
-        workspace_name,
+
         attachments,
         ..
     } = session;
@@ -639,14 +640,7 @@ pub(crate) fn SbolImportDialog(
                                     assets.insert(hash, asset);
                                 }
                             }
-                            let frame = WorkspaceSession::snapshot(
-                                &docs,
-                                index,
-                                candidate.get_untracked().as_ref(),
-                                &stored_candidates.get_untracked(),
-                                &assets,
-                                &workspace_name.get_untracked(),
-                            )?;
+                            let frame = session.staged_snapshot(&docs, index, &assets)?;
                             frame.validate_receipt().map_err(|e| e.to_string())?;
                             batch(|| {
                                 documents.set(docs);

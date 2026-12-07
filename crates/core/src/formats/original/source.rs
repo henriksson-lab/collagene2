@@ -4,17 +4,63 @@ use collagene_model::{Error, Molecule};
 use serde::de::{Error as _, MapAccess, Visitor};
 use std::{collections::BTreeMap, fmt};
 
-pub const KIND: &str = "collagene-original-source-v1";
+pub const KIND: &str = "collagene-original-source-v2";
 pub type Files = BTreeMap<String, WorkspaceAttachment>;
-pub const RECORD_INDEX_KEY: &str = "legacy:record_index";
+pub const RECORD_INDEX_KEY: &str = "source:original:record_index";
 fn bad(message: &str) -> Error {
     Error::Format(message.into())
 }
 
-pub fn binding(molecule: &Molecule) -> Result<Option<(&str, usize)>, Error> {
-    if molecule.metadata.contains_key("legacy:original_base64") {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Format {
+    CollageneXml,
+    Xdna,
+    Geneious,
+    Benchling,
+}
+impl Format {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::CollageneXml => "collagene-xml",
+            Self::Xdna => "xdna",
+            Self::Geneious => "geneious",
+            Self::Benchling => "benchling-api-v2",
+        }
+    }
+    fn parse(value: &str) -> Result<Self, Error> {
+        match value {
+            "collagene-xml" => Ok(Self::CollageneXml),
+            "xdna" => Ok(Self::Xdna),
+            "geneious" => Ok(Self::Geneious),
+            "benchling-api-v2" => Ok(Self::Benchling),
+            _ => Err(Error::Unsupported(
+                "unsupported original source format".into(),
+            )),
+        }
+    }
+}
+#[derive(Clone, Copy, Debug)]
+pub struct Binding<'a> {
+    pub hash: &'a str,
+    pub format: Format,
+    pub record_index: usize,
+}
+pub fn binding(molecule: &Molecule) -> Result<Option<Binding<'_>>, Error> {
+    if [
+        "legacy:original_base64",
+        "legacy:format",
+        "legacy:source_blake3",
+        "legacy:record_index",
+        "source:geneious:original_base64",
+        "source:geneious:original_blake3",
+        "source:benchling:original_base64",
+        "source:benchling:original_blake3",
+    ]
+    .iter()
+    .any(|key| molecule.metadata.contains_key(*key))
+    {
         return Err(Error::Unsupported(
-            "unsupported embedded Collagene original encoding".into(),
+            "unsupported original source encoding".into(),
         ));
     }
     let fields = [super::SOURCE_HASH_KEY, super::KIND_KEY, RECORD_INDEX_KEY];
@@ -28,23 +74,58 @@ pub fn binding(molecule: &Molecule) -> Result<Option<(&str, usize)>, Error> {
         .metadata
         .get(super::SOURCE_HASH_KEY)
         .ok_or_else(|| bad("missing original source hash"))?;
-    let format = molecule
-        .metadata
-        .get(super::KIND_KEY)
-        .ok_or_else(|| bad("missing original source format"))?;
-    let index = molecule
+    let format = Format::parse(
+        molecule
+            .metadata
+            .get(super::KIND_KEY)
+            .ok_or_else(|| bad("missing original source format"))?,
+    )?;
+    let record_index = molecule
         .metadata
         .get(RECORD_INDEX_KEY)
         .and_then(|value| value.parse::<usize>().ok())
         .filter(|index| *index < super::MAX_RECORDS)
         .ok_or_else(|| bad("invalid original source record"))?;
-    if hash.len() != 64
+    if hash.len() != 64 || !hash.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(bad("invalid original source binding"));
+    }
+    Ok(Some(Binding {
+        hash,
+        format,
+        record_index,
+    }))
+}
+/// Attach only a reference. The immutable bytes belong to the import package.
+pub fn attach(
+    molecule: &mut Molecule,
+    hash: &str,
+    format: Format,
+    index: usize,
+) -> Result<(), Error> {
+    binding(molecule)?;
+    if index >= super::MAX_RECORDS
+        || hash.len() != 64
         || !hash.bytes().all(|byte| byte.is_ascii_hexdigit())
-        || !matches!(format.as_str(), "collagene-xml" | "xdna")
     {
         return Err(bad("invalid original source binding"));
     }
-    Ok(Some((hash, index)))
+    molecule
+        .metadata
+        .insert(super::KIND_KEY.into(), format.as_str().into());
+    molecule
+        .metadata
+        .insert(super::SOURCE_HASH_KEY.into(), hash.into());
+    molecule
+        .metadata
+        .insert(RECORD_INDEX_KEY.into(), index.to_string());
+    binding(molecule)?;
+    Ok(())
+}
+pub fn has_format(molecule: &Molecule, format: Format) -> bool {
+    binding(molecule)
+        .ok()
+        .flatten()
+        .is_some_and(|binding| binding.format == format)
 }
 
 pub fn package(bytes: &[u8]) -> Files {
@@ -52,7 +133,7 @@ pub fn package(bytes: &[u8]) -> Files {
         blake3::hash(bytes).to_hex().to_string(),
         WorkspaceAttachment {
             kind: KIND.into(),
-            name: "Original Collagene input".into(),
+            name: "Original sequence input".into(),
             media_type: "application/octet-stream".into(),
             bytes: bytes.to_vec(),
         },
@@ -66,8 +147,12 @@ pub fn validate(files: &Files) -> Result<(), Error> {
     let mut total = 0usize;
     for (hash, file) in files {
         total = total.checked_add(file.bytes.len()).ok_or(Error::TooLarge)?;
-        if file.kind != KIND
-            || file.media_type != "application/octet-stream"
+        if file.kind != KIND {
+            return Err(Error::Unsupported(
+                "unsupported original source package".into(),
+            ));
+        }
+        if file.media_type != "application/octet-stream"
             || file.name.len() > 1024
             || file.name.chars().any(char::is_control)
             || blake3::hash(&file.bytes).to_hex().as_str() != hash
@@ -112,17 +197,21 @@ pub fn retained_file_bytes(
 }
 
 pub fn original<'a>(molecule: &Molecule, files: &'a Files) -> Result<&'a [u8], Error> {
-    let (hash, _) =
-        binding(molecule)?.ok_or_else(|| bad("no original Collagene input retained"))?;
+    let binding = binding(molecule)?.ok_or_else(|| bad("no original input retained"))?;
+    let hash = binding.hash;
     let file = files
         .get(hash)
-        .ok_or_else(|| bad("original Collagene input is unavailable"))?;
-    if file.kind != KIND
-        || file.media_type != "application/octet-stream"
+        .ok_or_else(|| bad("original input is unavailable"))?;
+    if file.kind != KIND {
+        return Err(Error::Unsupported(
+            "unsupported original source package".into(),
+        ));
+    }
+    if file.media_type != "application/octet-stream"
         || file.bytes.len() > super::super::sequence::MAX_IMPORT_BYTES
         || blake3::hash(&file.bytes).to_hex().as_str() != hash
     {
-        return Err(bad("original Collagene source does not match its binding"));
+        return Err(bad("original source does not match its binding"));
     }
     Ok(&file.bytes)
 }
@@ -134,7 +223,8 @@ pub fn validate_references<'a>(
 ) -> Result<(), Error> {
     let mut checked = std::collections::BTreeSet::new();
     for molecule in molecules {
-        if let Some((hash, _)) = binding(molecule)? {
+        if let Some(binding) = binding(molecule)? {
+            let hash = binding.hash;
             if checked.insert(hash) {
                 original(molecule, files)?;
             }
@@ -149,7 +239,8 @@ pub fn required<'a>(
     files: &'a Files,
 ) -> Result<BTreeMap<&'a str, &'a WorkspaceAttachment>, Error> {
     let mut selected = BTreeMap::new();
-    if let Some((hash, _)) = binding(molecule)? {
+    if let Some(binding) = binding(molecule)? {
+        let hash = binding.hash;
         original(molecule, files)?;
         let (key, file) = files
             .get_key_value(hash)
@@ -208,8 +299,26 @@ pub fn deserialize<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<
 /// Inspect the actual indivisible source container for publication scope. Mutable
 /// metadata counts and human-readable warnings never authorize disclosure.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn publication_records(bytes: &[u8]) -> Result<(Vec<Molecule>, bool), Error> {
-    if super::is_xdna(bytes) {
+pub fn publication_records(format: Format, bytes: &[u8]) -> Result<(Vec<Molecule>, bool), Error> {
+    if matches!(format, Format::Benchling | Format::Geneious) {
+        let report = match format {
+            Format::Benchling => crate::formats::benchling::try_import(bytes)?,
+            Format::Geneious => crate::formats::geneious::try_import(bytes)?,
+            _ => unreachable!(),
+        }
+        .ok_or_else(|| bad("unsupported original source profile"))?;
+        let key = if format == Format::Benchling {
+            "source:benchling:unmapped_field_count"
+        } else {
+            "source:geneious:unsupported_document_records"
+        };
+        let unmapped = report
+            .molecules
+            .iter()
+            .any(|molecule| molecule.metadata.get(key).is_none_or(|value| value != "0"));
+        return Ok((report.molecules, unmapped));
+    }
+    if format == Format::Xdna {
         let report = super::import_xdna(bytes, "Original XDNA")?;
         return Ok((report.molecules, false));
     }

@@ -5,7 +5,7 @@ use collagene_model::Molecule;
 use leptos::prelude::*;
 
 pub(crate) type OpenDocument = collagene_core::documents::history::DocumentHistory;
-pub(crate) const MAX_WORKSPACE_BYTES: usize = 64 * 1024 * 1024;
+use super::admission::{MAX_WORKSPACE_BYTES, Mutation, document_bytes};
 pub(crate) fn assembly_draft_kind(kind: &str) -> bool {
     kind == crate::assembly::draft::model::ATTACHMENT_KIND
 }
@@ -90,6 +90,7 @@ impl RestoredWorkspace {
     pub(crate) fn from_frame(
         frame: &collagene_core::documents::workspace::Workspace,
     ) -> Result<RestoredWorkspace, String> {
+        super::admission::validate(frame)?;
         crate::viewer::sequence::annotation_visibility::validate_workspace(frame)?;
         let documents = OpenDocument::restore_receipts(frame).map_err(|e| e.to_string())?;
         if documents
@@ -227,25 +228,6 @@ impl RestoredWorkspace {
         })
     }
 }
-pub(crate) fn document_bytes(m: &Molecule) -> usize {
-    m.sequence.len()
-        + m.name.len()
-        + m.metadata
-            .iter()
-            .map(|(key, value)| key.len() + value.len())
-            .sum::<usize>()
-        + m.original_genbank.as_ref().map_or(0, String::len)
-        + m.features
-            .iter()
-            .map(|f| {
-                128 + f
-                    .qualifiers
-                    .iter()
-                    .map(|(k, v)| k.len() + v.as_ref().map_or(0, String::len))
-                    .sum::<usize>()
-            })
-            .sum::<usize>()
-}
 pub(crate) async fn encode_workspace(
     frame: collagene_core::documents::workspace::Workspace,
     id: u32,
@@ -306,8 +288,7 @@ pub(crate) struct WorkspaceSession {
     pub(crate) workspace_epoch: RwSignal<u64>,
     pub(crate) workspace_name: RwSignal<String>,
     pub(crate) attachments: RwSignal<Attachments>,
-    workflow_count: StoredValue<Option<Signal<usize>>>,
-    import_snapshot: StoredValue<
+    live_snapshot: StoredValue<
         Option<Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>>,
     >,
     pub(crate) imports: crate::io::imports::owner::ImportOwner,
@@ -325,8 +306,7 @@ impl WorkspaceSession {
             workspace_epoch: epoch,
             workspace_name: RwSignal::new("Collagene workspace".to_string()),
             attachments: RwSignal::new(Attachments::new()),
-            workflow_count: StoredValue::new(None),
-            import_snapshot: StoredValue::new(None),
+            live_snapshot: StoredValue::new(None),
             imports: crate::io::imports::owner::ImportOwner::new(epoch, restoring),
         }
     }
@@ -383,9 +363,6 @@ impl WorkspaceSession {
             })
             .ok_or("No active document")?;
         self.workflow_capture_document(&id, range)
-    }
-    pub(crate) fn bind_workflow_count(&self, count: Signal<usize>) {
-        self.workflow_count.set_value(Some(count));
     }
     /// Advance identity before installing any state from a replacement frame.
     pub(crate) fn begin_replacement(&self) {
@@ -450,62 +427,76 @@ impl WorkspaceSession {
         }
         Ok(frame)
     }
-    pub(crate) fn configure_imports(
+    pub(crate) fn configure_snapshot(
         &self,
         snapshot: Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>,
     ) {
-        self.import_snapshot.set_value(Some(snapshot));
+        self.live_snapshot.set_value(Some(snapshot));
+    }
+    fn mutation(&self) -> Result<Mutation, String> {
+        let snapshot = self
+            .live_snapshot
+            .get_value()
+            .ok_or("Workspace context is not ready.")?;
+        Ok(Mutation::new(snapshot.run(())?))
+    }
+    pub(crate) fn admit_attachments(&self, attachments: &Attachments) -> Result<(), String> {
+        let mut mutation = self.mutation()?;
+        self.attachments
+            .with_untracked(|before| mutation.attachments(before, attachments));
+        mutation.finish().map(|_| ())
+    }
+    pub(crate) fn staged_snapshot(
+        &self,
+        documents: &[OpenDocument],
+        active: usize,
+        attachments: &Attachments,
+    ) -> Result<collagene_core::documents::workspace::Workspace, String> {
+        let mut mutation = self.mutation()?;
+        mutation.documents(documents, active)?;
+        self.attachments
+            .with_untracked(|before| mutation.attachments(before, attachments));
+        mutation.finish()
+    }
+    pub(crate) fn admit_documents(
+        &self,
+        documents: &[OpenDocument],
+        active: usize,
+        attachments: &Attachments,
+    ) -> Result<(), String> {
+        self.staged_snapshot(documents, active, attachments)
+            .map(|_| ())
+    }
+    pub(crate) fn admit_document(&self, document: &OpenDocument) -> Result<(), String> {
+        let mut mutation = self.mutation()?;
+        mutation.replace(document)?;
+        mutation.finish().map(|_| ())
     }
     pub(crate) fn add_documents(&self, molecules: Vec<Molecule>) -> Result<(), String> {
         self.install_import(molecules, Attachments::new())
     }
     fn install_import(&self, molecules: Vec<Molecule>, sources: Attachments) -> Result<(), String> {
-        let Self {
-            documents,
-            active,
-            workspace_restoring,
-            ..
-        } = *self;
-        if workspace_restoring.get_untracked() {
+        if self.workspace_restoring.get_untracked() {
             return Err("Workspace restoration is in progress; retry after it finishes.".into());
         }
         if molecules.is_empty() {
             return Ok(());
         }
-        let first = documents.with_untracked(Vec::len);
-        let existing = documents.with_untracked(|docs| {
-            docs.iter()
-                .map(|d| document_bytes(&d.molecule))
-                .sum::<usize>()
-        });
-        let workflow_count = match self.workflow_count.get_value() {
-            Some(count) => count.get_untracked(),
-            None => collagene_core::documents::workflow_session::Session::from_attachments(
-                &self.attachments.get_untracked(),
-            )?
+        let additions = self
             .documents
-            .len(),
-        };
-        if first
-            .checked_add(molecules.len())
-            .and_then(|n| n.checked_add(workflow_count))
-            .is_none_or(|n| n > 1000)
-            || existing
-                .checked_add(molecules.iter().map(document_bytes).sum::<usize>())
-                .is_none_or(|n| n > MAX_WORKSPACE_BYTES)
-        {
-            return Err("Workspace supports at most 1,000 sequence and workflow documents and 64 MiB of sequence document data.".into());
-        }
-        let additions = documents.with_untracked(|docs| open_histories(molecules, docs))?;
-        let snapshot = self
-            .import_snapshot
-            .get_value()
-            .ok_or("Workspace import context is not ready.")?;
-        let frame = snapshot.run(())?;
-        let attachments = crate::io::imports::admission::stage(frame, &additions, sources)?;
+            .with_untracked(|docs| open_histories(molecules, docs))?;
+        let first = self.documents.with_untracked(Vec::len);
+        let mut attachments = self.attachments.get_untracked();
+        collagene_core::formats::original::source::merge(&mut attachments, sources)
+            .map_err(|error| error.to_string())?;
+        let mut mutation = self.mutation()?;
+        mutation.append(&additions)?;
+        self.attachments
+            .with_untracked(|before| mutation.attachments(before, &attachments));
+        mutation.finish()?;
         batch(|| {
-            documents.update(|docs| docs.extend(additions));
-            active.set(first);
+            self.documents.update(|docs| docs.extend(additions));
+            self.active.set(first);
             self.attachments.set(attachments);
         });
         Ok(())
@@ -601,37 +592,21 @@ impl WorkspaceSession {
             return Err("Workspace restoration is in progress; retry after it finishes.".into());
         }
         let index = active.get_untracked();
-        let (mut staged, other_bytes, event) = documents.with_untracked(|docs| {
+        let (mut staged, event) = documents.with_untracked(|docs| {
             let current = docs
                 .get(index)
                 .ok_or("The active document is unavailable.")?;
             if current.molecule.revision() != base {
                 return Err("The active document changed while the editor was open. Reopen the editor against its current revision.".to_string());
             }
-            let other_bytes = docs
-                .iter()
-                .enumerate()
-                .filter(|(i, _)| *i != index)
-                .try_fold(0usize, |bytes, (_, doc)| {
-                    bytes.checked_add(document_bytes(&doc.molecule))
-                })
-                .ok_or("Workspace size accounting exceeded its bound.")?;
-            if other_bytes > MAX_WORKSPACE_BYTES {
-                return Err("This workspace exceeds the current size limit.".to_string());
-            }
-            Ok((current.clone(), other_bytes, current.head_event().to_string()))
+            Ok((current.clone(), current.head_event().to_string()))
         })?;
         // Native history executes exactly these actions on this staged source.
         // No partially edited document or event is published on any failure.
         staged
             .commit_receipt(actions, "Edited document")
             .map_err(|e| e.to_string())?;
-        if other_bytes
-            .checked_add(document_bytes(&staged.molecule))
-            .is_none_or(|bytes| bytes > MAX_WORKSPACE_BYTES)
-        {
-            return Err("This edit exceeds the current workspace size limit.".into());
-        }
+        self.admit_document(&staged)?;
         let mut result = Ok(());
         documents.update(|docs| match docs.get(index) {
             Some(current)

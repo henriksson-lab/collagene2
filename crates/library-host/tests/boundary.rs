@@ -789,14 +789,15 @@ fn indivisible_foreign_original_requires_complete_atomic_source_batch() {
         {"apiURL":"https://example.benchling.com/api/v2/dna-sequences/seq_one","id":"seq_one","name":"Chosen","bases":"ACGTACGT","length":8,"isCircular":false,"annotations":[]},
         {"apiURL":"https://example.benchling.com/api/v2/dna-sequences/seq_two","id":"seq_two","name":"Private other","bases":"TTTTAAAA","length":8,"isCircular":false,"annotations":[]}
     ]});
-    let molecules =
-        collagene_core::formats::benchling::import_api_v2(&serde_json::to_vec(&source).unwrap())
-            .unwrap()
-            .molecules;
-    let documents = molecules
+    let original = serde_json::to_vec(&source).unwrap();
+    let report = collagene_core::formats::benchling::import_api_v2(&original).unwrap();
+    assert_eq!(report.sources.len(), 1);
+    let documents = report
+        .molecules
         .iter()
         .map(|molecule| {
-            let bytes = protocol::save_document(molecule).unwrap();
+            let bytes =
+                protocol::document::NativeDocument::save(molecule, &report.sources).unwrap();
             wire::TreeDocument {
                 path: wire::Rows::new(vec![]).unwrap(),
                 name: wire::Name::new(&molecule.name).unwrap(),
@@ -841,6 +842,27 @@ fn indivisible_foreign_original_requires_complete_atomic_source_batch() {
         panic!("expected complete source import")
     };
     assert_eq!(imported.documents.len(), 2);
+    for document in imported.documents.iter() {
+        let opened = success(call(
+            &mut db,
+            &access,
+            wire::Request::OpenDocument {
+                id: document.id.clone(),
+                revision: None,
+            },
+            None,
+        ));
+        let wire::Success::Opened { payload, .. } = opened else {
+            panic!("expected opened source-bound native document")
+        };
+        let native = protocol::document::NativeDocument::load(payload.bytes.as_slice()).unwrap();
+        assert_eq!(native.sources.len(), 1);
+        assert_eq!(
+            collagene_core::formats::benchling::original_bytes(&native.molecule, &native.sources)
+                .unwrap(),
+            original
+        );
+    }
 }
 
 #[test]

@@ -224,11 +224,7 @@ impl Controller {
                 id: proposed,
                 workflow: data.clone(),
             });
-        state.encode()?;
-        if let Some(context) = self.context.get_value() {
-            let frame = context.snapshot.run(())?;
-            state.validate_workspace(&frame)?;
-        }
+        self.admit_state(&state, None)?;
         let id = self.next_id.get_value();
         self.next_id
             .set_value(id.checked_add(1).ok_or("Workflow identity limit reached")?);
@@ -261,6 +257,51 @@ impl Controller {
             self.destination.set(Some(id));
         }
         Ok(id)
+    }
+    fn admit_state(
+        self,
+        state: &collagene_core::documents::workflow_session::Session,
+        document: Option<&crate::workspace::session::OpenDocument>,
+    ) -> Result<(), String> {
+        let context = self.context.get_value().ok_or("Workspace is not ready")?;
+        let mut mutation = crate::workspace::admission::Mutation::new(context.snapshot.run(())?);
+        if let Some(document) = document {
+            mutation.replace(document)?;
+        }
+        mutation.workflows(state)?;
+        mutation.finish().map(|_| ())
+    }
+    fn proposed_workflow(
+        self,
+        workflow: &Workflow,
+        existing: Option<u64>,
+    ) -> Result<collagene_core::documents::workflow_session::Session, String> {
+        let mut state = self.snapshot();
+        match existing {
+            Some(id) => {
+                state
+                    .documents
+                    .iter_mut()
+                    .find(|document| document.id == id)
+                    .ok_or("Workflow is unavailable")?
+                    .workflow = workflow.clone();
+            }
+            None => state
+                .documents
+                .push(collagene_core::documents::workflow_session::Document {
+                    id: self.next_id.get_value(),
+                    workflow: workflow.clone(),
+                }),
+        }
+        Ok(state)
+    }
+    pub(crate) fn admit_document_workflow(
+        self,
+        document: &crate::workspace::session::OpenDocument,
+        workflow: &Workflow,
+        existing: Option<u64>,
+    ) -> Result<(), String> {
+        self.admit_state(&self.proposed_workflow(workflow, existing)?, Some(document))
     }
     pub fn create(self) -> Result<u64, String> {
         self.insert(
@@ -792,6 +833,8 @@ impl Handle {
         self.controller
             .budget
             .with_value(|budget| budget.allows(self.id, bytes, navigation))?;
+        let state = self.controller.proposed_workflow(workflow, Some(self.id))?;
+        self.controller.admit_state(&state, None)?;
         Ok(bytes)
     }
     pub fn edit(

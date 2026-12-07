@@ -1,14 +1,12 @@
-use collagene_core::documents::transfer;
-
 use leptos::prelude::*;
 
 use crate::workspace::session::WorkspaceSession;
 
-use crate::workspace::session::MAX_WORKSPACE_BYTES;
+use crate::workspace::admission::MAX_WORKSPACE_BYTES;
 
 use crate::workspace::session::current_event_binding;
 
-use crate::workspace::session::document_bytes;
+use crate::workspace::admission::document_bytes;
 
 use crate::viewer::sequence::selection::ViewerSelection;
 use crate::workspace::shell_state::ShellState;
@@ -70,7 +68,7 @@ impl AnnotationController {
                         hidden,
                     },
                 )?;
-                frame.validate_receipt().map_err(|e| e.to_string())?;
+                crate::workspace::admission::validate(&frame)?;
                 crate::viewer::sequence::annotation_visibility::validate_workspace(&frame)?;
                 attachments.set(frame.attachments);
                 Ok(())
@@ -79,15 +77,13 @@ impl AnnotationController {
     }
     pub(crate) fn apply_annotation_batch(
         &self,
-        candidate: RwSignal<Option<transfer::Candidate>>,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
     ) -> Callback<collagene_core::sequence::annotations::batch::Request, Result<(), String>> {
         let session = self.session;
         let WorkspaceSession {
             documents,
             active,
             workspace_restoring,
-            workspace_name,
+
             attachments,
             ..
         } = self.session;
@@ -119,14 +115,7 @@ impl AnnotationController {
             {
                 return Err("This edit exceeds the current workspace size limit.".into());
             }
-            let mut frame = WorkspaceSession::snapshot(
-                &staged_docs,
-                index,
-                candidate.get_untracked().as_ref(),
-                &stored_candidates.get_untracked(),
-                &attachments.get_untracked(),
-                &workspace_name.get_untracked(),
-            )?;
+            let mut frame = session.staged_snapshot(&staged_docs, index, &attachments.get_untracked())?;
             frame.attachments = crate::viewer::sequence::annotation_visibility::store(
                 &frame.attachments,
                 crate::viewer::sequence::annotation_visibility::Record {
@@ -136,7 +125,7 @@ impl AnnotationController {
                     hidden,
                 },
             )?;
-            frame.validate_receipt().map_err(|e| e.to_string())?;
+            crate::workspace::admission::validate(&frame)?;
             crate::viewer::sequence::annotation_visibility::validate_workspace(&frame)?;
             batch(|| {
                 documents.set(staged_docs);

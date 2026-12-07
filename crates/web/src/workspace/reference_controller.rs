@@ -1,15 +1,14 @@
-use collagene_core::documents::transfer;
 use collagene_core::documents::workspace;
 
 use leptos::prelude::*;
 
 use crate::workspace::session::WorkspaceSession;
 
-use crate::workspace::session::MAX_WORKSPACE_BYTES;
+use crate::workspace::admission::MAX_WORKSPACE_BYTES;
 
 use crate::workspace::session::current_event_binding;
 
-use crate::workspace::session::document_bytes;
+use crate::workspace::admission::document_bytes;
 
 use crate::viewer::sequence::selection::ViewerSelection;
 use crate::workspace::shell_state::ShellState;
@@ -145,7 +144,6 @@ impl ReferenceController {
     }
     pub(crate) fn apply_reference_paste(
         &self,
-        candidate: RwSignal<Option<transfer::Candidate>>,
         pending_reference_paste: RwSignal<
             Option<crate::workspace::reference_transfer_view::PasteOpen>,
         >,
@@ -153,13 +151,12 @@ impl ReferenceController {
             crate::workspace::reference_transfer_view::PasteOpen,
             Result<(), String>,
         >,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
     ) -> Callback<crate::workspace::reference_transfer_view::Apply, Result<(), String>> {
         let session = self.session;
         let WorkspaceSession {
             documents,
             active,
-            workspace_name,
+
             attachments,
             ..
         } = self.session;
@@ -255,16 +252,10 @@ impl ReferenceController {
                         bytes: receipt,
                     },
                 );
-                WorkspaceSession::snapshot(
-                    &staged_docs,
-                    index,
-                    candidate.get_untracked().as_ref(),
-                    &stored_candidates.get_untracked(),
-                    &assets,
-                    &workspace_name.get_untracked(),
-                )?
-                .validate_receipt()
-                .map_err(|e| e.to_string())?;
+                session
+                    .staged_snapshot(&staged_docs, index, &assets)?
+                    .validate_receipt()
+                    .map_err(|e| e.to_string())?;
                 batch(|| {
                     documents.set(staged_docs);
                     attachments.set(assets);

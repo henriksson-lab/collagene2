@@ -253,7 +253,7 @@ mod tests {
             on_trace: None,
             next_call: AtomicU64::new(0),
             secrets: vec![],
-            validity: None,
+            validity: crate::validity::Validity::default(),
         };
         let history = vec![json!({"role":"system","content":"inspect"})];
         let tools =

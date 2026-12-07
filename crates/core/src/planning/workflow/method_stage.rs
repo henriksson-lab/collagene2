@@ -153,7 +153,8 @@ impl Request {
         };
         use std::collections::BTreeMap;
         let request_fingerprint = self.revision()?;
-        self.parent.validate()?;
+        let parent_sources = NativeSources::frozen(&self.parent);
+        self.parent.validate_with_sources(&parent_sources)?;
         if self
             .parent
             .plan
@@ -165,9 +166,24 @@ impl Request {
                 "Convert the checked TOPO step to a projection before adding another stage.".into(),
             );
         }
-        let parent_sources = NativeSources::frozen(&self.parent);
+        let referenced = match &self.task {
+            Task::Prepare { sources } => sources.iter().collect::<Vec<_>>(),
+            Task::Preview { draft } | Task::Append { draft, .. } => draft
+                .bindings
+                .iter()
+                .map(|binding| &binding.source)
+                .collect(),
+        };
+        let end = referenced
+            .into_iter()
+            .filter_map(|source| match source {
+                Source::Step(index) => Some(index + 1),
+                Source::Input(_) => None,
+            })
+            .max()
+            .unwrap_or(0);
         let prefix_replay =
-            super::native_sources::PrefixReplay::new(&self.parent, self.parent.plan.steps.len())?;
+            super::native_sources::PrefixReplay::with_sources(&self.parent, end, &parent_sources)?;
         let actual = |source: &Source| -> Result<PreparedInput, String> {
             match source {
                 Source::Input(id) => parent_sources.input(id),
@@ -661,6 +677,66 @@ mod tests {
         }];
         builder.circular = false;
         draft
+    }
+
+    #[test]
+    fn preparing_original_inputs_does_not_execute_the_parent_graph() {
+        let parent = parent();
+        crate::verification::engine::take_evaluation_count();
+        super::super::native_sources::take_prefix_step_count();
+        let request = Request {
+            parent: parent.clone(),
+            task: Task::Prepare {
+                sources: vec![Source::Input("component-1".into())],
+            },
+        };
+        let report = request.execute().unwrap();
+        report.validate_for(&request).unwrap();
+        let Outcome::Prepared(draft) = report.outcome else {
+            panic!("Prepared input")
+        };
+        assert_eq!(
+            draft.workflow.plan.inputs[0].revision,
+            parent.plan.inputs[0].revision
+        );
+        assert_eq!(crate::verification::engine::take_evaluation_count(), 0);
+        assert_eq!(super::super::native_sources::take_prefix_step_count(), 0);
+    }
+
+    #[test]
+    fn preparing_an_early_intermediate_omits_later_unrelated_steps() {
+        let mut parent = parent();
+        parent
+            .plan
+            .steps
+            .push(crate::planning::plan::Operation::TreatEnds {
+                template: Source::Step(0),
+                treatment: crate::chemistry::EndTreatment::Phosphorylate,
+            });
+        crate::verification::engine::take_evaluation_count();
+        super::super::native_sources::take_prefix_step_count();
+        let request = Request {
+            parent: parent.clone(),
+            task: Task::Prepare {
+                sources: vec![Source::Step(0)],
+            },
+        };
+        let report = request.execute().unwrap();
+        report.validate_for(&request).unwrap();
+        let Outcome::Prepared(draft) = report.outcome else {
+            panic!("Prepared intermediate")
+        };
+        assert_eq!(draft.bindings[0].source, Source::Step(0));
+        assert_eq!(
+            draft.workflow.plan.inputs[0].molecule.sequence,
+            parent.plan.inputs[0].molecule.sequence
+        );
+        assert_eq!(crate::verification::engine::take_evaluation_count(), 1);
+        assert_eq!(
+            super::super::native_sources::take_prefix_step_count(),
+            1,
+            "Only the requested producer's actual prefix may be reconstructed"
+        );
     }
     #[test]
     fn a_stage_uses_the_actual_prior_producer_without_copying_it_into_an_input() {

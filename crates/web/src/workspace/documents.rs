@@ -1,12 +1,10 @@
-use collagene_core::documents::transfer;
-
 use leptos::prelude::*;
 
 use crate::workspace::session::WorkspaceSession;
 
-use crate::workspace::session::MAX_WORKSPACE_BYTES;
+use crate::workspace::admission::MAX_WORKSPACE_BYTES;
 
-use crate::workspace::session::document_bytes;
+use crate::workspace::admission::document_bytes;
 
 use crate::viewer::sequence::selection::ViewerSelection;
 use crate::workspace::shell_state::ShellState;
@@ -72,17 +70,13 @@ impl DocumentController {
             });
         })
     }
-    pub(crate) fn fork_revision(
-        &self,
-        candidate: RwSignal<Option<transfer::Candidate>>,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
-    ) -> Callback<String, Result<(), String>> {
+    pub(crate) fn fork_revision(&self) -> Callback<String, Result<(), String>> {
         let session = self.session;
         let WorkspaceSession {
             documents,
             active,
             workspace_restoring,
-            workspace_name,
+
             attachments,
             ..
         } = self.session;
@@ -122,14 +116,7 @@ impl DocumentController {
             };
             let fork = source.fork_event(&event, id).map_err(|e| e.to_string())?;
             docs.push(fork);
-            let frame = WorkspaceSession::snapshot(
-                &docs,
-                first,
-                candidate.get_untracked().as_ref(),
-                &stored_candidates.get_untracked(),
-                &attachments.get_untracked(),
-                &workspace_name.get_untracked(),
-            )?;
+            let frame = session.staged_snapshot(&docs, first, &attachments.get_untracked())?;
             frame.validate_receipt().map_err(|e| e.to_string())?;
             batch(|| {
                 documents.set(docs);

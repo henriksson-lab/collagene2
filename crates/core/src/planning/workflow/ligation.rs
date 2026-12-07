@@ -104,6 +104,7 @@ impl Settings {
         let invalid = self
             .validate()
             .and_then(|()| workflow.validate_structure())
+            .and_then(|()| sources.admit_captures())
             .err();
         workflow
             .components
@@ -117,7 +118,7 @@ impl Settings {
                         .find(|entry| entry.component == component.id)
                         .and_then(|entry| entry.preparation.annealing_settings(&component.id))
                     {
-                        return match settings.choices(workflow) {
+                        return match settings.choices_with_sources(workflow, sources) {
                             Ok(pairings) => ComponentChoices {
                                 component: component.id.clone(),
                                 choices: vec![],
@@ -434,6 +435,7 @@ impl Settings {
         workflow: &Workflow,
         sources: &NativeSources<'_>,
     ) -> Result<Vec<crate::planning::plan::Operation>, String> {
+        sources.admit_captures()?;
         use super::Placement;
         use crate::{chemistry, planning::plan::Operation};
 
@@ -615,7 +617,8 @@ impl Settings {
                 let settings = preparation
                     .annealing_settings(component)
                     .ok_or("Choose an annealing preparation.")?;
-                let (operation, material) = settings.compile_preparation(workflow, component)?;
+                let (operation, material) =
+                    settings.compile_preparation_with_sources(workflow, component, sources)?;
                 (
                     emit(steps, operation)?,
                     material,

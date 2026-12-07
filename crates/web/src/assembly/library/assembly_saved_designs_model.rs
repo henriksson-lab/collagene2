@@ -431,7 +431,7 @@ fn entries(frame: &Workspace) -> Result<Vec<(Entry, Saved)>, String> {
     Ok(result)
 }
 pub(crate) fn list(frame: &Workspace) -> Result<Vec<Entry>, String> {
-    frame.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&frame)?;
     Ok(entries(frame)?
         .into_iter()
         .map(|(entry, _)| entry)
@@ -440,7 +440,7 @@ pub(crate) fn list(frame: &Workspace) -> Result<Vec<Entry>, String> {
 /// Keep normal listing strict while allowing an explicitly selected unreadable
 /// named-design attachment to be removed without blocking the rest of the list.
 pub(crate) fn malformed(frame: &Workspace) -> Result<Vec<MalformedEntry>, String> {
-    frame.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&frame)?;
     Ok(frame
         .attachments
         .iter()
@@ -457,7 +457,7 @@ pub(crate) fn malformed(frame: &Workspace) -> Result<Vec<MalformedEntry>, String
 /// Remove only the exact current invalid named-design bytes. Valid designs use
 /// the normal ID-bound delete path; unrelated attachments can never be selected.
 pub(crate) fn discard_malformed(frame: &Workspace, hash: &str) -> Result<Workspace, String> {
-    frame.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&frame)?;
     let asset = frame
         .attachments
         .get(hash)
@@ -469,7 +469,7 @@ pub(crate) fn discard_malformed(frame: &Workspace, hash: &str) -> Result<Workspa
     }
     let mut next = frame.clone();
     next.attachments.remove(hash);
-    next.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&next)?;
     Ok(next)
 }
 /// Save a new named snapshot. This never replaces the active draft or an
@@ -479,7 +479,7 @@ pub(crate) fn save(
     display_name: &str,
     draft: &Draft,
 ) -> Result<(Workspace, Entry), String> {
-    frame.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&frame)?;
     draft.validate()?;
     for pin in crate::assembly::draft::assembly_standard_model::declared_events(draft) {
         collagene_core::planning::combinatorial::resolve_event(frame, pin)
@@ -557,7 +557,7 @@ pub(crate) fn save(
             bytes,
         },
     );
-    next.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&next)?;
     Ok((next, entry))
 }
 struct Count {
@@ -613,7 +613,7 @@ fn hydration_preflight(resolver: &Resolver<'_>, draft: &Value) -> Result<(), Str
 /// Hydrate editable state only. Source events must remain available exactly;
 /// selecting this snapshot never installs a candidate or restores a positive check.
 pub(crate) fn load(frame: &Workspace, id: &str) -> Result<Draft, String> {
-    frame.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&frame)?;
     let (_, mut saved) = entries(frame)?
         .into_iter()
         .find(|(entry, _)| entry.id == id)
@@ -650,7 +650,7 @@ pub(crate) fn load(frame: &Workspace, id: &str) -> Result<Draft, String> {
     Ok(draft)
 }
 pub(crate) fn rename(frame: &Workspace, id: &str, new_name: &str) -> Result<Workspace, String> {
-    frame.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&frame)?;
     let name = name(new_name)?;
     let existing = entries(frame)?;
     if existing
@@ -683,18 +683,18 @@ pub(crate) fn rename(frame: &Workspace, id: &str, new_name: &str) -> Result<Work
             bytes,
         },
     );
-    next.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&next)?;
     Ok(next)
 }
 pub(crate) fn delete(frame: &Workspace, id: &str) -> Result<Workspace, String> {
-    frame.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&frame)?;
     let (entry, _) = entries(frame)?
         .into_iter()
         .find(|(entry, _)| entry.id == id)
         .ok_or_else(|| fail("the named design is unavailable."))?;
     let mut next = frame.clone();
     next.attachments.remove(&entry.attachment_hash);
-    next.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&next)?;
     Ok(next)
 }
 

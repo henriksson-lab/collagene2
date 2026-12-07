@@ -76,8 +76,8 @@ fn original_serializer_schema_preserves_notes_names_features_and_primers() {
     );
     assert_eq!(report.molecules[0].name, report.molecules[1].name);
     assert_ne!(
-        report.molecules[0].metadata["legacy:record_index"],
-        report.molecules[1].metadata["legacy:record_index"]
+        report.molecules[0].metadata[collagene_core::formats::original::source::RECORD_INDEX_KEY],
+        report.molecules[1].metadata[collagene_core::formats::original::source::RECORD_INDEX_KEY]
     );
 }
 #[test]

@@ -118,6 +118,7 @@ fn consumers(workflow: &Workflow, index: usize) -> Vec<usize> {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn execute(request: &Request) -> Result<Report, String> {
     let workflow = request.apply()?;
+    super::native_sources::NativeSources::frozen(&workflow).admit_captures()?;
     workflow.validate_manual_target()?;
     let mut plan = workflow.plan.clone();
     let evaluation = if workflow.builder_enabled() {

@@ -1,67 +1,29 @@
-//! Publication bounds for indivisible original foreign source containers.
-//! Exact originals remain private until every imported source record is in the
-//! actual publication batch. Source metadata counts never authorize disclosure.
+//! Publication bounds for indivisible original source containers.
+//! Exact originals remain private until their actual record roster is admitted.
 use crate::Error;
-use collagene_core::formats::{benchling, geneious, original};
+use collagene_core::formats::original::source::{self, Format};
 use collagene_model::Molecule;
 use std::collections::{BTreeMap, BTreeSet};
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Format {
-    Geneious,
-    Benchling,
-}
-impl Format {
-    fn original_key(self) -> &'static str {
-        match self {
-            Self::Geneious => geneious::ORIGINAL_BASE64_KEY,
-            Self::Benchling => benchling::ORIGINAL_BASE64_KEY,
-        }
-    }
-    fn hash_key(self) -> &'static str {
-        match self {
-            Self::Geneious => "source:geneious:original_blake3",
-            Self::Benchling => "source:benchling:original_blake3",
-        }
-    }
-    fn read(self, molecule: &Molecule) -> Result<Vec<u8>, Error> {
-        Ok(match self {
-            Self::Geneious => geneious::original_geneious_bytes(molecule)?,
-            Self::Benchling => benchling::original_bytes(molecule)?,
-        })
-    }
-    fn import(self, bytes: &[u8]) -> Result<Vec<Molecule>, Error> {
-        let report = match self {
-            Self::Geneious => geneious::try_import(bytes)?,
-            Self::Benchling => benchling::try_import(bytes)?,
-        }
-        .ok_or(Error::OriginalSource("unsupported original source profile"))?;
-        Ok(report.molecules)
-    }
-}
-
-/// Derived from actual selected payloads and their retained source files, never
-/// a request-supplied record count. This value has no serialized form.
+/// Derived from actual selected payloads and retained files, never metadata counts.
+/// This owner is ephemeral and carries no serialized verification authority.
 pub struct PublicationSources {
     revisions: BTreeSet<String>,
-    originals: BTreeMap<(Format, String), blake3::Hash>,
-    collagene: BTreeSet<String>,
+    originals: BTreeSet<(Format, String)>,
 }
 impl PublicationSources {
     pub fn from_records<'a>(
-        records: impl IntoIterator<Item = (&'a Molecule, &'a original::source::Files)>,
+        records: impl IntoIterator<Item = (&'a Molecule, &'a source::Files)>,
     ) -> Result<Self, Error> {
         Self::from_selected(records, false)
     }
-    /// A complete file import is explicitly reviewed as an indivisible original
-    /// source. Ordinary selected-document Save must use `from_records`.
     pub fn from_reviewed_source_batch<'a>(
-        records: impl IntoIterator<Item = (&'a Molecule, &'a original::source::Files)>,
+        records: impl IntoIterator<Item = (&'a Molecule, &'a source::Files)>,
     ) -> Result<Self, Error> {
         Self::from_selected(records, true)
     }
     fn from_selected<'a>(
-        records: impl IntoIterator<Item = (&'a Molecule, &'a original::source::Files)>,
+        records: impl IntoIterator<Item = (&'a Molecule, &'a source::Files)>,
         reviewed_whole_source: bool,
     ) -> Result<Self, Error> {
         let mut collected = Vec::new();
@@ -76,79 +38,22 @@ impl PublicationSources {
                 .iter()
                 .map(|(molecule, _)| molecule.revision())
                 .collect(),
-            originals: BTreeMap::new(),
-            collagene: BTreeSet::new(),
+            originals: BTreeSet::new(),
         };
-        let mut inline = BTreeMap::<(Format, &str), &Molecule>::new();
-        let mut packages = BTreeMap::<&str, &[u8]>::new();
+        let mut packages = BTreeMap::new();
         for (molecule, files) in &collected {
-            for format in [Format::Geneious, Format::Benchling] {
-                let Some(encoded) = molecule.metadata.get(format.original_key()) else {
-                    continue;
-                };
-                let hash = molecule
-                    .metadata
-                    .get(format.hash_key())
-                    .ok_or(Error::OriginalSource("original source checksum is missing"))?;
-                if let Some(previous) = inline.insert((format, hash), molecule) {
-                    if previous.metadata.get(format.original_key()) != Some(encoded) {
-                        return Err(Error::OriginalSource("conflicting original source bytes"));
-                    }
-                }
-            }
-            if let Some((hash, _)) = original::source::binding(molecule)? {
-                // A scientific-only workflow can refer to an original without
-                // including its bytes. There is no container disclosure to admit.
-                if files.contains_key(hash) {
-                    packages.insert(hash, original::source::original(molecule, files)?);
+            if let Some(binding) = source::binding(molecule)? {
+                // A reference without bytes grants scientific access, not raw-file access.
+                if files.contains_key(binding.hash) {
+                    packages.insert(
+                        (binding.format, binding.hash),
+                        source::original(molecule, files)?,
+                    );
                 }
             }
         }
-        for ((format, _), molecule) in inline {
-            let records = format.import(&format.read(molecule)?)?;
-            if records.is_empty() {
-                return Err(Error::OriginalSource(
-                    "original source has no admitted records",
-                ));
-            }
-            let multiple_records = records.len() > 1;
-            for record in records {
-                let unmapped_key = match format {
-                    Format::Geneious => "source:geneious:unsupported_document_records",
-                    Format::Benchling => "source:benchling:unmapped_field_count",
-                };
-                if !reviewed_whole_source
-                    && record
-                        .metadata
-                        .get(unmapped_key)
-                        .is_none_or(|count| count != "0")
-                {
-                    return Err(Error::OriginalSource(
-                        "the original source includes unmapped foreign objects; publish the complete reviewed source",
-                    ));
-                }
-                if multiple_records && !scope.revisions.contains(&record.revision()) {
-                    return Err(Error::OriginalSource(
-                        "the original source includes records outside this publication; publish the complete reviewed source together",
-                    ));
-                }
-            }
-            let encoded = molecule
-                .metadata
-                .get(format.original_key())
-                .ok_or(Error::OriginalSource("original source disappeared"))?;
-            let hash = molecule
-                .metadata
-                .get(format.hash_key())
-                .ok_or(Error::OriginalSource(
-                    "original source checksum disappeared",
-                ))?;
-            scope
-                .originals
-                .insert((format, hash.clone()), blake3::hash(encoded.as_bytes()));
-        }
-        for (hash, bytes) in packages {
-            let (records, unmapped) = original::source::publication_records(bytes)?;
+        for ((format, hash), bytes) in packages {
+            let (records, unmapped) = source::publication_records(format, bytes)?;
             if records.is_empty() {
                 return Err(Error::OriginalSource(
                     "original source has no admitted records",
@@ -168,14 +73,24 @@ impl PublicationSources {
                     "the original source includes records outside this publication; publish the complete reviewed source together",
                 ));
             }
-            scope.collagene.insert(hash.to_owned());
+            for (molecule, _) in &collected {
+                if source::binding(molecule)?.is_some_and(|binding| {
+                    binding.hash == hash
+                        && binding.format == format
+                        && binding.record_index >= records.len()
+                }) {
+                    return Err(Error::OriginalSource(
+                        "original source record is unavailable",
+                    ));
+                }
+            }
+            scope.originals.insert((format, hash.to_owned()));
         }
         Ok(scope)
     }
-    /// Check selected native payloads against the independently admitted batch.
     pub fn validate<'a>(
         &self,
-        records: impl IntoIterator<Item = (&'a Molecule, &'a original::source::Files)>,
+        records: impl IntoIterator<Item = (&'a Molecule, &'a source::Files)>,
     ) -> Result<(), Error> {
         for (molecule, files) in records {
             if !self.revisions.contains(&molecule.revision()) {
@@ -183,26 +98,13 @@ impl PublicationSources {
                     "native record is outside the publication batch",
                 ));
             }
-            for format in [Format::Geneious, Format::Benchling] {
-                let Some(encoded) = molecule.metadata.get(format.original_key()) else {
-                    continue;
-                };
-                let hash = molecule
-                    .metadata
-                    .get(format.hash_key())
-                    .ok_or(Error::OriginalSource("original source checksum is missing"))?;
-                if self.originals.get(&(format, hash.clone()))
-                    != Some(&blake3::hash(encoded.as_bytes()))
-                {
-                    return Err(Error::OriginalSource(
-                        "original source is outside the reviewed publication batch",
-                    ));
-                }
-            }
-            if let Some((hash, _)) = original::source::binding(molecule)? {
-                if files.contains_key(hash) {
-                    original::source::original(molecule, files)?;
-                    if !self.collagene.contains(hash) {
+            if let Some(binding) = source::binding(molecule)? {
+                if files.contains_key(binding.hash) {
+                    source::original(molecule, files)?;
+                    if !self
+                        .originals
+                        .contains(&(binding.format, binding.hash.to_owned()))
+                    {
                         return Err(Error::OriginalSource(
                             "original source is outside the reviewed publication batch",
                         ));
@@ -213,7 +115,6 @@ impl PublicationSources {
         Ok(())
     }
 }
-
 pub(crate) fn required_assets(
     workspace: &collagene_core::documents::workspace::Workspace,
     revisions: &BTreeSet<String>,
@@ -224,9 +125,9 @@ pub(crate) fn required_assets(
             .revisions
             .get(revision)
             .ok_or(Error::Unresolved("original source revision"))?;
-        if let Some((hash, _)) = original::source::binding(molecule)? {
-            if required.insert(hash.to_owned()) {
-                original::source::original(molecule, &workspace.attachments)?;
+        if let Some(binding) = source::binding(molecule)? {
+            if required.insert(binding.hash.to_owned()) {
+                source::original(molecule, &workspace.attachments)?;
             }
         }
     }
@@ -240,22 +141,28 @@ mod tests {
         Selection, project_document_closure, project_document_closures,
         project_private_document_closure,
     };
-    use collagene_core::documents::workspace::Workspace;
+    use collagene_core::{
+        documents::workspace::Workspace,
+        formats::{benchling, geneious, original},
+    };
     use serde_json::json;
 
     static NO_SOURCES: original::source::Files = BTreeMap::new();
-    fn inline_records<'a>(
+    fn source_records<'a>(
         molecules: impl IntoIterator<Item = &'a Molecule>,
+        files: &'a original::source::Files,
     ) -> impl Iterator<Item = (&'a Molecule, &'a original::source::Files)> {
-        let files: &'a original::source::Files = &NO_SOURCES;
         molecules.into_iter().map(move |molecule| (molecule, files))
     }
 
     fn fixture() -> (Vec<u8>, Workspace, Vec<Selection>) {
         let record = |id, name, bases| json!({"apiURL":format!("https://example.benchling.com/api/v2/dna-sequences/{id}"),"id":id,"name":name,"bases":bases,"length":8,"isCircular":false,"annotations":[]});
         let bytes=serde_json::to_vec(&json!({"dnaSequences":[record("seq_one","Chosen","ACGTACGT"),record("seq_two","PRIVATE-UNSELECTED","TTTTAAAA")]})).unwrap();
-        let molecules = benchling::import_api_v2(&bytes).unwrap().molecules;
-        let workspace = Workspace::from_documents("Imported response", molecules, 0).unwrap();
+        let report = benchling::import_api_v2(&bytes).unwrap();
+        assert_eq!(report.sources.len(), 1);
+        let mut workspace =
+            Workspace::from_documents("Imported response", report.molecules, 0).unwrap();
+        workspace.attachments = report.sources;
         let selections = workspace
             .documents
             .iter()
@@ -277,9 +184,14 @@ mod tests {
         ));
         let private = project_private_document_closure(&workspace, &selections[0]).unwrap();
         let selected = &private.workspace.revisions[&selections[0].revision];
-        assert_eq!(benchling::original_bytes(selected).unwrap(), bytes);
+        assert_eq!(
+            benchling::original_bytes(selected, &private.workspace.attachments).unwrap(),
+            bytes
+        );
         assert_eq!(workspace.revisions, before);
         assert!(project_document_closures(&workspace, &selections[..1]).is_err());
+        PublicationSources::from_records([(selected, &NO_SOURCES)]).unwrap();
+        assert!(benchling::original_bytes(selected, &NO_SOURCES).is_err());
     }
     #[test]
     fn complete_reviewed_source_batch_preserves_separate_native_documents_and_exact_originals() {
@@ -289,7 +201,10 @@ mod tests {
         for (projection, selection) in projected.iter().zip(&selections) {
             assert_eq!(projection.workspace.documents.len(), 1);
             let molecule = &projection.workspace.revisions[&selection.revision];
-            assert_eq!(benchling::original_bytes(molecule).unwrap(), bytes);
+            assert_eq!(
+                benchling::original_bytes(molecule, &projection.workspace.attachments).unwrap(),
+                bytes
+            );
             assert!(project_document_closure(&projection.workspace, selection).is_err());
             crate::project_document_closure_for_read(&projection.workspace, selection).unwrap();
         }
@@ -311,7 +226,18 @@ mod tests {
     #[test]
     fn geneious_occurrence_scope_ignores_forged_counts_and_keeps_source_only_objects_reviewed() {
         let bytes = include_bytes!("../../../fixtures/geneious-publication-scope.geneious");
-        let molecules = geneious::try_import(bytes).unwrap().unwrap().molecules;
+        let report = geneious::try_import(bytes).unwrap().unwrap();
+        assert_eq!(report.sources.len(), 1);
+        let molecules = report.molecules;
+        let files = report.sources;
+        for molecule in &molecules {
+            assert_eq!(
+                geneious::original_geneious_bytes(molecule, &files)
+                    .unwrap()
+                    .as_slice(),
+                bytes.as_slice()
+            );
+        }
         assert_eq!(molecules.len(), 2);
         assert_ne!(
             molecules[0].revision(),
@@ -319,17 +245,24 @@ mod tests {
             "Separate foreign occurrences must not collapse because sequence/name agree."
         );
         assert!(
-            PublicationSources::from_records(inline_records(molecules.iter())).is_err(),
+            PublicationSources::from_records(source_records(molecules.iter(), &files)).is_err(),
             "Unsupported source-only records require whole-source review."
         );
         assert!(
-            PublicationSources::from_reviewed_source_batch(inline_records(molecules[..1].iter()))
-                .is_err()
+            PublicationSources::from_reviewed_source_batch(source_records(
+                molecules[..1].iter(),
+                &files
+            ))
+            .is_err()
         );
-        let scope =
-            PublicationSources::from_reviewed_source_batch(inline_records(molecules.iter()))
-                .unwrap();
-        scope.validate(inline_records(molecules.iter())).unwrap();
+        let scope = PublicationSources::from_reviewed_source_batch(source_records(
+            molecules.iter(),
+            &files,
+        ))
+        .unwrap();
+        scope
+            .validate(source_records(molecules.iter(), &files))
+            .unwrap();
         let mut forged = molecules;
         for molecule in &mut forged {
             molecule
@@ -337,7 +270,8 @@ mod tests {
                 .insert("source:geneious:sequence_record_count".into(), "1".into());
         }
         assert!(
-            PublicationSources::from_reviewed_source_batch(inline_records(forged.iter())).is_err()
+            PublicationSources::from_reviewed_source_batch(source_records(forged.iter(), &files))
+                .is_err()
         );
     }
     #[test]
@@ -346,19 +280,24 @@ mod tests {
         let mut source: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         source["dnaSequences"].as_array_mut().unwrap().truncate(1);
         let original = serde_json::to_vec(&source).unwrap();
-        let molecule = benchling::import_api_v2(&original)
-            .unwrap()
-            .molecules
-            .remove(0);
+        let mut report = benchling::import_api_v2(&original).unwrap();
+        let molecule = report.molecules.remove(0);
+        let files = report.sources;
         let edited = molecule.replace(0, 1, "T").unwrap();
-        PublicationSources::from_records(inline_records([&edited])).unwrap();
-        assert_eq!(benchling::original_bytes(&edited).unwrap(), original);
+        PublicationSources::from_records(source_records([&edited], &files)).unwrap();
+        assert_eq!(
+            benchling::original_bytes(&edited, &files).unwrap(),
+            original
+        );
         source["foreignProject"] = json!({"privateDocument":"UNSELECTED"});
-        let molecules = benchling::import_api_v2(&serde_json::to_vec(&source).unwrap())
-            .unwrap()
-            .molecules;
-        assert!(PublicationSources::from_records(inline_records(molecules.iter())).is_err());
-        PublicationSources::from_reviewed_source_batch(inline_records(molecules.iter())).unwrap();
+        let report = benchling::import_api_v2(&serde_json::to_vec(&source).unwrap()).unwrap();
+        let molecules = report.molecules;
+        let files = report.sources;
+        assert!(
+            PublicationSources::from_records(source_records(molecules.iter(), &files)).is_err()
+        );
+        PublicationSources::from_reviewed_source_batch(source_records(molecules.iter(), &files))
+            .unwrap();
     }
     fn collagene_fixture() -> (Vec<u8>, Workspace, Vec<Selection>) {
         let bytes = br#"<madgene><oneseq><sequence name="Chosen" su="ACGTACGT" sl="TGCATGCA" circular="false"/></oneseq><oneseq><sequence name="PRIVATE-UNSELECTED" su="TTTTAAAA" sl="AAAATTTT" circular="false"/></oneseq></madgene>"#.to_vec();

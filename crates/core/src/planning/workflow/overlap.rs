@@ -101,6 +101,7 @@ impl Settings {
         workflow: &Workflow,
         sources: &NativeSources<'_>,
     ) -> Result<Vec<Operation>, String> {
+        sources.admit_captures()?;
         self.validate()?;
         let method = self.method;
         let overlap = self.overlap;

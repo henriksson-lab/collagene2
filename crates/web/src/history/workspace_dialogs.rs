@@ -161,7 +161,7 @@ pub(crate) fn RecordedRunDialogs(
         active,
         workspace_restoring,
         workspace_epoch,
-        workspace_name,
+
         attachments,
         ..
     } = session;
@@ -223,14 +223,7 @@ pub(crate) fn RecordedRunDialogs(
                                                     attachments
                                                         .with_untracked(|assets| {
                                                             candidate
-                                                                .with_untracked(|current| WorkspaceSession::snapshot(
-                                                                    docs,
-                                                                    active.get_untracked(),
-                                                                    current.as_ref(),
-                                                                    plans,
-                                                                    assets,
-                                                                    &workspace_name.get_untracked(),
-                                                                ))
+                                                                .with_untracked(|current| session.staged_snapshot(docs, active.get_untracked(), assets))
                                                         })
                                                 })
                                         })
@@ -259,14 +252,7 @@ pub(crate) fn RecordedRunDialogs(
                                     attachments
                                         .with_untracked(|assets| {
                                             candidate
-                                                .with_untracked(|current| WorkspaceSession::snapshot(
-                                                    docs,
-                                                    active.get_untracked(),
-                                                    current.as_ref(),
-                                                    plans,
-                                                    assets,
-                                                    &workspace_name.get_untracked(),
-                                                ))
+                                                .with_untracked(|current| session.staged_snapshot(docs, active.get_untracked(), assets))
                                         })
                                 })
                         })

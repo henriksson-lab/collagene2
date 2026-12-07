@@ -25,7 +25,7 @@ pub struct Provider {
     on_trace: Option<TraceObserver>,
     next_call: AtomicU64,
     secrets: Vec<String>,
-    validity: Option<(std::sync::Arc<AtomicU64>, u64)>,
+    validity: crate::validity::Validity,
 }
 impl Provider {
     pub fn from_environment(model: String, max_tokens: u32) -> Result<Self, String> {
@@ -124,25 +124,15 @@ impl Provider {
             on_trace: None,
             next_call: AtomicU64::new(0),
             secrets: connection.api_key.iter().cloned().collect(),
-            validity: None,
+            validity: crate::validity::Validity::default(),
         })
     }
-    pub(crate) fn with_validity(
-        mut self,
-        validity: Option<(std::sync::Arc<AtomicU64>, u64)>,
-    ) -> Self {
+    pub(crate) fn with_validity(mut self, validity: crate::validity::Validity) -> Self {
         self.validity = validity;
         self
     }
     fn current(&self) -> Result<(), String> {
-        if self
-            .validity
-            .as_ref()
-            .is_some_and(|(revision, expected)| revision.load(Ordering::SeqCst) != *expected)
-        {
-            return Err("AI connection changed. Send the question again.".into());
-        }
-        Ok(())
+        self.validity.current()
     }
     pub fn configuration(&self) -> Value {
         json!({"endpoint":self.base,"model":self.model,"temperature":0.0,"max_tokens":self.max_tokens,"timeout_seconds":90})
@@ -220,6 +210,7 @@ impl Provider {
         parsed.map_err(|_| "The AI service returned an unreadable response. Try again.".into())
     }
     pub async fn models(&self) -> Result<Vec<String>, String> {
+        self.current()?;
         let mut request = self.http.get(format!("{}/models", self.base));
         if self.kind == ConnectionKind::Anthropic {
             request = request.query(&[("limit", 128)]);
@@ -230,6 +221,7 @@ impl Provider {
             .await
             .map_err(|_| "Could not load models from this connection.")?;
         let value = self.decode(response, None).await?;
+        self.current()?;
         if self.kind == ConnectionKind::ChatGpt {
             return responses::model_ids(&value);
         }
@@ -471,7 +463,7 @@ mod tests {
         let revision = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
         let provider = super::Provider::new(&connection, "test".into(), 256)
             .unwrap()
-            .with_validity(Some((revision.clone(), 0)));
+            .with_validity(crate::validity::Validity::default().with_revision(revision.clone(), 0));
         assert!(provider.current().is_ok());
         revision.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         assert!(provider.current().is_err());

@@ -7,7 +7,7 @@ example of the nested-document layout. ZIP members are never extracted to disk.
 Relative member paths preserve folder destinations in file/folder migration.
 
 The original archive remains exact. When it contains several sequence records,
-each mapped molecule's retained original includes the whole source archive; an
+each mapped molecule refers to the same pooled original archive; an
 original download is not a regenerated single-record Geneious export.
 
 Foreign object identity comes from the observed `fields/cache_urn` and revision
@@ -39,13 +39,13 @@ The observed `beginsBeforeMinimumIndex`/`endsAfterMaximumIndex` flags retain fuz
 
 The File menu exposes **Original .geneious** when an attachment is present; the click rechecks its checksum and bounded ZIP/XML profile. It downloads the original container, including after edits, and does not encode a new Geneious file. MCP `import_sequence_file` selects this same importer with `format: "Geneious"` and exact file bytes in `data_base64` (8 MiB decoded limit).
 
-The original compressed container and its BLAKE3 are retained on each imported reference, subject to aggregate admission. `formats::geneious::original_geneious_bytes` checks that attachment; it returns the unmodified source even after sequence edits, not a Geneious serialization of the current document. Text exports disclose the omitted history/link/repository details. The existing general import and atomic migration owners call the same parser; no new worker/tool or alternate workspace decoder is introduced.
+The original compressed container is retained once in `ImportReport.sources`; imported molecules carry its hash, format and record index. `formats::geneious::original_geneious_bytes(molecule, sources)` checks that package; it returns the unmodified source even after sequence edits, not a Geneious serialization of the current document. Text exports disclose the omitted history/link/repository details. The existing general import and atomic migration owners call the same parser; no new worker/tool or alternate workspace decoder is introduced.
 
 ## Bounds and failure behavior
 
 Input and normalized aggregate report: 32 MiB. Single expanded XML member: 16 MiB. At most 1,000 imported sequence documents, 100,000 XML nodes, 64 element levels, 10,000 annotations per sequence, 64 intervals and 128 source qualifiers per annotation. Names/types/qualifier keys are bounded to 4 KiB and other mapped scalar strings to 1 MiB. These are declared admission bounds, not assertions about all Geneious releases.
 
-Borrowed ZIP admission checks local/central agreement, member count/name, encryption/flags, expanded size, directory closure, data descriptor and exact compressed stream closure. CRC is checked after bounded decoding. No path is extracted or opened. ZIP64, unrecognized members/extra fields, archive comments, links, duplicate/traversing names, hidden/trailing data and unsupported compression refuse. Member count is capped at1000 across at most three nested levels; aggregate expanded member bytes are capped at32MiB, with16MiB per XML member. XML depth/elements and DTD/entity declarations are checked before constructing the bounded DOM. Aggregate repeated base64 attachment expansion and normalized JSON are admitted before encoding/cloning attachments; final native model/report bounds are checked again.
+Borrowed ZIP admission checks local/central agreement, member count/name, encryption/flags, expanded size, directory closure, data descriptor and exact compressed stream closure. CRC is checked after bounded decoding. No path is extracted or opened. ZIP64, unrecognized members/extra fields, archive comments, links, duplicate/traversing names, hidden/trailing data and unsupported compression refuse. Member count is capped at1000 across at most three nested levels; aggregate expanded member bytes are capped at32MiB, with16MiB per XML member. XML depth/elements and DTD/entity declarations are checked before constructing the bounded DOM. Aggregate admission counts the original container once as binary bytes plus normalized models and bounded metadata. Container-wide object inventories stay in the original; per-record metadata retains only the selected object's facts and references. Final native model/report bounds are checked again.
 
 An unrelated ZIP is not a Geneious profile and never falls back to a superseded native workspace decoder. A positively named but malformed or unsupported Geneious candidate fails explicitly.
 

@@ -84,7 +84,7 @@ pub fn stage_existing(
     target: &EventBinding,
     sources: &[InputEventBinding],
 ) -> Result<Staged, String> {
-    frame.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&frame)?;
     candidate.validate_receipt().map_err(|e| e.to_string())?;
     if sources.len() != candidate.plan.inputs.len() || sources.len() > 128 {
         return Err("Pinned input count differs from the candidate output profile.".into());
@@ -122,7 +122,7 @@ pub fn stage_existing(
         staged.candidates.push(candidate.clone());
     }
     staged.active_candidate = Some(candidate.plan_revision.clone());
-    staged.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&staged)?;
     Ok(Staged {
         workspace: staged,
         target: target.clone(),
@@ -168,7 +168,7 @@ pub fn stage(
     sources: &[EventBinding],
     candidate: &Candidate,
 ) -> Result<Staged, String> {
-    frame.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&frame)?;
     candidate.validate_receipt().map_err(|e| e.to_string())?;
     if sources.len() != candidate.plan.inputs.len() || sources.is_empty() || sources.len() > 32 {
         return Err("Assembly source bindings do not match the candidate.".into());
@@ -258,7 +258,7 @@ pub fn stage(
         staged.candidates.push(candidate.clone());
     }
     staged.active_candidate = Some(candidate.plan_revision.clone());
-    staged.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&staged)?;
     Ok(Staged {
         workspace: staged,
         target,
@@ -294,7 +294,7 @@ fn stage_edited(
         Some(frame),
     )
     .map_err(|e| e.to_string())?;
-    frame.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&frame)?;
     candidate.validate_receipt().map_err(|e| e.to_string())?;
     if sources.len() != candidate.plan.inputs.len() || sources.is_empty() || sources.len() > 32 {
         return Err("Assembly source bindings do not match the candidate.".into());
@@ -390,7 +390,7 @@ fn stage_edited(
         staged.candidates.push(candidate.clone());
     }
     staged.active_candidate = Some(candidate.plan_revision.clone());
-    staged.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&staged)?;
     Ok(Staged {
         workspace: staged,
         target,
@@ -456,7 +456,7 @@ fn stage_internal_edits(
     if candidate.plan.inputs.is_empty() || candidate.plan.inputs.len() > 32 {
         return Err("Edited assembly inputs exceed the bounded staging profile.".into());
     }
-    frame.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&frame)?;
     candidate.validate_receipt().map_err(|e| e.to_string())?;
     if sources.len() != candidate.plan.inputs.len() || sources.is_empty() || sources.len() > 32 {
         return Err("Assembly source bindings do not match the candidate.".into());
@@ -540,7 +540,7 @@ fn stage_internal_edits(
         staged.candidates.push(candidate.clone());
     }
     staged.active_candidate = Some(candidate.plan_revision.clone());
-    staged.validate_receipt().map_err(|e| e.to_string())?;
+    crate::workspace::admission::validate(&staged)?;
     Ok(Staged {
         workspace: staged,
         target,

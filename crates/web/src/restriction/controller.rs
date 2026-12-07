@@ -1,5 +1,5 @@
-use crate::workspace::session::{MAX_WORKSPACE_BYTES, document_bytes, recombination_source_info};
-use collagene_core::documents::transfer;
+use crate::workspace::admission::{MAX_WORKSPACE_BYTES, document_bytes};
+use crate::workspace::session::recombination_source_info;
 
 use leptos::prelude::*;
 
@@ -28,14 +28,12 @@ pub(crate) struct RestrictionController {
 impl RestrictionController {
     pub(crate) fn saved_digests(
         &self,
-        candidate: RwSignal<Option<transfer::Candidate>>,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
     ) -> Memo<Vec<collagene_core::cloning::restriction::setups::Summary>> {
+        let session = self.session;
         let WorkspaceSession {
             documents,
             active,
             attachments,
-            workspace_name,
             ..
         } = self.session;
         let ShellState { message, .. } = self.shell;
@@ -47,14 +45,7 @@ impl RestrictionController {
             {
                 return Vec::new();
             }
-            let frame = WorkspaceSession::snapshot(
-                &documents.get(),
-                active.get_untracked(),
-                candidate.get_untracked().as_ref(),
-                &stored_candidates.get_untracked(),
-                &assets,
-                &workspace_name.get_untracked(),
-            );
+            let frame = session.staged_snapshot(&documents.get(), active.get_untracked(), &assets);
             match frame.and_then(|frame| {
                 collagene_core::cloning::restriction::setups::list(&frame)
                     .map_err(|e| e.to_string())
@@ -170,17 +161,16 @@ impl RestrictionController {
     }
     pub(crate) fn fork_digest_source(
         &self,
-        candidate: RwSignal<Option<transfer::Candidate>>,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
     ) -> Callback<
         collagene_core::material::lineage::EventBinding,
         Result<crate::sources::identity::SourceInfo, String>,
     > {
+        let session = self.session;
         let WorkspaceSession {
             documents,
             active,
             attachments,
-            workspace_name,
+
             workspace_restoring,
             ..
         } = self.session;
@@ -204,8 +194,7 @@ impl RestrictionController {
         if docs.len()>1000||docs.iter().map(|doc|document_bytes(&doc.molecule)).sum::<usize>()>MAX_WORKSPACE_BYTES {
             return Err("The source fork exceeds this workspace's document or size limit.".into());
         }
-        let frame=WorkspaceSession::snapshot(&docs,index,candidate.get_untracked().as_ref(),&stored_candidates.get_untracked(),
-            &attachments.get_untracked(),&workspace_name.get_untracked())?;
+        let frame=session.staged_snapshot(&docs, index, &attachments.get_untracked())?;
         frame.validate_receipt().map_err(|e|e.to_string())?;
         batch(||{documents.set(docs);active.set(index);selection.set(None);selected_feature.set(None);search_regions.set(None);});
         message.set("Opened an editable copy of the exact digest source; original source heads and saved evidence are unchanged.".into());
@@ -351,9 +340,10 @@ impl RestrictionController {
                     captured
                         .validate_receipt(&revision)
                         .map_err(|error| error.to_string())?;
-                    session.attachments.update(|assets| {
-                        assets.insert(captured.attachment_hash, captured.attachment);
-                    });
+                    let mut assets = session.attachments.get_untracked();
+                    assets.insert(captured.attachment_hash, captured.attachment);
+                    session.admit_attachments(&assets)?;
+                    session.attachments.set(assets);
                     message.set(String::new());
                     Ok(())
                 })

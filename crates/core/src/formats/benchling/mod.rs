@@ -1,11 +1,7 @@
 //! Original bounded Benchling REST API-v2 sequence-response import, not ELN or stock migration.
 mod json;
 mod projection;
-use crate::{
-    encoding::bounded_json,
-    formats::sequence::{ImportReport, MAX_IMPORT_BYTES},
-};
-use base64::{Engine as _, engine::general_purpose::STANDARD};
+use crate::formats::sequence::ImportReport;
 use collagene_model::{Alphabet, Error, Molecule};
 use projection::{View, object, text};
 use serde_json::{Map, Value};
@@ -14,8 +10,6 @@ use std::collections::BTreeSet;
 pub const PROFILE: &str = "benchling-api-v2-sequence-reference-1";
 pub const MAX_SOURCE_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_RECORDS: usize = 100;
-pub const ORIGINAL_BASE64_KEY: &str = "source:benchling:original_base64";
-const ORIGINAL_HASH_KEY: &str = "source:benchling:original_blake3";
 const SCOPE: &str = "Benchling API-v2 supplied sequence response only. Source IDs, annotations and links are documentary, not authenticated lineage, native material, chemical state, verified preparation or experimental results. Primers/tails, translations, parts and history are not reconstructed. Only the supplied response/page is imported; no whole-workspace or collection completeness is asserted.";
 fn bad(message: impl Into<String>) -> Error {
     Error::Format(format!("Benchling API-v2: {}", message.into()))
@@ -146,18 +140,6 @@ pub fn try_import(bytes: &[u8]) -> Result<Option<ImportReport>, Error> {
     let Some((views, more, mut unmapped)) = admitted(&value)? else {
         return Ok(None);
     };
-    let encoded_len = bytes
-        .len()
-        .div_ceil(3)
-        .checked_mul(4)
-        .ok_or(Error::TooLarge)?;
-    let retention = encoded_len
-        .checked_add(512)
-        .and_then(|n| n.checked_mul(views.len()))
-        .ok_or(Error::TooLarge)?;
-    if retention > MAX_IMPORT_BYTES {
-        return Err(Error::TooLarge);
-    }
     let mut report = ImportReport {
         sources: Default::default(),
         molecules: Vec::with_capacity(views.len()),
@@ -216,35 +198,7 @@ pub fn try_import(bytes: &[u8]) -> Result<Option<ImportReport>, Error> {
             unmapped_count.clone(),
         );
     }
-    // ALL repeated exact originals are admitted before base64 encoding/cloning.
-    report.validate_bounds()?;
-    if bounded_json::size(&report, MAX_IMPORT_BYTES)?
-        .checked_add(retention)
-        .is_none_or(|n| n > MAX_IMPORT_BYTES)
-    {
-        return Err(Error::TooLarge);
-    }
-    let encoded = STANDARD.encode(bytes);
-    let hash = blake3::hash(bytes).to_hex().to_string();
-    let last = report.molecules.len() - 1;
-    let mut attachment = Some(encoded);
-    for (index, molecule) in report.molecules.iter_mut().enumerate() {
-        let source = if index == last {
-            attachment
-                .take()
-                .ok_or_else(|| bad("missing admitted original"))?
-        } else {
-            attachment
-                .as_ref()
-                .ok_or_else(|| bad("missing admitted original"))?
-                .clone()
-        };
-        molecule.metadata.insert(ORIGINAL_BASE64_KEY.into(), source);
-        molecule
-            .metadata
-            .insert(ORIGINAL_HASH_KEY.into(), hash.clone());
-    }
-    report.validate_bounds()?;
+    let report = report.with_original(bytes, super::original::source::Format::Benchling)?;
     Ok(Some(report))
 }
 pub fn import_api_v2(bytes: &[u8]) -> Result<ImportReport, Error> {
@@ -252,29 +206,16 @@ pub fn import_api_v2(bytes: &[u8]) -> Result<ImportReport, Error> {
 }
 /// Integrity and profile admission, not authenticity. Metadata and a matching
 /// checksum never establish a provider account, current sequence or native state.
-pub fn original_bytes(molecule: &Molecule) -> Result<Vec<u8>, Error> {
-    let encoded = molecule
-        .metadata
-        .get(ORIGINAL_BASE64_KEY)
-        .ok_or_else(|| bad("no retained original response"))?;
-    if encoded.len() > MAX_SOURCE_BYTES.div_ceil(3) * 4 {
-        return Err(Error::TooLarge);
+pub fn original_bytes(
+    molecule: &Molecule,
+    sources: &super::original::source::Files,
+) -> Result<Vec<u8>, Error> {
+    if !super::original::source::has_format(molecule, super::original::source::Format::Benchling) {
+        return Err(bad("no retained original Benchling response"));
     }
-    let bytes = STANDARD
-        .decode(encoded)
-        .map_err(|_| bad("invalid original base64"))?;
-    if bytes.len() > MAX_SOURCE_BYTES {
-        return Err(Error::TooLarge);
-    }
-    let hash = molecule
-        .metadata
-        .get(ORIGINAL_HASH_KEY)
-        .ok_or_else(|| bad("missing original checksum"))?;
-    if blake3::hash(&bytes).to_hex().as_str() != hash {
-        return Err(bad("original checksum mismatch"));
-    }
-    if admitted(&json::parse(&bytes)?)?.is_none() {
+    let bytes = super::original::source::original(molecule, sources)?;
+    if admitted(&json::parse(bytes)?)?.is_none() {
         return Err(bad("original is not the selected response profile"));
     }
-    Ok(bytes)
+    Ok(bytes.to_vec())
 }

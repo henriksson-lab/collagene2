@@ -489,6 +489,7 @@ impl Settings {
         workflow: &Workflow,
         sources: &super::native_sources::NativeSources<'_>,
     ) -> Result<Vec<Operation>, String> {
+        sources.admit_captures()?;
         let target = workflow.target()?;
         let (bound, frame, inspection) = self.inspection_with_sources(sources)?;
         let request = inspection

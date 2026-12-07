@@ -3,7 +3,7 @@
 use collagene_core::formats::sequence::ImportReport;
 use serde::{Deserialize, Serialize};
 use std::fmt;
-pub const VERSION: u16 = 3;
+pub const VERSION: u16 = 4;
 pub const MAX_REQUEST: usize = 16 * 1024;
 pub const MAX_RESPONSE: usize = 64 * 1024 * 1024;
 const HEADER: usize = 42;

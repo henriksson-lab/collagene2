@@ -218,7 +218,7 @@ mod tests {
             on_trace: None,
             next_call: AtomicU64::new(0),
             secrets: vec!["private-anthropic-key".into()],
-            validity: None,
+            validity: crate::validity::Validity::default(),
         };
         assert!(provider.test_tools().await.unwrap());
         server.join().unwrap();

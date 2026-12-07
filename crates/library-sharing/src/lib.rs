@@ -741,6 +741,26 @@ pub fn project_private_document_closure(
     )
 }
 
+/// Selected scientific ancestry for an isolated analysis session. Separate
+/// original-file assets are not a grant to read other records in their container.
+/// Embedded foreign originals retain their immutable identities and must pass
+/// complete-batch admission in the receiving scientific session.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn project_scientific_document_closure(
+    source: &Workspace,
+    selection: &Selection,
+) -> Result<Projection, Error> {
+    let mut inventory = inspect_native_closure(source, selection)?;
+    inventory.attachments.retain(|hash| {
+        source
+            .attachments
+            .get(hash)
+            .is_some_and(|asset| asset.kind != collagene_core::formats::original::source::KIND)
+    });
+    inventory.omitted.attachments = source.attachments.len() - inventory.attachments.len();
+    project_inventory(source, selection, inventory)
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn inspect_native_closure(
     source: &Workspace,

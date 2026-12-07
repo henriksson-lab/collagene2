@@ -62,6 +62,26 @@ impl Registration {
             enabled: true,
         }
     }
+    pub(super) fn same_session(&self, other: &Self) -> bool {
+        self.id == other.id
+            && self.client_id == other.client_id
+            && self.subject == other.subject
+            && self.access_token == other.access_token
+            && self.refresh_token == other.refresh_token
+            && self.scopes == other.scopes
+            && self.expires_at == other.expires_at
+    }
+    pub(super) fn renew_tokens_from(&mut self, renewed: &Self) {
+        self.access_token = renewed.access_token.clone();
+        self.refresh_token = renewed.refresh_token.clone();
+        self.scopes = renewed.scopes.clone();
+        self.expires_at = renewed.expires_at;
+    }
+    pub(super) fn clear_tokens(&mut self) {
+        self.access_token = None;
+        self.refresh_token = None;
+        self.expires_at = 0;
+    }
     pub async fn refresh(&mut self) -> Result<(), String> {
         let token = self
             .refresh_token
@@ -141,9 +161,7 @@ impl Registration {
         } else {
             true
         };
-        self.access_token = None;
-        self.refresh_token = None;
-        self.expires_at = 0;
+        self.clear_tokens();
         confirmed
     }
 }

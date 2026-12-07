@@ -54,6 +54,17 @@ impl Session {
         let server = CollageneServer::default();
         collagene_chat_protocol::validate_sources(molecule, sources)
             .map_err(|error| error.to_string())?;
+        let submitted =
+            std::iter::once(molecule).chain(sources.iter().map(|source| &source.molecule));
+        let admitted = server
+            .preload_molecules(submitted.cloned().collect())
+            .map_err(|error| errors::rejected("prepare_source", &error.message))?;
+        let summary = admitted
+            .structured_content
+            .ok_or("Missing source plasmid summary.")?;
+        let documents = summary["documents"]
+            .as_array()
+            .ok_or("Missing source plasmid references.")?;
         let mut references = BTreeMap::new();
         let mut lengths = BTreeMap::new();
         for (alias, molecule) in std::iter::once(("current", molecule)).chain(
@@ -61,13 +72,11 @@ impl Session {
                 .iter()
                 .map(|source| (source.alias.as_str(), &source.molecule)),
         ) {
-            let result = server
-                .preload_molecules(vec![molecule.clone()])
-                .map_err(|error| errors::rejected("prepare_source", &error.message))?;
-            let summary = result
-                .structured_content
-                .ok_or("Missing source plasmid summary.")?;
-            let reference = &summary["documents"][0];
+            let revision = molecule.revision();
+            let reference = documents
+                .iter()
+                .find(|document| document["id"].as_str() == Some(revision.as_str()))
+                .ok_or("Missing source plasmid reference.")?;
             if !reference["id"].is_string() || !reference["revision"].is_string() {
                 return Err("Missing source plasmid reference.".into());
             }

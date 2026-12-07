@@ -74,6 +74,22 @@ impl Session {
         self.server
     }
 }
+enum SelectedScientificSource {
+    Workspace(sharing::Projection),
+    Molecule(collagene_model::Molecule),
+}
+impl SelectedScientificSource {
+    fn molecules(&self) -> impl Iterator<Item = &collagene_model::Molecule> {
+        let (molecule, frame) = match self {
+            Self::Molecule(molecule) => (Some(molecule), None),
+            Self::Workspace(projection) => (None, Some(&projection.workspace)),
+        };
+        molecule
+            .into_iter()
+            .chain(frame.into_iter().flat_map(|frame| frame.revisions.values()))
+    }
+}
+
 /// `root` is operator/shell configuration, never an MCP tool argument. Opening
 /// the repository-only native factory validates its private root. No working
 /// database is opened. Empty sessions do not access the configured root at all.
@@ -107,7 +123,7 @@ pub fn create_with_storage(
         });
     }
     let repository = open_local_repository(root).map_err(|_| Error::Repository)?;
-    let mut preloaded = Vec::new();
+    let mut scoped = Vec::new();
     let mut bytes = 0usize;
     for pin in selections {
         let payload = repository
@@ -116,7 +132,7 @@ pub fn create_with_storage(
         payload
             .validate()
             .map_err(|_| Error::InvalidSavedRevision)?;
-        let (receipt, inventory) = match payload.kind {
+        let selected = match payload.kind {
             PayloadKind::WorkspaceArchive => {
                 let selected = payload
                     .selection
@@ -124,7 +140,7 @@ pub fn create_with_storage(
                     .ok_or(Error::InvalidSavedRevision)?;
                 let frame = workspace::load_workspace(&payload.bytes)
                     .map_err(|_| Error::InvalidSavedRevision)?;
-                let exported = sharing::document_closure(
+                let projected = sharing::project_scientific_document_closure(
                     &frame,
                     &sharing::Selection {
                         document_id: selected.document_id.clone(),
@@ -134,40 +150,78 @@ pub fn create_with_storage(
                 )
                 .map_err(|_| Error::Closure)?;
                 bytes = bytes
-                    .checked_add(exported.archive.len())
+                    .checked_add(
+                        projected
+                            .workspace
+                            .receipt_expanded_bytes()
+                            .map_err(|_| Error::Capacity)?,
+                    )
                     .ok_or(Error::Capacity)?;
-                if bytes > MAX_PRELOAD_BYTES {
-                    return Err(Error::Capacity);
-                }
-                (
-                    server
-                        .preload_archive_bytes(&exported.archive)
-                        .map_err(|_| Error::Preload)?,
-                    Some(exported.inventory),
-                )
+                SelectedScientificSource::Workspace(projected)
             }
             PayloadKind::CloningWorkflow => return Err(Error::InvalidSavedRevision),
             PayloadKind::NativeDocument => {
-                protocol::document::NativeDocument::load(&payload.bytes)
+                let document = protocol::document::NativeDocument::load(&payload.bytes)
                     .map_err(|_| Error::InvalidSavedRevision)?;
                 bytes = bytes
-                    .checked_add(payload.bytes.len())
+                    .checked_add(
+                        collagene_core::encoding::bounded_json::size(
+                            &document.molecule,
+                            MAX_PRELOAD_BYTES,
+                        )
+                        .map_err(|_| Error::Capacity)?,
+                    )
                     .ok_or(Error::Capacity)?;
-                if bytes > MAX_PRELOAD_BYTES {
-                    return Err(Error::Capacity);
-                }
+                SelectedScientificSource::Molecule(document.molecule)
+            }
+        };
+        if bytes > MAX_PRELOAD_BYTES {
+            return Err(Error::Capacity);
+        }
+        scoped.push((pin.clone(), selected));
+    }
+    // Admit the actual complete selected roster once. This permits an explicitly
+    // selected complete foreign record batch without granting its raw package.
+    let molecules = scoped
+        .iter()
+        .flat_map(|(_, source)| source.molecules())
+        .cloned()
+        .collect();
+    let admitted = server
+        .preload_molecules(molecules)
+        .map_err(|_| Error::Preload)?;
+    let admitted = admitted.structured_content.ok_or(Error::Preload)?;
+    let mut preloaded = Vec::new();
+    for (selection, source) in scoped {
+        let (receipt, inventory) = match source {
+            SelectedScientificSource::Workspace(projection) => (
+                server
+                    .preload_scientific_workspace(projection.workspace)
+                    .map_err(|_| Error::Preload)?
+                    .structured_content
+                    .ok_or(Error::Preload)?,
+                Some(projection.inventory),
+            ),
+            SelectedScientificSource::Molecule(molecule) => {
+                let revision = molecule.revision();
+                let document = admitted["documents"]
+                    .as_array()
+                    .and_then(|documents| {
+                        documents
+                            .iter()
+                            .find(|document| document["id"].as_str() == Some(revision.as_str()))
+                    })
+                    .ok_or(Error::Preload)?;
                 (
-                    server
-                        .preload_document_bytes(&payload.bytes)
-                        .map_err(|_| Error::Preload)?,
+                    serde_json::json!({"documents":[document],"persistence":"session only","warnings":[],"warnings_truncated":false}),
                     None,
                 )
             }
         };
         preloaded.push(Preloaded {
-            selection: pin.clone(),
+            selection,
             inventory,
-            receipt: receipt.structured_content.ok_or(Error::Preload)?,
+            receipt,
         });
     }
     Ok(Session { server, preloaded })

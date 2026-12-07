@@ -17,6 +17,25 @@ The foundation comprises shared `collagene-model` document/location types, a nat
 This is the single current implementation plan. Product scope, current work and
 validation evidence are kept separate; dated execution histories are not pending tasks.
 
+## Implemented technical-debt follow-up (7 December 2026)
+
+S1–S6 from the [second parallel review](audits/technical-debt-2026-12-07-followup.md)
+are implemented. Coordinated native, WASM and Linux Tauri checks are running;
+the audit records the focused regression results when complete. The completed
+R1–R9 batch below remains complete.
+
+| Workstream | Findings | Implementation |
+| --- | --- | --- |
+| Selected desktop MCP scope | S1 | Admit the exact selected scientific/history closure without separate original blobs. Embedded foreign originals require their complete actual record roster. |
+| Import lifecycle and admission | S2, S3 | App-owned cancellable tasks reject stale completions. Incremental deduplicated byte admission and full staged-workspace validation precede atomic installation. |
+| Lab tree byte accounting | S4 | Share raw-byte plus bounded-metadata accounting with sequence imports; retain aggregate limits and atomic rejection. |
+| AI credential concurrency | S5 | Account-specific rotation locks span renewal; short profile read/commit sections preserve concurrent edits and sign-out/removal. |
+| TOPO protocol reuse | S6 | Use the fresh evaluation's exact preparation material for orientation appendices. |
+
+Internal versions and existing databases remain unchanged in this follow-up.
+Layout limits pass; App's existing ownership warning remains tracked. Existing
+scope exclusions remain. CI and matching preview delivery stay background work.
+
 ## Implemented technical-debt batch (7 December 2026)
 
 The [parallel source review](audits/technical-debt-2026-12-07.md) records nine

@@ -87,12 +87,17 @@ async fn selected_saved_pcr_closure_replays_fromrun_without_private_documents_or
     let _desktop = collagene_desktop_host::DesktopHost::open(&root.0).unwrap();
     let mut repo =
         collagene_repository::Repository::open(root.0.join("repository.sqlite")).unwrap();
-    let source = Molecule::dna(
-        "Original source",
-        "AGTCCGATGCTACGTAGGACTTCAGACCTGTAGATCGTCA",
-        Topology::Linear,
-    )
-    .unwrap();
+    let bases = "AGTCCGATGCTACGTAGGACTTCAGACCTGTAGATCGTCA";
+    let lower: String = bases
+        .bytes()
+        .map(|base| collagene_model::complement(base, collagene_model::Alphabet::Dna) as char)
+        .collect();
+    let original = format!(
+        "<madgene><oneseq><sequence name='Original source' su='{bases}' sl='{lower}' circular='false'/></oneseq><oneseq><sequence name='PRIVATE ORIGINAL PROJECT RECORD' su='TTTT' sl='AAAA' circular='false'/></oneseq></madgene>"
+    );
+    let mut imported =
+        collagene_core::formats::original::import_collagene_xml(original.as_bytes()).unwrap();
+    let source = imported.molecules.remove(0);
     let target = Molecule::dna(
         "Independent target",
         source.sequence.as_str(),
@@ -106,12 +111,13 @@ async fn selected_saved_pcr_closure_replays_fromrun_without_private_documents_or
     )
     .unwrap();
     let secret_revision = secret.revision();
-    let frame = Workspace::from_documents(
+    let mut frame = Workspace::from_documents(
         "Private source archive",
         vec![source.clone(), target.clone(), secret],
         0,
     )
     .unwrap();
+    frame.attachments = imported.sources;
     let plan = DesignPlan {
         standard: None,
         name: "Real native PCR".into(),
@@ -206,6 +212,11 @@ async fn selected_saved_pcr_closure_replays_fromrun_without_private_documents_or
     let listed = call(&client, "list_documents", json!({})).await;
     assert!(!listed.to_string().contains(&secret_revision));
     assert!(!listed.to_string().contains("Private unpublished plasmid"));
+    assert!(
+        !listed
+            .to_string()
+            .contains("PRIVATE ORIGINAL PROJECT RECORD")
+    );
     let replay = call(
         &client,
         "replay_workspace_run",
@@ -312,4 +323,178 @@ async fn bare_native_snapshot_is_literal_and_failed_exact_selection_never_serves
     );
     client.cancel().await.unwrap();
     server.await.unwrap();
+}
+
+#[tokio::test]
+async fn selected_native_and_workspace_sources_do_not_grant_unselected_original_project_records() {
+    for archived in [false, true] {
+        let root = Root::new();
+        let _desktop = collagene_desktop_host::DesktopHost::open(&root.0).unwrap();
+        let mut repo = repository::Repository::open(root.0.join("repository.sqlite")).unwrap();
+        let original = br#"<madgene><oneseq><sequence name="Selected" su="ACGTACGT" sl="TGCATGCA" circular="false"/></oneseq><oneseq><sequence name="PRIVATE UNSELECTED PROJECT RECORD" su="TTTTAAAA" sl="AAAATTTT" circular="false"/></oneseq></madgene>"#;
+        let report = collagene_core::formats::original::import_collagene_xml(original).unwrap();
+        let selected_revision = report.molecules[0].revision();
+        let payload = if archived {
+            let mut workspace =
+                Workspace::from_documents("Private original project", report.molecules.clone(), 0)
+                    .unwrap();
+            workspace.attachments = report.sources;
+            let document = &workspace.documents[0];
+            repository::private_workspace(
+                &workspace,
+                &Selection {
+                    document_id: document.id.clone(),
+                    revision: document.head.clone(),
+                    head_event: document.head_event.clone(),
+                },
+            )
+            .unwrap()
+        } else {
+            let bytes =
+                protocol::document::NativeDocument::save(&report.molecules[0], &report.sources)
+                    .unwrap();
+            store::Payload {
+                kind: store::PayloadKind::NativeDocument,
+                archive_hash: store::Digest::parse(blake3::hash(&bytes).to_hex().to_string())
+                    .unwrap(),
+                bytes,
+                selection: None,
+                sharing: None,
+            }
+        };
+        let document = match repo
+            .mutate_local(durable::MutationOperation::ImportDocument {
+                folder: None,
+                name: "Selected".into(),
+                payload,
+            })
+            .unwrap()
+        {
+            durable::Applied::Imported(document) => document,
+            _ => panic!(),
+        };
+        let session = create(
+            &root.0,
+            &[NativeSelection {
+                document: document.id,
+                revision: document.head.id,
+            }],
+        )
+        .unwrap();
+        if let Some(inventory) = &session.preloaded[0].inventory {
+            assert!(inventory.attachments.is_empty());
+        }
+        let (a, b) = tokio::io::duplex(65536);
+        let server = tokio::spawn(async move {
+            session
+                .into_server()
+                .serve(a)
+                .await
+                .unwrap()
+                .waiting()
+                .await
+                .unwrap();
+        });
+        let client = ().serve(b).await.unwrap();
+        let listed = call(&client, "list_documents", json!({})).await;
+        assert_eq!(listed["total"], 1);
+        assert!(listed.to_string().contains(&selected_revision));
+        assert!(
+            !listed
+                .to_string()
+                .contains("PRIVATE UNSELECTED PROJECT RECORD")
+        );
+        let reference = json!({"id":selected_revision,"revision":selected_revision});
+        let exported = client
+            .call_tool(
+                CallToolRequestParams::new("export_document")
+                    .with_arguments(reference.as_object().unwrap().clone()),
+            )
+            .await;
+        let refusal = match exported {
+            Ok(reply) => {
+                assert_eq!(reply.is_error, Some(true));
+                serde_json::to_string(&reply).unwrap()
+            }
+            Err(error) => error.to_string(),
+        };
+        assert!(
+            refusal.contains("Original input is unavailable"),
+            "{refusal}"
+        );
+        assert!(!refusal.contains("PRIVATE UNSELECTED PROJECT RECORD"));
+        client.cancel().await.unwrap();
+        server.await.unwrap();
+    }
+}
+
+#[test]
+fn embedded_foreign_originals_require_the_actual_complete_selected_roster() {
+    for archived in [false, true] {
+        let root = Root::new();
+        let _desktop = collagene_desktop_host::DesktopHost::open(&root.0).unwrap();
+        let mut repo = repository::Repository::open(root.0.join("repository.sqlite")).unwrap();
+        let raw = serde_json::to_vec(&json!({"dnaSequences":[
+            {"id":"seq_selected","name":"Selected foreign source","bases":"ACGTACGT","length":8,"isCircular":false},
+            {"id":"seq_private","name":"PRIVATE FOREIGN RECORD","bases":"TTTTAAAA","length":8,"isCircular":false}
+        ]})).unwrap();
+        let report = collagene_core::formats::benchling::try_import(&raw)
+            .unwrap()
+            .unwrap();
+        assert_eq!(report.molecules.len(), 2);
+        let mut selections = Vec::new();
+        for molecule in report.molecules {
+            let payload = if archived {
+                let workspace =
+                    Workspace::from_documents("Scientific source", vec![molecule.clone()], 0)
+                        .unwrap();
+                let document = &workspace.documents[0];
+                repository::private_workspace(
+                    &workspace,
+                    &Selection {
+                        document_id: document.id.clone(),
+                        revision: document.head.clone(),
+                        head_event: document.head_event.clone(),
+                    },
+                )
+                .unwrap()
+            } else {
+                let bytes =
+                    protocol::document::NativeDocument::save(&molecule, &Default::default())
+                        .unwrap();
+                store::Payload {
+                    kind: store::PayloadKind::NativeDocument,
+                    archive_hash: store::Digest::parse(blake3::hash(&bytes).to_hex().to_string())
+                        .unwrap(),
+                    bytes,
+                    selection: None,
+                    sharing: None,
+                }
+            };
+            let document = match repo
+                .mutate_local(durable::MutationOperation::ImportDocument {
+                    folder: None,
+                    name: molecule.name.clone(),
+                    payload,
+                })
+                .unwrap()
+            {
+                durable::Applied::Imported(document) => document,
+                _ => panic!(),
+            };
+            selections.push(NativeSelection {
+                document: document.id,
+                revision: document.head.id,
+            });
+        }
+        assert!(
+            create(&root.0, &selections[..1]).is_err(),
+            "A single selected record must not grant its embedded private sibling"
+        );
+        assert_eq!(
+            create(&root.0, &selections).unwrap().preloaded.len(),
+            2,
+            "A complete selected batch must be admitted together rather than one alias at a time"
+        );
+    }
 }

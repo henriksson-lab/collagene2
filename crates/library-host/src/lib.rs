@@ -4,7 +4,7 @@
 use collagene_core::{documents::workspace, protocol};
 use collagene_lab_library as store;
 use collagene_library_protocol as wire;
-use serde::{Serialize, de::DeserializeOwned};
+use serde::{de::DeserializeOwned, Serialize};
 use std::{collections::BTreeSet, io::Write};
 
 #[derive(Debug, thiserror::Error)]
@@ -272,6 +272,20 @@ struct RecordFrame {
     sources: collagene_core::formats::original::source::Files,
 }
 impl RecordFrame {
+    fn retained_bytes(&self) -> Result<usize, Error> {
+        let models =
+            collagene_core::encoding::bounded_json::size(&self.molecules, wire::MAX_ARCHIVE_BYTES)
+                .map_err(|_| Error::PublicationScope)?;
+        let files = collagene_core::formats::original::source::retained_bytes(
+            &self.sources,
+            wire::MAX_ARCHIVE_BYTES,
+        )
+        .map_err(|_| Error::PublicationScope)?;
+        models
+            .checked_add(files)
+            .filter(|bytes| *bytes <= wire::MAX_ARCHIVE_BYTES)
+            .ok_or(Error::PublicationScope)
+    }
     fn records(
         &self,
     ) -> impl Iterator<
@@ -334,13 +348,7 @@ fn tree_sources(
     for document in documents {
         for frame in payload_records(&document.payload)? {
             expanded = expanded
-                .checked_add(
-                    collagene_core::encoding::bounded_json::size(
-                        &(&frame.molecules, &frame.sources),
-                        wire::MAX_ARCHIVE_BYTES,
-                    )
-                    .map_err(|_| Error::Native)?,
-                )
+                .checked_add(frame.retained_bytes()?)
                 .filter(|size| *size <= wire::MAX_ARCHIVE_BYTES)
                 .ok_or(Error::PublicationScope)?;
             frames.push(frame);

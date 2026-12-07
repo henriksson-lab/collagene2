@@ -393,7 +393,19 @@ mod tests {
 pub(super) struct PrefixReplay<'a> {
     workflow: &'a Workflow,
     end: usize,
-    evaluation: Option<crate::verification::engine::Evaluation>,
+    evaluation: Option<PrefixEvaluation<'a>>,
+}
+enum PrefixEvaluation<'a> {
+    Reconstructed(crate::verification::engine::Evaluation),
+    Current(&'a crate::verification::engine::Evaluation),
+}
+impl PrefixEvaluation<'_> {
+    fn current(&self) -> &crate::verification::engine::Evaluation {
+        match self {
+            Self::Reconstructed(evaluation) => evaluation,
+            Self::Current(evaluation) => evaluation,
+        }
+    }
 }
 impl<'a> PrefixReplay<'a> {
     pub fn new(workflow: &'a Workflow, end: usize) -> Result<Self, String> {
@@ -410,7 +422,7 @@ impl<'a> PrefixReplay<'a> {
                 .steps
                 .iter()
                 .any(|operation| matches!(operation, Operation::CheckedTopo { .. }));
-            Some(if checked {
+            Some(PrefixEvaluation::Reconstructed(if checked {
                 if !workflow.builder_enabled() {
                     return Err("Convert checked TOPO to a projection before inspecting this manual workflow.".into());
                 }
@@ -420,12 +432,33 @@ impl<'a> PrefixReplay<'a> {
             } else {
                 prefix.target_revision.clear();
                 crate::verification::engine::reconstruct_with_tracked(&prefix)
-            })
+            }))
         };
         Ok(Self {
             workflow,
             end,
             evaluation,
+        })
+    }
+    /// Borrow the exact current evaluation. This does not accept a documentary
+    /// report, and source access remains bounded to the requested prior steps.
+    pub fn from_evaluation(
+        workflow: &'a Workflow,
+        end: usize,
+        evaluation: &'a crate::verification::engine::Evaluation,
+    ) -> Result<Self, String> {
+        if end > workflow.plan.steps.len() {
+            return Err("The requested workflow prefix is unavailable.".into());
+        }
+        let (plan, _) = workflow.request()?;
+        evaluation
+            .report
+            .validate_for_plan(&plan)
+            .map_err(|error| error.to_string())?;
+        Ok(Self {
+            workflow,
+            end,
+            evaluation: Some(PrefixEvaluation::Current(evaluation)),
         })
     }
     pub fn reference(&self, source: &Source) -> Result<&Molecule, String> {
@@ -440,7 +473,7 @@ impl<'a> PrefixReplay<'a> {
             Source::Step(index) if *index < self.end => self
                 .evaluation
                 .as_ref()
-                .and_then(|evaluated| evaluated.report.steps.get(*index))
+                .and_then(|evaluated| evaluated.current().report.steps.get(*index))
                 .and_then(|step| step.product.as_ref()),
             _ => None,
         }
@@ -453,7 +486,7 @@ impl<'a> PrefixReplay<'a> {
             Source::Step(index) if *index < self.end => self
                 .evaluation
                 .as_ref()
-                .and_then(|evaluated| evaluated.tracked.get(*index))
+                .and_then(|evaluated| evaluated.current().tracked.get(*index))
                 .and_then(Option::as_ref),
             _ => None,
         }

@@ -1,5 +1,5 @@
 //! Native workflow import under the collection's workspace and account lifetime.
-use super::ImportPin;
+use crate::io::imports::model::ImportPin;
 use crate::workflow::view::{Controller, ImportDisposition};
 use collagene_core::planning::workflow::MAX_FILE_BYTES;
 use collagene_core::protocol::{

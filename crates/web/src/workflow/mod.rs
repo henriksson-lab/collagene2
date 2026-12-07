@@ -50,5 +50,5 @@ mod collection;
 #[cfg(any(target_arch = "wasm32", test))]
 mod analysis;
 
-#[cfg(any(target_arch = "wasm32", test))]
+#[cfg(target_arch = "wasm32")]
 mod imports;

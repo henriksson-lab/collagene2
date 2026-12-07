@@ -1,5 +1,5 @@
 //! One immutable original file per imported package; sequence records carry references only.
-use crate::documents::workspace::{MAX_ATTACHMENTS, WorkspaceAttachment};
+use crate::documents::workspace::{WorkspaceAttachment, MAX_ATTACHMENTS};
 use collagene_model::{Error, Molecule};
 use serde::de::{Error as _, MapAccess, Visitor};
 use std::{collections::BTreeMap, fmt};
@@ -79,6 +79,36 @@ pub fn validate(files: &Files) -> Result<(), Error> {
         return Err(Error::TooLarge);
     }
     Ok(())
+}
+
+/// Retained binary storage plus bounded descriptive metadata. This is accounting,
+/// not format validation; workspace maps may contain other attachment kinds.
+pub fn retained_bytes(files: &Files, limit: usize) -> Result<usize, Error> {
+    let mut total = 0usize;
+    for (hash, file) in files {
+        total = total
+            .checked_add(retained_file_bytes(hash, file, limit)?)
+            .filter(|bytes| *bytes <= limit)
+            .ok_or(Error::TooLarge)?;
+    }
+    Ok(total)
+}
+
+/// Admit a borrowed file before cloning or inserting it into a retained map.
+pub fn retained_file_bytes(
+    hash: &str,
+    file: &WorkspaceAttachment,
+    limit: usize,
+) -> Result<usize, Error> {
+    let metadata = crate::encoding::bounded_json::size(
+        &(hash, &file.kind, &file.name, &file.media_type),
+        limit,
+    )?;
+    file.bytes
+        .len()
+        .checked_add(metadata)
+        .filter(|bytes| *bytes <= limit)
+        .ok_or(Error::TooLarge)
 }
 
 pub fn original<'a>(molecule: &Molecule, files: &'a Files) -> Result<&'a [u8], Error> {

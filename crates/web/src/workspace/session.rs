@@ -307,19 +307,27 @@ pub(crate) struct WorkspaceSession {
     pub(crate) workspace_name: RwSignal<String>,
     pub(crate) attachments: RwSignal<Attachments>,
     workflow_count: StoredValue<Option<Signal<usize>>>,
+    import_snapshot: StoredValue<
+        Option<Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>>,
+    >,
+    pub(crate) imports: crate::io::imports::owner::ImportOwner,
 }
 impl WorkspaceSession {
     pub(crate) fn new(molecule: Molecule) -> Self {
+        let epoch = RwSignal::new(0u64);
+        let restoring = RwSignal::new(true);
         Self {
             documents: RwSignal::new(vec![
                 OpenDocument::new("document-demo", molecule).expect("valid demonstration history"),
             ]),
             active: RwSignal::new(0usize),
-            workspace_restoring: RwSignal::new(true),
-            workspace_epoch: RwSignal::new(0u64),
+            workspace_restoring: restoring,
+            workspace_epoch: epoch,
             workspace_name: RwSignal::new("Collagene workspace".to_string()),
             attachments: RwSignal::new(Attachments::new()),
             workflow_count: StoredValue::new(None),
+            import_snapshot: StoredValue::new(None),
+            imports: crate::io::imports::owner::ImportOwner::new(epoch, restoring),
         }
     }
     /// Freeze one retained DNA event for a workflow gesture. No active-tab
@@ -442,7 +450,16 @@ impl WorkspaceSession {
         }
         Ok(frame)
     }
+    pub(crate) fn configure_imports(
+        &self,
+        snapshot: Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>,
+    ) {
+        self.import_snapshot.set_value(Some(snapshot));
+    }
     pub(crate) fn add_documents(&self, molecules: Vec<Molecule>) -> Result<(), String> {
+        self.install_import(molecules, Attachments::new())
+    }
+    fn install_import(&self, molecules: Vec<Molecule>, sources: Attachments) -> Result<(), String> {
         let Self {
             documents,
             active,
@@ -480,8 +497,17 @@ impl WorkspaceSession {
             return Err("Workspace supports at most 1,000 sequence and workflow documents and 64 MiB of sequence document data.".into());
         }
         let additions = documents.with_untracked(|docs| open_histories(molecules, docs))?;
-        documents.update(|docs| docs.extend(additions));
-        active.set(first);
+        let snapshot = self
+            .import_snapshot
+            .get_value()
+            .ok_or("Workspace import context is not ready.")?;
+        let frame = snapshot.run(())?;
+        let attachments = crate::io::imports::admission::stage(frame, &additions, sources)?;
+        batch(|| {
+            documents.update(|docs| docs.extend(additions));
+            active.set(first);
+            self.attachments.set(attachments);
+        });
         Ok(())
     }
 
@@ -508,24 +534,7 @@ impl WorkspaceSession {
         report
             .validate_bounds()
             .map_err(|error| error.to_string())?;
-        if report.sources.is_empty() {
-            return self.add_documents(report.molecules);
-        }
-        let mut sources = self.attachments.get_untracked();
-        collagene_core::formats::original::source::merge(&mut sources, report.sources)
-            .map_err(|error| error.to_string())?;
-        let total = sources
-            .values()
-            .try_fold(0usize, |n, source| n.checked_add(source.bytes.len()))
-            .ok_or("Workspace source size overflow")?;
-        if total > collagene_core::documents::workspace::MAX_EXPANDED_BYTES {
-            return Err("Workspace sources exceed the archive limit.".into());
-        }
-        batch(|| {
-            self.add_documents(report.molecules)?;
-            self.attachments.set(sources);
-            Ok(())
-        })
+        self.install_import(report.molecules, report.sources)
     }
 
     pub(crate) fn export_context_guard(&self) -> Callback<(), Result<(), String>> {

@@ -44,6 +44,39 @@ pub(crate) struct SourceFrame {
 }
 #[cfg(not(target_arch = "wasm32"))]
 impl SourceFrame {
+    fn from_prefix(
+        workflow: &Workflow,
+        sources: &[TopoSource],
+        prefix: &super::native_sources::PrefixReplay<'_>,
+    ) -> Result<Self, collagene_model::Error> {
+        use collagene_model::Error;
+        if sources.len() > 32 {
+            return Err(Error::TooLarge);
+        }
+        let frozen = super::native_sources::NativeSources::frozen(workflow);
+        let mut frame = SourceFrame {
+            inputs: Vec::new(),
+            templates: Vec::new(),
+        };
+        for binding in sources {
+            let molecule = prefix
+                .reference(&binding.source)
+                .map_err(Error::Format)?
+                .clone();
+            let material = match &binding.source {
+                Source::Step(_) => prefix.material(&binding.source).cloned(),
+                Source::Input(id) => frozen.input(id).map_err(Error::Format)?.material,
+            };
+            if let Some(material) = material {
+                frame.templates.push((binding.role.clone(), material));
+            }
+            frame.inputs.push(native::Input {
+                role: binding.role.clone(),
+                molecule,
+            });
+        }
+        Ok(frame)
+    }
     fn templates(&self) -> Vec<(String, &crate::chemistry::tracked_duplex::TrackedDuplex)> {
         self.templates
             .iter()
@@ -69,6 +102,7 @@ impl Workflow {
         &self,
         index: usize,
         preparation: &preparation::PreparationRequest,
+        evaluation: &crate::verification::engine::Evaluation,
     ) -> Result<InspectedPreparation, collagene_model::Error> {
         use collagene_model::Error;
         let (sources, request, selection) = match self.plan.steps.get(index) {
@@ -85,7 +119,9 @@ impl Workflow {
             }) => (sources, request, selection),
             _ => return Err(Error::Format("Choose a current TOPO operation.".into())),
         };
-        let frame = self.topo_frame(index, sources)?;
+        let prefix = super::native_sources::PrefixReplay::from_evaluation(self, index, evaluation)
+            .map_err(Error::Format)?;
+        let frame = SourceFrame::from_prefix(self, sources, &prefix)?;
         let compiled = preparation::compile(preparation)?;
         let report = frame.inspect(&run_preparation::Task::Orientations {
             request: compiled.request,
@@ -144,29 +180,7 @@ impl Workflow {
         }
         let prefix =
             super::native_sources::PrefixReplay::new(self, index).map_err(Error::Format)?;
-        let frozen = super::native_sources::NativeSources::frozen(self);
-        let mut frame = SourceFrame {
-            inputs: Vec::new(),
-            templates: Vec::new(),
-        };
-        for binding in sources {
-            let molecule = prefix
-                .reference(&binding.source)
-                .map_err(Error::Format)?
-                .clone();
-            let material = match &binding.source {
-                Source::Step(_) => prefix.material(&binding.source).cloned(),
-                Source::Input(id) => frozen.input(id).map_err(Error::Format)?.material,
-            };
-            if let Some(material) = material {
-                frame.templates.push((binding.role.clone(), material));
-            }
-            frame.inputs.push(native::Input {
-                role: binding.role.clone(),
-                molecule,
-            });
-        }
-        Ok(frame)
+        SourceFrame::from_prefix(self, sources, &prefix)
     }
     pub fn remember_topo_preparation(
         &mut self,

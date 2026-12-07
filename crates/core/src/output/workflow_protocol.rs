@@ -27,7 +27,10 @@ fn bad(message: &str) -> Error {
 /// at that point in the plan. A raw selected request alone cannot establish the
 /// other orientation, and retained disabled-builder settings are not authority.
 #[cfg(not(target_arch = "wasm32"))]
-fn orientation_appendix(workflow: &Workflow) -> Result<Option<ProtocolAppendix>, Error> {
+fn orientation_appendix(
+    workflow: &Workflow,
+    evaluation: &crate::verification::engine::Evaluation,
+) -> Result<Option<ProtocolAppendix>, Error> {
     let mut tables = Vec::new();
     let builder_settings = workflow
         .builder
@@ -73,7 +76,7 @@ fn orientation_appendix(workflow: &Workflow) -> Result<Option<ProtocolAppendix>,
         let Some(preparation) = preparation else {
             continue;
         };
-        let inspected = workflow.inspect_topo_preparation(index, preparation)?;
+        let inspected = workflow.inspect_topo_preparation(index, preparation, evaluation)?;
         tables.push(orientation_table(
             &inspected.frame,
             &inspected.inspection,
@@ -228,12 +231,9 @@ pub fn export(
     } else {
         String::new()
     };
-    let appendix = orientation_appendix(&resolved.workflow)?;
-    let checked = CheckedProtocol::from_evaluation(
-        &plan,
-        target,
-        evaluation.ok_or_else(|| bad("Protocol evaluation is unavailable."))?,
-    )?;
+    let evaluation = evaluation.ok_or_else(|| bad("Protocol evaluation is unavailable."))?;
+    let appendix = orientation_appendix(&resolved.workflow, &evaluation)?;
+    let checked = CheckedProtocol::from_evaluation(&plan, target, evaluation)?;
     let checked = match &appendix {
         Some(appendix) => checked.with_appendix(appendix)?,
         None => checked,
@@ -274,6 +274,21 @@ mod tests {
         sequence::analysis::Primer,
     };
     use collagene_model::Molecule;
+
+    fn current_appendix(workflow: &Workflow) -> Result<Option<ProtocolAppendix>, Error> {
+        let mut plan = workflow.plan.clone();
+        plan.name = workflow.name.clone();
+        let target = workflow
+            .builder_enabled()
+            .then(|| workflow.target().ok())
+            .flatten();
+        plan.target_revision = target.as_ref().map(Molecule::revision).unwrap_or_default();
+        let evaluation = match target {
+            Some(target) => crate::verification::engine::verify_with_tracked(&plan, &target),
+            None => crate::verification::engine::reconstruct_with_tracked(&plan),
+        };
+        orientation_appendix(workflow, &evaluation)
+    }
 
     fn topo_workflow(mode: preparation::PreparationMode) -> Workflow {
         let ta = mode == preparation::PreparationMode::Ta;
@@ -387,7 +402,7 @@ mod tests {
             (preparation::PreparationMode::Ta, 3),
         ] {
             let workflow = topo_workflow(mode);
-            let appendix = orientation_appendix(&workflow).unwrap().unwrap();
+            let appendix = current_appendix(&workflow).unwrap().unwrap();
             assert!(
                 appendix.tables[0]
                     .heading
@@ -398,7 +413,7 @@ mod tests {
     #[test]
     fn original_preparation_enumerates_both_orientations_and_binds_the_intended_concrete_path() {
         let mut workflow = topo_workflow(preparation::PreparationMode::DirectionalCacc);
-        let appendix = orientation_appendix(&workflow).unwrap().unwrap();
+        let appendix = current_appendix(&workflow).unwrap().unwrap();
         let rows = &appendix.tables[0].rows;
         assert!(rows.iter().any(|row| row[1] == "1"));
         assert!(rows.iter().any(|row| row[1] == "2"));
@@ -420,9 +435,9 @@ mod tests {
         if let Operation::Topo { selection, .. } = &mut workflow.plan.steps[0] {
             selection.batch_revision = "a".repeat(64);
         }
-        assert!(orientation_appendix(&workflow).unwrap().is_none());
+        assert!(current_appendix(&workflow).unwrap().is_none());
         workflow.builder.as_mut().unwrap().enabled = true;
-        assert!(orientation_appendix(&workflow).is_err());
+        assert!(current_appendix(&workflow).is_err());
     }
     #[test]
     fn edited_preparation_cannot_claim_alternatives_for_a_different_selected_request() {
@@ -438,11 +453,11 @@ mod tests {
             panic!()
         };
         insert.forward.tail = "GG".into();
-        assert!(orientation_appendix(&workflow).unwrap().is_none());
+        assert!(current_appendix(&workflow).unwrap().is_none());
         workflow.builder.as_mut().unwrap().enabled = true;
-        assert!(orientation_appendix(&workflow).is_err());
+        assert!(current_appendix(&workflow).is_err());
         workflow.builder = None;
-        assert!(orientation_appendix(&workflow).unwrap().is_none());
+        assert!(current_appendix(&workflow).unwrap().is_none());
     }
     #[test]
     fn persisted_preparation_follows_a_fresh_intermediate_and_prunes_after_removal() {
@@ -480,7 +495,7 @@ mod tests {
             .remember_topo_preparation(preparation, &request)
             .unwrap();
         workflow.validate_structure().unwrap();
-        let appendix = orientation_appendix(&workflow).unwrap().unwrap();
+        let appendix = current_appendix(&workflow).unwrap().unwrap();
         assert_eq!(appendix.tables.len(), 1);
         // Upstream PCR, declared TOPO insert PCR, then the TOPO reaction.
         assert!(appendix.tables[0].heading.starts_with("Step 3:"));
@@ -666,7 +681,7 @@ mod tests {
             complete.product(0).unwrap().revision(),
             "Adding a downstream TOPO consumer must preserve its producer's exact identity"
         );
-        let appendix = orientation_appendix(&workflow).unwrap().unwrap();
+        let appendix = current_appendix(&workflow).unwrap().unwrap();
         assert_eq!(appendix.tables.len(), 1);
         // Upstream PCR, insert PCR, dA-tailing, then the TOPO reaction.
         assert!(appendix.tables[0].heading.starts_with("Step 4:"));
@@ -684,9 +699,29 @@ mod tests {
                 .count(),
             1
         );
-        let html = export(&workflow, Format::Html, &workflow.fingerprint().unwrap()).unwrap();
-        let html = String::from_utf8(html.bytes).unwrap();
-        assert!(html.contains("Intended and alternative products") && html.contains("Alternative"));
+        let other_evaluation = crate::verification::engine::reconstruct_with_tracked(&prefix_plan);
+        assert!(
+            orientation_appendix(&workflow, &other_evaluation).is_err(),
+            "A fresh evaluation of a different plan must not supply TOPO preparation material"
+        );
+        for format in [Format::Html, Format::Pdf] {
+            crate::verification::engine::take_evaluation_count();
+            let artifact = export(&workflow, format, &workflow.fingerprint().unwrap()).unwrap();
+            assert_eq!(
+                crate::verification::engine::take_evaluation_count(),
+                1,
+                "The common PCR prefix must not replay while constructing TOPO orientation output"
+            );
+            if format == Format::Html {
+                let html = String::from_utf8(artifact.bytes).unwrap();
+                assert!(
+                    html.contains("Intended and alternative products")
+                        && html.contains("Alternative")
+                );
+            } else {
+                assert!(artifact.bytes.starts_with(b"%PDF-"));
+            }
+        }
     }
     #[test]
     fn saved_native_pcr_template_keeps_its_reconstructed_identity_in_topo_protocols() {
@@ -850,7 +885,7 @@ mod tests {
             checked.product(1).unwrap().sequence.as_str(),
             "AGGGGCATCCCTTCGAATGA"
         );
-        let appendix = orientation_appendix(&resolved.workflow).unwrap().unwrap();
+        let appendix = current_appendix(&resolved.workflow).unwrap().unwrap();
         assert!(
             appendix.tables[0]
                 .rows

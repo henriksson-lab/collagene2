@@ -21,6 +21,7 @@ struct Inner {
     pending: Mutex<BTreeMap<String, Pending>>,
     revisions: Mutex<BTreeMap<String, Arc<std::sync::atomic::AtomicU64>>>,
     runtimes: Mutex<BTreeMap<String, CachedRuntime>>,
+    rotations: Arc<Rotations>,
 }
 struct CachedRuntime {
     fingerprint: blake3::Hash,
@@ -37,34 +38,141 @@ pub(crate) struct Credentials {
     gate: Arc<tokio::sync::Mutex<()>>,
     revision: Arc<std::sync::atomic::AtomicU64>,
     expected_revision: u64,
+    rotations: Arc<Rotations>,
+}
+#[derive(Default)]
+struct Rotations {
+    gates: Mutex<BTreeMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>>,
+}
+impl Rotations {
+    fn name(owner: &str, id: &str) -> String {
+        let mut hash = blake3::Hasher::new();
+        hash.update(owner.as_bytes());
+        hash.update(b"\0");
+        hash.update(id.as_bytes());
+        format!("ai-chatgpt-rotation-{}.lock", hash.finalize().to_hex())
+    }
+    fn gate(&self, name: &str) -> Result<Arc<tokio::sync::Mutex<()>>, String> {
+        let mut gates = self
+            .gates
+            .lock()
+            .map_err(|_| "ChatGPT rotation is unavailable.")?;
+        gates.retain(|_, gate| gate.strong_count() > 0);
+        if let Some(gate) = gates.get(name).and_then(std::sync::Weak::upgrade) {
+            return Ok(gate);
+        }
+        let gate = Arc::new(tokio::sync::Mutex::new(()));
+        gates.insert(name.into(), Arc::downgrade(&gate));
+        Ok(gate)
+    }
 }
 impl Credentials {
-    pub async fn connection(&self, id: &str) -> Result<crate::Connection, String> {
-        let _edit = self.gate.lock().await;
+    fn current(&self) -> Result<(), String> {
         if self.revision.load(std::sync::atomic::Ordering::SeqCst) != self.expected_revision {
             return Err("AI connection changed. Send the question again.".into());
         }
-        let _file = self
-            .store
-            .lock(&format!("{}.lock", Saved::filename(&self.owner)?))?;
-        let mut saved = Saved::load(&self.store, &self.owner)?;
-        let account = saved
-            .accounts
-            .iter_mut()
-            .find(|account| account.id == id && account.connected())
-            .ok_or("Sign in to ChatGPT again.")?;
-        let mut renewed = false;
-        if account.expires_at <= oauth::now()?.saturating_add(90) {
-            renewed = account.refresh().await.is_ok();
-            if !renewed && account.expires_at <= oauth::now()? {
-                return Err("ChatGPT access could not be renewed. Sign in again.".into());
+        Ok(())
+    }
+    pub async fn connection(&self, id: &str) -> Result<crate::Connection, String> {
+        let credentials = self.clone();
+        let id = id.to_owned();
+        // A dropped chat/model request must not abandon an already-issued rotating
+        // refresh token before the native owner can persist its replacement.
+        tokio::spawn(async move {
+            credentials
+                .resolve(
+                    id,
+                    |mut account| async move {
+                        let renewed = account.refresh().await.is_ok();
+                        (account, renewed)
+                    },
+                    |mut account| async move {
+                        account.disconnect().await;
+                    },
+                )
+                .await
+        })
+        .await
+        .map_err(|_| "ChatGPT credential renewal stopped.".to_owned())?
+    }
+    async fn resolve<F, R, V, W>(
+        &self,
+        id: String,
+        renew: F,
+        revoke: V,
+    ) -> Result<crate::Connection, String>
+    where
+        F: FnOnce(Registration) -> R,
+        R: std::future::Future<Output = (Registration, bool)>,
+        V: FnOnce(Registration) -> W,
+        W: std::future::Future<Output = ()>,
+    {
+        self.current()?;
+        let name = Rotations::name(&self.owner, &id);
+        let rotation = self.rotations.gate(&name)?;
+        let _rotation = rotation.lock().await;
+        let _rotation_file = self.store.lock_wait(name).await?;
+        let before = {
+            let _edit = self.gate.lock().await;
+            let _file = self
+                .store
+                .lock_wait(format!("{}.lock", Saved::filename(&self.owner)?))
+                .await?;
+            self.current()?;
+            let saved = Saved::load(&self.store, &self.owner)?;
+            if !saved.config.enabled {
+                return Err("Personal AI connections are disabled.".into());
             }
+            saved
+                .accounts
+                .iter()
+                .find(|account| account.id == id && account.connected())
+                .cloned()
+                .ok_or("Sign in to ChatGPT again.")?
+        };
+        if before.expires_at > oauth::now()?.saturating_add(90) {
+            return Ok(before.connection());
         }
-        let connection = account.connection();
+        // Only this registration's rotation ownership spans the network request.
+        let (candidate, renewed) = renew(before.clone()).await;
+        let connection = {
+            let _edit = self.gate.lock().await;
+            let _file = self
+                .store
+                .lock_wait(format!("{}.lock", Saved::filename(&self.owner)?))
+                .await?;
+            let mut saved = Saved::load(&self.store, &self.owner)?;
+            match saved
+                .accounts
+                .iter()
+                .position(|account| account.same_session(&before))
+            {
+                None => None,
+                Some(index) => {
+                    if renewed {
+                        saved.accounts[index].renew_tokens_from(&candidate);
+                        saved.save(&self.store)?;
+                    }
+                    self.current()?;
+                    if !saved.config.enabled {
+                        return Err("Personal AI connections are disabled.".into());
+                    }
+                    if saved.accounts[index].expires_at <= oauth::now()? {
+                        return Err("ChatGPT access could not be renewed. Sign in again.".into());
+                    }
+                    Some(saved.accounts[index].connection())
+                }
+            }
+        };
+        if let Some(connection) = connection {
+            return Ok(connection);
+        }
+        // Sign-out/removal/reconnection won the race. Never reinstall the old
+        // registration; revoke a newly issued orphaned session outside profile locks.
         if renewed {
-            saved.save(&self.store)?;
+            revoke(candidate).await;
         }
-        Ok(connection)
+        Err("ChatGPT account changed during renewal. Send the question again.".into())
     }
 }
 
@@ -174,6 +282,7 @@ impl Personal {
                 pending: Mutex::new(BTreeMap::new()),
                 revisions: Mutex::new(BTreeMap::new()),
                 runtimes: Mutex::new(BTreeMap::new()),
+                rotations: Arc::new(Rotations::default()),
             }),
         }
     }
@@ -258,6 +367,7 @@ impl Personal {
             gate: gate.clone(),
             revision: revision.clone(),
             expected_revision: personal_revision,
+            rotations: self.inner.rotations.clone(),
         };
         let mut host = base.with_configuration(config, owned, credentials)?;
         host.validity = Some((revision, personal_revision));
@@ -299,6 +409,24 @@ impl Personal {
         owner: &str,
         local: bool,
     ) -> Result<wire::Response, String> {
+        if let wire::Request::DisconnectChatGpt { account }
+        | wire::Request::RemoveChatGpt { account } = request
+        {
+            return self
+                .disconnect(
+                    owner,
+                    account,
+                    local,
+                    matches!(request, wire::Request::RemoveChatGpt { .. }),
+                    |mut registration| async move {
+                        // Finish revocation even if its HTTP/UI caller disconnects.
+                        tokio::spawn(async move { registration.disconnect().await })
+                            .await
+                            .unwrap_or(false)
+                    },
+                )
+                .await;
+        }
         let gate = self.owner_gate(owner)?;
         let _edit = gate.lock().await;
         let _file = self
@@ -306,7 +434,6 @@ impl Personal {
             .store
             .lock(&format!("{}.lock", Saved::filename(owner)?))?;
         let mut saved = Saved::load(&self.inner.store, owner)?;
-        let mut notice = None;
         match request {
             wire::Request::PersonalSettings => {}
             wire::Request::ConfigurePersonal {
@@ -413,41 +540,74 @@ impl Personal {
                     }
                 }
             }
-            wire::Request::DisconnectChatGpt { account }
-            | wire::Request::RemoveChatGpt { account } => {
-                let remove = matches!(request, wire::Request::RemoveChatGpt { .. });
-                self.changed(owner)?;
-                {
-                    let mut pending = self
-                        .inner
-                        .pending
-                        .lock()
-                        .map_err(|_| "Sign-in registry is unavailable.")?;
-                    pending.retain(|_, flow| {
-                        if flow.owner == owner {
-                            let _ = flow.cancellation.send(true);
-                            false
-                        } else {
-                            true
-                        }
-                    });
-                }
-                let index = saved
-                    .accounts
-                    .iter()
-                    .position(|saved| &saved.id == account)
-                    .ok_or("ChatGPT account is unavailable.")?;
-                if !saved.accounts[index].disconnect().await {
-                    notice = Some("Signed out locally. Remote revocation was not confirmed; disconnect Collagene in ChatGPT settings.".into());
-                }
-                if remove {
-                    saved.accounts.remove(index);
-                }
-                saved.save(&self.inner.store)?;
-                self.changed(owner)?;
-            }
             _ => return Err("Unsupported personal AI request.".into()),
         }
+        Ok(Self::settings(&saved, local, None))
+    }
+    async fn disconnect<F, R>(
+        &self,
+        owner: &str,
+        account: &str,
+        local: bool,
+        remove: bool,
+        revoke: F,
+    ) -> Result<wire::Response, String>
+    where
+        F: FnOnce(Registration) -> R,
+        R: std::future::Future<Output = bool>,
+    {
+        let gate = self.owner_gate(owner)?;
+        let registration = {
+            let _edit = gate.lock().await;
+            let _file = self
+                .inner
+                .store
+                .lock_wait(format!("{}.lock", Saved::filename(owner)?))
+                .await?;
+            let mut saved = Saved::load(&self.inner.store, owner)?;
+            let index = saved
+                .accounts
+                .iter()
+                .position(|saved| saved.id == account)
+                .ok_or("ChatGPT account is unavailable.")?;
+            let registration = saved.accounts[index].clone();
+            {
+                let mut pending = self
+                    .inner
+                    .pending
+                    .lock()
+                    .map_err(|_| "Sign-in registry is unavailable.")?;
+                pending.retain(|_, flow| {
+                    if flow.owner == owner {
+                        let _ = flow.cancellation.send(true);
+                        false
+                    } else {
+                        true
+                    }
+                });
+            }
+            // Commit the user's local decision before any revocation request.
+            // A concurrent renewal will compare against this disconnected state.
+            self.changed(owner)?;
+            if remove {
+                saved.accounts.remove(index);
+            } else {
+                saved.accounts[index].clear_tokens();
+            }
+            saved.save(&self.inner.store)?;
+            registration
+        };
+        let confirmed = revoke(registration).await;
+        let notice = (!confirmed).then(|| "Signed out locally. Remote revocation was not confirmed; disconnect Collagene in ChatGPT settings.".into());
+        let _edit = gate.lock().await;
+        let _file = self
+            .inner
+            .store
+            .lock_wait(format!("{}.lock", Saved::filename(owner)?))
+            .await?;
+        // A different settings edit may have completed while remote revocation
+        // was in flight. Return that current profile, never an old snapshot.
+        let saved = Saved::load(&self.inner.store, owner)?;
         Ok(Self::settings(&saved, local, notice))
     }
     fn owner_gate(&self, owner: &str) -> Result<Arc<tokio::sync::Mutex<()>>, String> {
@@ -900,9 +1060,34 @@ mod tests {
                         assert!(count > 0 && request.len() + count <= 16384);
                         request.extend_from_slice(&buffer[..count]);
                     }
-                    assert!(request.starts_with(b"GET /v1/models "));
-                    thread_requests.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                    let body = r#"{"data":[{"id":"local-model"}]}"#;
+                    let header_end = request
+                        .windows(4)
+                        .position(|bytes| bytes == b"\r\n\r\n")
+                        .unwrap()
+                        + 4;
+                    let headers = std::str::from_utf8(&request[..header_end]).unwrap();
+                    let length = headers
+                        .lines()
+                        .find_map(|line| {
+                            let (key, value) = line.split_once(':')?;
+                            key.eq_ignore_ascii_case("content-length")
+                                .then(|| value.trim().parse::<usize>().unwrap())
+                        })
+                        .unwrap_or(0);
+                    assert!(length <= 512 * 1024);
+                    while request.len() < header_end + length {
+                        let mut buffer = [0; 8192];
+                        let count = socket.read(&mut buffer).unwrap();
+                        assert!(count > 0);
+                        request.extend_from_slice(&buffer[..count]);
+                    }
+                    let body = if request.starts_with(b"GET /v1/models ") {
+                        thread_requests.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        r#"{"data":[{"id":"local-model"}]}"#
+                    } else {
+                        assert!(request.starts_with(b"POST /v1/chat/completions "));
+                        r#"{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"Local response."}}]}"#
+                    };
                     write!(socket, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body).unwrap();
                 }
             });
@@ -977,5 +1162,285 @@ mod tests {
         let restricted = personal.host(&base, "alice", false).await.unwrap();
         assert!(restricted.selected_provider(&choice, 256).await.is_err());
         assert_eq!(server.count(), 4);
+    }
+    fn renewed(mut registration: Registration, label: &str) -> Registration {
+        let mut value = serde_json::to_value(&registration).unwrap();
+        value["access_token"] = serde_json::json!(format!("{label}-access"));
+        value["refresh_token"] = serde_json::json!(format!("{label}-refresh"));
+        value["expires_at"] = serde_json::json!(u64::MAX);
+        registration = serde_json::from_value(value).unwrap();
+        registration
+    }
+
+    fn empty_host() -> Host {
+        Host::new(Config {
+            connections: vec![],
+            default_connection: None,
+            enabled: true,
+        })
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn pending_renewal_allows_settings_local_chat_and_preserves_concurrent_edits() {
+        let (_root, personal) = personal();
+        let server = ModelServer::new();
+        let base = empty_host();
+        let mut saved = Saved::load(&personal.inner.store, "alice").unwrap();
+        saved.accounts = vec![registration(0, true, 0)];
+        saved.config.connections = vec![local_connection("local", &server.endpoint)];
+        saved.save(&personal.inner.store).unwrap();
+        let credentials = personal
+            .host(&base, "alice", true)
+            .await
+            .unwrap()
+            .credentials
+            .unwrap();
+        let (entered, waiting) = tokio::sync::oneshot::channel();
+        let (release, paused) = tokio::sync::oneshot::channel();
+        let renewal = tokio::spawn(async move {
+            credentials
+                .resolve(
+                    "chatgpt-fixture-0".into(),
+                    |account| async move {
+                        entered.send(()).unwrap();
+                        paused.await.unwrap();
+                        (renewed(account, "rotated"), true)
+                    },
+                    |_| async { panic!("a still-current session must not be revoked") },
+                )
+                .await
+        });
+        waiting.await.unwrap();
+        let response = tokio::time::timeout(Duration::from_secs(5), async {
+            let settings = personal
+                .request(&wire::Request::PersonalSettings, "alice", true)
+                .await;
+            assert!(matches!(
+                settings,
+                Some(wire::Response::PersonalSettings(_))
+            ));
+            let host = personal.host(&base, "alice", true).await.unwrap();
+            host.chat(
+                collagene_model::Molecule::dna(
+                    "Local fixture",
+                    "ACGT",
+                    collagene_model::Topology::Circular,
+                )
+                .unwrap(),
+                vec![],
+                None,
+                None,
+                vec![wire::Message {
+                    role: wire::Role::User,
+                    content: "What is DNA?".into(),
+                }],
+                wire::ModelChoice {
+                    connection_id: "personal-local".into(),
+                    model: "local-model".into(),
+                },
+                wire::DEFAULT_PLANNING_INSTRUCTION.into(),
+                Arc::new(|_| {}),
+                Arc::new(|_| {}),
+            )
+            .await
+        })
+        .await
+        .expect("unrelated local chat/settings waited for remote credential renewal");
+        assert!(
+            matches!(response, wire::Response::Answer { message, .. } if message == "Local response.")
+        );
+        let edit = wire::Request::ConfigurePersonal {
+            connections: vec![wire::ConnectionInput {
+                id: "local".into(),
+                name: "Renamed while refreshing".into(),
+                kind: wire::ConnectionKind::OpenAiCompatible,
+                endpoint: server.endpoint.clone(),
+                default_model: "local-model".into(),
+                api_key: None,
+                clear_api_key: false,
+                enabled: true,
+            }],
+            default_connection: Some("local".into()),
+            enabled: true,
+        };
+        assert!(matches!(
+            personal.request(&edit, "alice", true).await,
+            Some(wire::Response::PersonalSettings(_))
+        ));
+        release.send(()).unwrap();
+        assert!(
+            renewal.await.unwrap().is_err(),
+            "the old caller's configuration revision is stale"
+        );
+        let saved = Saved::load(&personal.inner.store, "alice").unwrap();
+        assert_eq!(saved.config.connections[0].name, "Renamed while refreshing");
+        assert_eq!(saved.config.default_connection.as_deref(), Some("local"));
+        assert_eq!(
+            saved.accounts[0].connection().api_key.as_deref(),
+            Some("rotated-access")
+        );
+    }
+
+    #[tokio::test]
+    async fn delayed_refresh_cannot_resurrect_signed_out_removed_or_reconnected_accounts() {
+        for remove in [false, true] {
+            let (_root, personal) = personal();
+            let base = empty_host();
+            let mut saved = Saved::load(&personal.inner.store, "alice").unwrap();
+            saved.accounts = vec![registration(0, true, 0)];
+            saved.save(&personal.inner.store).unwrap();
+            let credentials = personal
+                .host(&base, "alice", true)
+                .await
+                .unwrap()
+                .credentials
+                .unwrap();
+            let (entered, waiting) = tokio::sync::oneshot::channel();
+            let (release, paused) = tokio::sync::oneshot::channel();
+            let revoked = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let orphan_revoked = revoked.clone();
+            let renewal = tokio::spawn(async move {
+                credentials
+                    .resolve(
+                        "chatgpt-fixture-0".into(),
+                        |account| async move {
+                            entered.send(()).unwrap();
+                            paused.await.unwrap();
+                            (renewed(account, "obsolete-renewal"), true)
+                        },
+                        move |_| async move {
+                            orphan_revoked.store(true, std::sync::atomic::Ordering::SeqCst);
+                        },
+                    )
+                    .await
+            });
+            waiting.await.unwrap();
+            let disconnect_owner = personal.clone();
+            let (revoking, revocation_started) = tokio::sync::oneshot::channel();
+            let (finish_revoke, revoke_paused) = tokio::sync::oneshot::channel();
+            let disconnect = tokio::spawn(async move {
+                disconnect_owner
+                    .disconnect("alice", "chatgpt-fixture-0", true, remove, |_| async move {
+                        revoking.send(()).unwrap();
+                        revoke_paused.await.unwrap();
+                        true
+                    })
+                    .await
+            });
+            tokio::time::timeout(Duration::from_secs(5), revocation_started)
+                .await
+                .expect("local sign-out waited for in-flight renewal")
+                .unwrap();
+            let saved = Saved::load(&personal.inner.store, "alice").unwrap();
+            assert_eq!(saved.accounts.len(), usize::from(!remove));
+            assert!(saved.accounts.iter().all(|account| !account.connected()));
+            let response = tokio::time::timeout(
+                Duration::from_secs(5),
+                personal.request(&wire::Request::PersonalSettings, "alice", true),
+            )
+            .await
+            .expect("settings waited for remote revocation");
+            assert!(matches!(
+                response,
+                Some(wire::Response::PersonalSettings(_))
+            ));
+            complete(
+                &personal,
+                "alice",
+                "new-login",
+                renewed(registration(0, true, 0), "new-login"),
+            );
+            assert!(matches!(
+                personal
+                    .request(
+                        &wire::Request::PollChatGpt {
+                            attempt: "new-login".into()
+                        },
+                        "alice",
+                        true
+                    )
+                    .await,
+                Some(wire::Response::PersonalSettings(_))
+            ));
+            release.send(()).unwrap();
+            assert!(renewal.await.unwrap().is_err());
+            assert!(revoked.load(std::sync::atomic::Ordering::SeqCst));
+            let saved = Saved::load(&personal.inner.store, "alice").unwrap();
+            assert_eq!(saved.accounts.len(), 1);
+            assert_eq!(
+                saved.accounts[0].connection().api_key.as_deref(),
+                Some("new-login-access")
+            );
+            finish_revoke.send(()).unwrap();
+            let reply = disconnect.await.unwrap().unwrap();
+            assert!(
+                matches!(reply, wire::Response::PersonalSettings(settings) if settings.accounts[0].connected)
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn native_owners_share_rotation_lock_and_reuse_committed_token() {
+        let (root, first) = personal();
+        let second = Personal::new(Arc::new(ConfigStore::open(&root.0).unwrap()));
+        let base = empty_host();
+        let mut saved = Saved::load(&first.inner.store, "alice").unwrap();
+        saved.accounts = vec![registration(0, true, 0)];
+        saved.save(&first.inner.store).unwrap();
+        let a = first
+            .host(&base, "alice", true)
+            .await
+            .unwrap()
+            .credentials
+            .unwrap();
+        let b = second
+            .host(&base, "alice", true)
+            .await
+            .unwrap()
+            .credentials
+            .unwrap();
+        let (entered, waiting) = tokio::sync::oneshot::channel();
+        let (release, paused) = tokio::sync::oneshot::channel();
+        let rotation = tokio::spawn(async move {
+            a.resolve(
+                "chatgpt-fixture-0".into(),
+                |account| async move {
+                    entered.send(()).unwrap();
+                    paused.await.unwrap();
+                    (renewed(account, "one-rotation"), true)
+                },
+                |_| async { panic!("valid rotation must not be revoked") },
+            )
+            .await
+        });
+        waiting.await.unwrap();
+        let duplicate = tokio::spawn(async move {
+            b.resolve(
+                "chatgpt-fixture-0".into(),
+                |_| async { panic!("committed rotation must be reused") },
+                |_| async {},
+            )
+            .await
+        });
+        let settings = tokio::time::timeout(
+            Duration::from_secs(5),
+            second.request(&wire::Request::PersonalSettings, "alice", true),
+        )
+        .await
+        .expect("another process's rotation blocked settings");
+        assert!(matches!(
+            settings,
+            Some(wire::Response::PersonalSettings(_))
+        ));
+        release.send(()).unwrap();
+        assert_eq!(
+            rotation.await.unwrap().unwrap().api_key.as_deref(),
+            Some("one-rotation-access")
+        );
+        assert_eq!(
+            duplicate.await.unwrap().unwrap().api_key.as_deref(),
+            Some("one-rotation-access")
+        );
     }
 }

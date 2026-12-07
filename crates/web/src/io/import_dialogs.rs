@@ -266,16 +266,20 @@ pub(crate) fn ImportDialogs(
                     ) else {
                         return;
                     };
-                    let epoch = workspace_epoch.get_untracked();
+                    let task = match session.imports.start() {
+                        Ok(task) => task,
+                        Err(error) => { modal_error.set(error); return; }
+                    };
                     spawn_local(async move {
+                        if !task.current() { return; }
                         let result = crate::io::native_files::import_fastq(
                                 (*bytes).clone(),
                                 encoding,
+                                task.cancellation(),
                             )
                             .await;
-                        if workspace_epoch.get_untracked() != epoch
-                            || workspace_restoring.get_untracked()
-                            || modal.get_untracked() != "fastq"
+                        if !task.current()
+                            || modal.try_get_untracked().as_deref() != Some("fastq")
                             || !pending_fastq
                                 .with_untracked(|current| {
                                     current
@@ -407,14 +411,17 @@ pub(crate) fn ImportDialogs(
                         modal.set("fastq");
                         return;
                     }
-                    let epoch = workspace_epoch.get_untracked();
+                    let task = match session.imports.start() {
+                        Ok(task) => task,
+                        Err(error) => { modal_error.set(error); return; }
+                    };
                     let expected = text.clone();
                     spawn_local(async move {
-                        let result = crate::io::native_files::import_text(text).await;
-                        if workspace_epoch.get_untracked() != epoch
-                            || workspace_restoring.get_untracked()
-                            || modal.get_untracked() != "import"
-                            || import_text.get_untracked() != expected
+                        if !task.current() { return; }
+                        let result = crate::io::native_files::import_text(text, task.cancellation()).await;
+                        if !task.current()
+                            || modal.try_get_untracked().as_deref() != Some("import")
+                            || import_text.try_get_untracked().as_ref() != Some(&expected)
                         {
                             return;
                         }
@@ -497,6 +504,7 @@ pub(crate) fn ImportDialogs(
                         });
                         view! {
                             <crate::io::sequence_compat_import::SequenceCompatImport
+                            imports=session.imports
                                 source
                                 name
                                 profile

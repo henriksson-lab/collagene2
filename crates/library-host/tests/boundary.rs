@@ -664,11 +664,9 @@ fn cloning_workflows_are_distinct_shared_documents_with_native_validation_and_re
         }
     };
     let initial = payload(&workflow);
-    assert!(
-        host::document_publication_scope(&access, &initial)
-            .unwrap()
-            .is_none()
-    );
+    assert!(host::document_publication_scope(&access, &initial)
+        .unwrap()
+        .is_none());
     let wire::Success::Imported(document) = success(call(
         &mut db,
         &access,
@@ -921,4 +919,124 @@ fn collagene_source_package_cannot_publish_an_unselected_private_record() {
             original
         );
     }
+}
+
+#[test]
+fn tree_import_counts_large_original_files_as_binary_bytes() {
+    let mut original = b"<oneseq><!--".to_vec();
+    original.resize(original.len() + (16 << 20) + (64 << 10), b'x');
+    original.extend_from_slice(
+        b"--><sequence name='Large original' su='ACGT' sl='TGCA' circular='false'/></oneseq>",
+    );
+    let report = collagene_core::formats::original::import_collagene_xml(&original).unwrap();
+    report.validate_bounds().unwrap();
+    let bytes =
+        protocol::document::NativeDocument::save(&report.molecules[0], &report.sources).unwrap();
+    assert!(bytes.len() < wire::MAX_DOCUMENT_BYTES);
+    let payload = wire::Payload {
+        kind: wire::PayloadKind::NativeDocument,
+        archive_hash: wire::Digest::of(&bytes),
+        bytes: wire::Blob::new(bytes).unwrap(),
+        selection: None,
+        sharing: None,
+    };
+    let (mut db, access) = setup();
+    let imported = success(call(
+        &mut db,
+        &access,
+        wire::Request::ImportTree {
+            folder: None,
+            expected_catalog_generation: 0,
+            documents: wire::Rows::new(vec![wire::TreeDocument {
+                path: wire::Rows::new(vec![]).unwrap(),
+                name: wire::Name::new("Large original").unwrap(),
+                payload,
+            }])
+            .unwrap(),
+        },
+        None,
+    ));
+    let wire::Success::ImportedTree(imported) = imported else {
+        panic!("expected imported original");
+    };
+    assert_eq!(imported.documents.len(), 1);
+    let opened = success(call(
+        &mut db,
+        &access,
+        wire::Request::OpenDocument {
+            id: imported.documents[0].id.clone(),
+            revision: None,
+        },
+        None,
+    ));
+    let wire::Success::Opened { payload, .. } = opened else {
+        panic!("expected opened original");
+    };
+    let native = protocol::document::NativeDocument::load(payload.bytes.as_slice()).unwrap();
+    let retained =
+        collagene_core::formats::original::source::original(&native.molecule, &native.sources)
+            .unwrap();
+    assert!(retained == original.as_slice());
+}
+
+#[test]
+fn tree_import_still_rejects_genuine_expansion_overflow_before_mutating_the_catalog() {
+    use collagene_core::documents::{history::DocumentHistory, reference_edit::Operation as Edit};
+    // Archives deduplicate the immutable original; retained revisions still need
+    // their full normalized-model admission after decoding each compact archive.
+    let original = "A".repeat(2 << 20);
+    let mut documents = Vec::new();
+    for index in 0..2 {
+        let id = format!("expanded-{index}");
+        let mut molecule = Molecule::dna(&id, "ACGT", Topology::Linear).unwrap();
+        molecule.original_genbank = Some(original.clone());
+        let mut history = DocumentHistory::new(&id, molecule).unwrap();
+        for state in 0..17 {
+            history
+                .commit(
+                    vec![Edit::Rename {
+                        name: format!("revision-{index}-{state}"),
+                    }],
+                    "Rename",
+                )
+                .unwrap();
+        }
+        let mut frame = Workspace {
+            name: id.clone(),
+            active_document: id,
+            documents: vec![],
+            revisions: Default::default(),
+            history: vec![],
+            candidates: vec![],
+            active_candidate: None,
+            attachments: Default::default(),
+        };
+        history.contribute(&mut frame).unwrap();
+        frame.validate().unwrap();
+        documents.push(wire::TreeDocument {
+            path: wire::Rows::new(vec![]).unwrap(),
+            name: wire::Name::new(format!("Expanded {index}")).unwrap(),
+            payload: archive(&frame, 0, wire::WorkspaceSharing::DocumentClosure),
+        });
+    }
+    assert!(
+        documents
+            .iter()
+            .map(|document| document.payload.bytes.as_slice().len())
+            .sum::<usize>()
+            < wire::MAX_ARCHIVE_BYTES
+    );
+    let (mut db, access) = setup();
+    let rejected = call(
+        &mut db,
+        &access,
+        wire::Request::ImportTree {
+            folder: None,
+            expected_catalog_generation: 0,
+            documents: wire::Rows::new(documents).unwrap(),
+        },
+        None,
+    );
+    assert!(matches!(rejected, wire::Outcome::Failure(_)));
+    assert_eq!(db.lab(&access).unwrap().catalog_generation, 0);
 }

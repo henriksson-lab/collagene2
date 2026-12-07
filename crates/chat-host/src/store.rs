@@ -22,9 +22,7 @@ pub struct ConfigStore {
     directory: Dir,
 }
 impl ConfigStore {
-    /// OS-backed advisory lock also serializes rotating credentials across processes.
-    pub(crate) fn lock(&self, name: &str) -> Result<std::fs::File, String> {
-        use fs2::FileExt;
+    fn open_lock(&self, name: &str) -> Result<std::fs::File, String> {
         let mut options = cap_std::fs::OpenOptions::new();
         options
             .read(true)
@@ -36,15 +34,35 @@ impl ConfigStore {
             use cap_std::fs::OpenOptionsExt;
             options.mode(0o600);
         }
-        let file = self
-            .directory
+        self.directory
             .open_with(name, &options)
-            .map_err(|_| "Cannot lock personal AI settings.")?
-            .into_std();
+            .map(|file| file.into_std())
+            .map_err(|_| "Cannot lock personal AI settings.".into())
+    }
+    /// A short, nonblocking configuration edit. Token network I/O never owns this lock.
+    pub(crate) fn lock(&self, name: &str) -> Result<std::fs::File, String> {
+        use fs2::FileExt;
+        let file = self.open_lock(name)?;
         file.try_lock_exclusive().map_err(
             |_| "Personal AI settings are in use by another Collagene instance. Try again shortly.",
         )?;
         Ok(file)
+    }
+    /// Wait off the async runtime for durable credential rotation/commit ownership.
+    pub(crate) async fn lock_wait(
+        self: &std::sync::Arc<Self>,
+        name: String,
+    ) -> Result<std::fs::File, String> {
+        let store = self.clone();
+        tokio::task::spawn_blocking(move || {
+            use fs2::FileExt;
+            let file = store.open_lock(&name)?;
+            file.lock_exclusive()
+                .map_err(|_| "Cannot lock personal AI settings.".to_owned())?;
+            Ok(file)
+        })
+        .await
+        .map_err(|_| "Personal AI settings lock stopped.".to_owned())?
     }
     pub fn open(root: &Path) -> Result<Self, String> {
         let metadata = std::fs::symlink_metadata(root)

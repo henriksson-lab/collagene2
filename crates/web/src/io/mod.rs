@@ -40,3 +40,6 @@ pub(crate) mod migration;
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod snapgene_source;
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod imports;

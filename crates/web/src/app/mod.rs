@@ -1132,6 +1132,7 @@ pub fn App() -> impl IntoView {
         )?;
         Ok::<_, String>(frame)
     });
+    session.configure_imports(library_snapshot);
     workflows.configure(library_snapshot, workspace_epoch, workspace_restoring);
     let library_capture = LibraryController {
         session,

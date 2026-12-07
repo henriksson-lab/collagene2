@@ -1,5 +1,5 @@
 //! GenBank import/export uses the canonical model-layer INSDC location codec.
-use base64::{Engine as _, engine::general_purpose::STANDARD};
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 use collagene_model::annotations::insdc::location_text;
 use collagene_model::genbank_edit::{self, CitationProjection, SourceOnlyReason, VerifiedLog};
 use collagene_model::*;
@@ -194,22 +194,17 @@ impl ImportReport {
     /// Charge binary originals once at their actual byte size, rather than as
     /// JSON arrays of numeric octets or repeated per-record metadata.
     pub fn retained_bytes(&self) -> Result<usize, Error> {
-        let mut bytes = crate::encoding::bounded_json::size(
+        let bytes = crate::encoding::bounded_json::size(
             &(&self.molecules, &self.warnings),
             MAX_IMPORT_BYTES,
         )?;
-        for (hash, file) in &self.sources {
-            let metadata = crate::encoding::bounded_json::size(
-                &(hash, &file.kind, &file.name, &file.media_type),
+        bytes
+            .checked_add(crate::formats::original::source::retained_bytes(
+                &self.sources,
                 MAX_IMPORT_BYTES,
-            )?;
-            bytes = bytes
-                .checked_add(file.bytes.len())
-                .and_then(|bytes| bytes.checked_add(metadata))
-                .filter(|bytes| *bytes <= MAX_IMPORT_BYTES)
-                .ok_or(Error::TooLarge)?;
-        }
-        Ok(bytes)
+            )?)
+            .filter(|bytes| *bytes <= MAX_IMPORT_BYTES)
+            .ok_or(Error::TooLarge)
     }
 }
 

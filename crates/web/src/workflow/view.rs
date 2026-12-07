@@ -1,6 +1,6 @@
 use super::analysis::{CalculationPin, invalidate_builder_derivation};
 use super::collection::{CaptureCompletion, CaptureQueue, PendingCapture};
-use super::imports::FileImports;
+use crate::io::imports::model::FileImports;
 use crate::workspace::document_tabs_model::{DocumentItem, DocumentKind, Tabs};
 use collagene_core::planning::workflow::{Assessment, BuilderChoices, MAX_FILE_BYTES, Workflow};
 use collagene_core::protocol::{

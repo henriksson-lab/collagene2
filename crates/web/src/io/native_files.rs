@@ -27,6 +27,7 @@ pub async fn import(
     bytes: Vec<u8>,
     filename: String,
     profile: ImportProfile,
+    alive: std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> Result<ImportOutcome, String> {
     let request = ImportRequest {
         bytes,
@@ -34,11 +35,14 @@ pub async fn import(
         profile,
     };
     let revision = request.revision().map_err(|e| e.to_string())?;
-    let reply = analysis::analyze(Request {
-        id: next_id(),
-        revision: revision.clone(),
-        job: AnalysisJob::ImportSequenceFile { request },
-    })
+    let reply = analysis::analyze_cancellable(
+        Request {
+            id: next_id(),
+            revision: revision.clone(),
+            job: AnalysisJob::ImportSequenceFile { request },
+        },
+        alive,
+    )
     .await?;
     match reply.result {
         AnalysisResult::SequenceFileImported(value) => {
@@ -51,11 +55,15 @@ pub async fn import(
         _ => Err("Unexpected sequence import response.".into()),
     }
 }
-pub async fn import_text(text: String) -> Result<ImportReport, String> {
+pub async fn import_text(
+    text: String,
+    alive: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> Result<ImportReport, String> {
     match import(
         text.into_bytes(),
         "Pasted sequence".into(),
         ImportProfile::Text,
+        alive,
     )
     .await?
     {
@@ -66,11 +74,13 @@ pub async fn import_text(text: String) -> Result<ImportReport, String> {
 pub async fn import_fastq(
     bytes: Vec<u8>,
     encoding: collagene_core::formats::oligos::QualityEncoding,
+    alive: std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> Result<ImportReport, String> {
     match import(
         bytes,
         "FASTQ reads".into(),
         ImportProfile::Fastq { encoding },
+        alive,
     )
     .await?
     {
@@ -196,13 +206,17 @@ pub fn download_oligo(
 
 pub async fn import_planning(
     bytes: Vec<u8>,
+    alive: std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> Result<collagene_core::formats::sequence::file_service::PlanningInput, String> {
     let revision = blake3::hash(&bytes).to_hex().to_string();
-    let response = analysis::analyze(Request {
-        id: next_id(),
-        revision: revision.clone(),
-        job: AnalysisJob::ImportPlanningFile { bytes },
-    })
+    let response = analysis::analyze_cancellable(
+        Request {
+            id: next_id(),
+            revision: revision.clone(),
+            job: AnalysisJob::ImportPlanningFile { bytes },
+        },
+        alive,
+    )
     .await?;
     match response.result {
         AnalysisResult::PlanningFileImported(value) => {

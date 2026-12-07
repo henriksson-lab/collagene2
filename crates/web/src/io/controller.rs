@@ -84,10 +84,8 @@ impl ImportController {
             documents,
             active,
             workspace_restoring,
-            workspace_epoch,
             ..
         } = self.session;
-        let ViewerSelection { molecule, .. } = self.viewer;
         let ShellState {
             panel,
             message,
@@ -105,11 +103,19 @@ impl ImportController {
                 input.set_value("");
                 return;
             }
-            let opened_epoch = workspace_epoch.get_untracked();
+            let task = match session.imports.start() {
+                Ok(task) => task,
+                Err(error) => {
+                    message.set(error);
+                    input.set_value("");
+                    return;
+                }
+            };
             spawn_local(async move {
-                let mut imported = vec![];
-                let mut warnings = vec![];
-                let mut source_files = collagene_core::formats::original::source::Files::new();
+                if !task.current() {
+                    return;
+                }
+                let mut imported = super::imports::admission::ImportBatch::new();
                 let file_count = files.len();
                 let mut requested_target = None::<String>;
                 for file in files {
@@ -117,19 +123,17 @@ impl ImportController {
                         message.set("File exceeds the 32 MiB payload import limit.".into());
                         return;
                     }
-                    let bytes = match JsFuture::from(file.array_buffer()).await {
+                    let read = JsFuture::from(file.array_buffer()).await;
+                    if !task.current() {
+                        return;
+                    }
+                    let bytes = match read {
                         Ok(buffer) => js_sys::Uint8Array::new(&buffer).to_vec(),
                         Err(_) => {
                             message.set("Could not read file.".into());
                             return;
                         }
                     };
-                    if workspace_restoring.get_untracked()
-                        || workspace_epoch.get_untracked() != opened_epoch
-                    {
-                        message.set("The workspace changed while reading files. Reopen the files to import them here.".into());
-                        return;
-                    }
                     let extension = file
                         .name()
                         .rsplit('.')
@@ -368,18 +372,22 @@ impl ImportController {
                             message.set("Open a candidate separately from sequence files.".into());
                             return;
                         }
-                        let imported_file = crate::io::native_files::import_planning(bytes).await;
-                        if workspace_restoring.get_untracked()
-                            || workspace_epoch.get_untracked() != opened_epoch
-                        {
-                            message.set("The workspace changed during import.".into());
+                        let imported_file =
+                            crate::io::native_files::import_planning(bytes, task.cancellation())
+                                .await;
+                        if !task.current() {
                             return;
                         }
                         match imported_file {
                             Ok(collagene_core::formats::sequence::file_service::PlanningInput::Candidate(imported_candidate))=>{
                                 candidate_events.set(None);candidate.set(Some(imported_candidate));plan_generation.update(|g|*g=g.wrapping_add(1));plan_report.set(None);last_plan.set(None);last_plan_target.set(None);panel.set("plan");message.set(String::new());return;
                             }
-                            Ok(collagene_core::formats::sequence::file_service::PlanningInput::Workspace(snapshot))=>{requested_target=Some(snapshot.target_revision);imported.extend(snapshot.documents);}
+                            Ok(collagene_core::formats::sequence::file_service::PlanningInput::Workspace(snapshot)) => {
+                                requested_target = Some(snapshot.target_revision);
+                                if let Err(error) = imported.append(formats::ImportReport {
+                                    molecules: snapshot.documents, warnings: vec![], sources: Default::default(),
+                                }) { message.set(error); return; }
+                            }
                             Err(error)=>{message.set(error);return;}
                         }
                     } else {
@@ -391,12 +399,10 @@ impl ImportController {
                             (*source).clone(),
                             file.name(),
                             ImportProfile::Auto,
+                            task.cancellation(),
                         )
                         .await;
-                        if workspace_restoring.get_untracked()
-                            || workspace_epoch.get_untracked() != opened_epoch
-                        {
-                            message.set("The workspace changed during import.".into());
+                        if !task.current() {
                             return;
                         }
                         match outcome {
@@ -423,15 +429,10 @@ impl ImportController {
                                 return;
                             }
                             Ok(ImportOutcome::Imported(report)) => {
-                                if let Err(error) = collagene_core::formats::original::source::merge(
-                                    &mut source_files,
-                                    report.sources,
-                                ) {
-                                    message.set(error.to_string());
+                                if let Err(error) = imported.append(report) {
+                                    message.set(error);
                                     return;
                                 }
-                                imported.extend(report.molecules);
-                                warnings.extend(report.warnings);
                             }
                             Err(error) => {
                                 message.set(format!("{}: {error}", file.name()));
@@ -439,18 +440,19 @@ impl ImportController {
                             }
                         }
                     }
-                    if imported.len() > 1000
-                        || imported.iter().map(document_bytes).sum::<usize>() > MAX_WORKSPACE_BYTES
-                    {
-                        message.set("Import exceeds this prototype's 1,000-document / 64 MiB workspace limit. Open a smaller selection of files.".into());
+                }
+                if !task.current() {
+                    return;
+                }
+                let report = match imported.finish() {
+                    Ok(report) => report,
+                    Err(error) => {
+                        message.set(error);
                         return;
                     }
-                }
-                if let Err(error) = session.add_import(formats::ImportReport {
-                    molecules: imported,
-                    warnings: vec![],
-                    sources: source_files,
-                }) {
+                };
+                let notice = report.warnings.join(" ");
+                if let Err(error) = session.add_import(report) {
                     message.set(error);
                     return;
                 }
@@ -461,7 +463,7 @@ impl ImportController {
                         active.set(index);
                     }
                 }
-                message.set(warnings.join(" "));
+                message.set(notice);
             });
             input.set_value("");
         }

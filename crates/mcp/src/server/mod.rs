@@ -104,7 +104,49 @@ impl CollageneServer {
             crate::session::MAX_STORE_BYTES,
         )
         .map_err(bad)?;
+        let empty = collagene_core::formats::original::source::Files::new();
+        collagene_library_sharing::original_sources::PublicationSources::from_records(
+            molecules.iter().map(|molecule| (molecule, &empty)),
+        )
+        .map_err(bad)?;
         self.session.insert_documents(molecules, vec![])
+    }
+    /// Trusted selected-source embedding after batch molecule admission. Exact
+    /// events and native reconstruction recipes remain, but separate documentary
+    /// originals cannot be introduced through this scientific-only entry point.
+    pub fn preload_scientific_workspace(
+        &self,
+        workspace: collagene_core::documents::workspace::Workspace,
+    ) -> Result<CallToolResult, ErrorData> {
+        workspace.validate().map_err(bad)?;
+        if workspace.attachments.values().any(|asset| {
+            matches!(
+                asset.kind.as_str(),
+                collagene_core::formats::original::source::KIND
+                    | collagene_library_sharing::SBOL_SOURCE_ATTACHMENT_KIND
+            )
+        }) {
+            return Err(bad(
+                "Scientific preload does not grant original-file access.",
+            ));
+        }
+        {
+            let store = self
+                .session
+                .store
+                .lock()
+                .map_err(|_| bad("Scientific session is unavailable."))?;
+            if workspace
+                .revisions
+                .iter()
+                .any(|(id, molecule)| store.documents.get(id) != Some(molecule))
+            {
+                return Err(bad(
+                    "Admit the complete selected molecule batch before its scientific history.",
+                ));
+            }
+        }
+        self.session.commit_workspace(workspace)
     }
     /// Trusted native embedding: retain bounded structured evidence in the same
     /// immutable artifact owner used by tools. This grants no verification or

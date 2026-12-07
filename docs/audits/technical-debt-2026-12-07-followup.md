@@ -208,5 +208,40 @@ zero violations; App is 4,576 lines. Its one-line import-composition binding
 belongs to the current App owner; larger App decomposition remains separately
 tracked rather than distributing its methods merely to meet a size metric.
 
-Verification: coordinated native test-harness compilation, WASM check and Linux
-Tauri check are running. Focused results will be recorded after completion.
+## Verification and delivery
+
+Source `b3be8ac` contains all six fixes and the corrected complete-record
+Benchling fixture. Native test-harness compilation, the final focused harness
+build, WASM compilation and the preview backend build passed. Only repository
+formatting and that test fixture changed after the first native build; passing
+cases were not repeated.
+
+| Focused group | Passed |
+| --- | ---: |
+| Chat host, including refresh concurrency | 56 |
+| Shared import tickets and full-frame admission | 9 |
+| Desktop MCP selected-source scope and ancestry | 5 |
+| Lab boundary and aggregate tree import admission | 13 |
+| Library sharing | 9 |
+| MCP unit tests | 22 |
+| TOPO protocol construction and evaluation reuse | 7 |
+| Original source-package formats | 4 |
+| **Total** | **125** |
+
+The first desktop MCP run passed four cases; its complete-source fixture failed
+because absent annotation lists correctly identify a partial Benchling response.
+The fixture now explicitly supplies empty lists and asserts zero unmapped fields;
+its focused rerun passed. The source-admission policy was not relaxed.
+
+Targeted Rust 2024 formatting, whitespace checks and the repository layout audit
+pass. The queued local Tauri shell check was stopped before compilation: no shell
+code changed, and platform CI covers the desktop application. Existing compiler
+warnings remain; no browser, CDP or screenshot checks were performed.
+
+[Check CI](https://github.com/henriksson-lab/collagene2/actions/runs/47910877351)
+and [desktop/platform CI](https://github.com/henriksson-lab/collagene2/actions/runs/47910877270)
+continue in the background. The verified backend is frozen; preview delivery
+waits for the exact source commit's frontend artifact, validates its digest and
+assets, and preserves development no-auth, current configuration and databases.
+It refuses stale source/configuration and rolls back if startup fails. CI or
+preview delivery being queued is not a claim that either has completed.

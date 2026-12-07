@@ -2,9 +2,8 @@
 
 Current implementation priorities updated: 7 December 2026.
 
-Current internal versions are being updated in the active implementation batch;
-source constants and the integration record are authoritative. Unsupported
-internal versions are rejected.
+Source constants and the integration record define current internal versions.
+Unsupported internal versions are rejected.
 
 Related research: [Open source molecular cloning software comparison](OPEN_SOURCE_LANDSCAPE.md). The survey is retained for context; its projects are not implementation foundations.
 
@@ -20,9 +19,10 @@ validation evidence are kept separate; dated execution histories are not pending
 ## Implemented technical-debt follow-up (7 December 2026)
 
 S1–S6 from the [second parallel review](audits/technical-debt-2026-12-07-followup.md)
-are implemented. Coordinated native, WASM and Linux Tauri checks are running;
-the audit records the focused regression results when complete. The completed
-R1–R9 batch below remains complete.
+are implemented. All **125 focused regression cases**, native compilation, the
+WASM check and the preview backend build passed against source `b3be8ac`. Platform
+CI covers the unchanged desktop shell and continues in the background. The
+completed R1–R9 batch below remains complete.
 
 | Workstream | Findings | Implementation |
 | --- | --- | --- |

@@ -302,7 +302,7 @@ mod tests {
         let mut live = workflow_session::Session::default();
         live.documents.push(workflow_session::Document {
             id: 1,
-            workflow: collagene_core::planning::workflow::Workflow::new("Live workflow"),
+            workflow: collagene_core::planning::workflow::Workflow::new("Live workflow".into()),
         });
         live.store(&mut frame.attachments).unwrap();
         let mut after = before.clone();

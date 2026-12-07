@@ -39,3 +39,6 @@ js-sys = "=0.3.105"
 futures-channel = "0.3"
 futures-util = { version = "0.3", features = ["std"] }
 web-sys = { version = "=0.3.105", features = ["Selection", "Clipboard", "ClipboardEvent", "DataTransfer", "DragEvent", "Navigator", "Window", "Location", "Request", "RequestInit", "RequestCredentials", "RequestRedirect", "RequestMode", "Response", "Headers", "AbortController", "AbortSignal", "ReadableStream", "ReadableStreamDefaultReader", "Document", "NodeList", "HtmlElement", "CssStyleDeclaration", "Element", "HtmlInputElement", "HtmlTextAreaElement", "HtmlCanvasElement", "CanvasRenderingContext2d", "TextMetrics", "WebGl2RenderingContext", "WebGlProgram", "WebGlShader", "WebGlBuffer", "WebGlUniformLocation", "WebGlTexture", "Event", "BeforeUnloadEvent", "MouseEvent", "PointerEvent", "WheelEvent", "DomRect", "ResizeObserver", "File", "FileList", "Blob", "BlobPropertyBag", "Url", "Storage", "console", "KeyboardEvent", "IdbFactory", "IdbOpenDbRequest", "IdbDatabase", "IdbRequest", "IdbTransaction", "IdbTransactionMode", "IdbObjectStore", "IdbKeyRange", "DomException"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+reactive_graph = { version = "=0.2.15", default-features = false }

@@ -1921,6 +1921,7 @@ dependencies = [
  "leptos",
  "postcard",
  "pulldown-cmark",
+ "reactive_graph",
  "serde",
  "serde_json",
  "wasm-bindgen",

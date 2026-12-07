@@ -1,5 +1,11 @@
 //! Find's native request lifetime is independent of disposed reactive storage.
+#[cfg(target_arch = "wasm32")]
 use leptos::prelude::*;
+#[cfg(not(target_arch = "wasm32"))]
+use reactive_graph::{
+    owner::{StoredValue, on_cleanup},
+    traits::*,
+};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -83,6 +89,8 @@ impl Drop for SearchTask {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(not(target_arch = "wasm32"))]
+    use reactive_graph::{owner::Owner, signal::RwSignal};
     #[test]
     fn disposed_owner_discards_late_success_and_error_before_reading_signals() {
         for response in [Ok("matches"), Err("late failure")] {

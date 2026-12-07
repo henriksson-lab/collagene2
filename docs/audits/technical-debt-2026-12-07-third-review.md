@@ -264,3 +264,58 @@ The first native compile found an incorrect test import path and an obsolete
 Geneious inventory-amplification check left after removing per-record inventories.
 Both were corrected together before the native recheck. No compatibility path was
 added to satisfy a test.
+
+
+## Verification and delivery
+
+The production batch is `c3d1e67`. Final source `f3b2e0f` adds the lean native-only
+reactive owner test dependency at its existing locked version, gates Find's
+imports by target, and fixes a test string conversion. These changes do not
+alter backend production sources or the active WASM code/dependencies. Passing
+production builds were not repeated for those test-only corrections.
+
+The native test-harness build, WASM check and backend build passed. All focused
+native groups passed:
+
+| Group | Passed | Ignored |
+| --- | ---: | ---: |
+| Chat host/configuration concurrency | 58 | 0 |
+| Workspace mutation admission | 5 | 0 |
+| Import tickets and upload admission | 7 | 0 |
+| Find owner disposal/supersession | 2 | 0 |
+| Selected desktop MCP scope | 5 | 0 |
+| Lab boundary and tree import | 13 | 0 |
+| Library sharing/original scope | 9 | 0 |
+| MCP unit tests | 22 | 0 |
+| MCP binary sequence exchange | 6 | 0 |
+| External/native file formats | 219 | 1 |
+| Workflow and capture admission | 30 | 0 |
+| Method-stage preparation/replay | 8 | 0 |
+| TOPO protocol/evaluation reuse | 7 | 0 |
+| Native binary envelopes | 4 | 0 |
+| Source gateway | 10 | 0 |
+| **Total** | **405** | **1** |
+
+The existing ignored Geneious case requires the optional external research corpus;
+its synthetic/import/publication counterparts passed. No browser, CDP, screenshot
+or application HTTP checks were added to acceptance. Preview startup uses its
+existing guarded settings smoke check only after matching artifacts are available.
+
+The native-only Find harness initially lacked its reactive owner dependency and
+one test supplied `&str` where the current workflow constructor takes `String`.
+Both diagnostic causes were fixed in one batch; no obsolete API alias or native
+Leptos/DOM dependency was added. Existing scientific tests and the six original
+import-ticket tests remain registered. The moved admission tests retain their
+coverage, with five additional workspace/lifetime cases.
+
+Final layout: 2,032 Rust files in 375 directories, zero violations. App is 4,546
+lines, down from 4,576 at review; its existing ownership warning remains. Targeted
+Rust 2024 formatting and whitespace checks pass. Existing compiler warnings remain.
+
+[Check CI](https://github.com/henriksson-lab/collagene2/actions/runs/47925100005)
+and [desktop/platform CI](https://github.com/henriksson-lab/collagene2/actions/runs/47925100065)
+continue in the background. The verified backend is frozen with the production/
+test-only source relationship recorded. Matching preview delivery validates the
+exact final commit's frontend artifact digest/assets, checks actual listener and
+configuration identity, preserves development no-auth and database files, and
+rolls back on startup failure. Queued CI/delivery does not mean either completed.

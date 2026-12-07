@@ -19,8 +19,10 @@ validation evidence are kept separate; dated execution histories are not pending
 ## Implemented technical-debt work (third review, 7 December 2026)
 
 F1–F6 from the [third parallel review](audits/technical-debt-2026-12-07-third-review.md)
-are implemented in one coordinated batch. Focused native/WASM verification is
-running; the audit records the final results. Completed R1–R9 and S1–S6 below
+are implemented in one coordinated batch. All **405 focused regression cases**,
+native harness compilation, the WASM check and the backend build passed. The
+final source is `f3b2e0f`; its last change is native-test-only. CI and matching
+preview delivery continue in the background. Completed R1–R9 and S1–S6 below
 remain complete.
 
 | Workstream | Findings | Implementation |

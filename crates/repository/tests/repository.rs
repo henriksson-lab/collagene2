@@ -732,7 +732,11 @@ fn native_original_package_survives_repository_push_and_clone_without_private_re
         let document = match a
             .mutate_local(durable::MutationOperation::ImportDocument {
                 folder: None,
-                name: "Imported source".into(),
+                name: if multiple {
+                    "Private multi-record source".into()
+                } else {
+                    "Publishable singleton source".into()
+                },
                 payload,
             })
             .unwrap()

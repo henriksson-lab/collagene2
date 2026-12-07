@@ -246,10 +246,9 @@ mod tests {
     static NO_SOURCES: original::source::Files = BTreeMap::new();
     fn inline_records<'a>(
         molecules: impl IntoIterator<Item = &'a Molecule>,
-    ) -> impl Iterator<Item = (&'a Molecule, &'static original::source::Files)> {
-        molecules
-            .into_iter()
-            .map(|molecule| (molecule, &NO_SOURCES))
+    ) -> impl Iterator<Item = (&'a Molecule, &'a original::source::Files)> {
+        let files: &'a original::source::Files = &NO_SOURCES;
+        molecules.into_iter().map(move |molecule| (molecule, files))
     }
 
     fn fixture() -> (Vec<u8>, Workspace, Vec<Selection>) {

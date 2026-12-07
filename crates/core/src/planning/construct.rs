@@ -42,6 +42,12 @@ pub enum Selector {
         #[serde(deserialize_with = "bounded_text::<_,256>")]
         label: String,
     },
+    /// The gap after the upstream feature and before the downstream feature,
+    /// along their shared annotated strand. Excludes both features themselves.
+    BetweenFeatures {
+        upstream: usize,
+        downstream: usize,
+    },
     Whole,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -139,10 +145,37 @@ pub struct ResolvedContribution {
     /// Original ordered contribution indices; empty for the implicit retained backbone.
     pub request_parts: Vec<usize>,
 }
+/// Native reference-coordinate consequences of an explicit backbone edit.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResolvedEdit {
+    pub source: String,
+    pub revision: String,
+    /// Zero-based half-open interval; circular end may extend beyond source length.
+    pub start: usize,
+    pub end: usize,
+    pub removed_bases: usize,
+    pub inserted_bases: usize,
+    pub affected_features: Vec<FeatureEffect>,
+    /// Annotations whose uncertain/compound geometry could not be assessed.
+    pub unassessed_features: usize,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FeatureEffect {
+    pub index: usize,
+    pub label: String,
+    pub kind: String,
+    pub feature_bases: usize,
+    pub removed_bases: usize,
+    pub partly_removed: bool,
+    pub inserted_inside: bool,
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Report {
     pub method: ChosenMethod,
+    pub edit: Option<ResolvedEdit>,
     pub used_sources: Vec<SourceIdentity>,
     pub contributions: Vec<ResolvedContribution>,
     /// Computed from the declaration before any preparation or PCR execution.
@@ -228,6 +261,10 @@ impl Selector {
     fn resolve(&self, molecule: &Molecule, allow_empty: bool) -> Result<Interval, Error> {
         let n = molecule.sequence.len();
         let value = match self {
+            Self::BetweenFeatures {
+                upstream,
+                downstream,
+            } => between_features(molecule, *upstream, *downstream)?,
             Self::Range { start, end } => Interval {
                 start: *start,
                 end: *end,
@@ -275,6 +312,100 @@ impl Selector {
             ));
         }
         Ok(value)
+    }
+}
+fn between_features(
+    molecule: &Molecule,
+    upstream: usize,
+    downstream: usize,
+) -> Result<Interval, Error> {
+    if upstream == downstream {
+        return Err(bad("Choose two distinct flanking features."));
+    }
+    let feature = |index| {
+        molecule
+            .features
+            .get(index)
+            .ok_or_else(|| bad("A flanking feature index is unavailable in this source revision."))
+    };
+    let up = feature_interval(molecule, feature(upstream)?)?;
+    let down = feature_interval(molecule, feature(downstream)?)?;
+    if up.reverse != down.reverse {
+        return Err(bad(
+            "Flanking features have opposite strands. Choose the intended reference interval explicitly.",
+        ));
+    }
+    let n = molecule.sequence.len();
+    // Return a forward-reference interval even for reverse-strand features;
+    // its orientation flag preserves biological direction for source parts.
+    let (left, right) = if up.reverse {
+        (&down, &up)
+    } else {
+        (&up, &down)
+    };
+    let start = left.end % n;
+    let length = if molecule.topology == Topology::Circular {
+        (right.start + n - start) % n
+    } else {
+        right.start.checked_sub(left.end).ok_or_else(|| {
+            bad("Flanking features overlap or are not ordered along their annotated strand.")
+        })?
+    };
+    if left.end - left.start + length + right.end - right.start > n {
+        return Err(bad(
+            "Flanking features overlap; they do not define an unambiguous gap.",
+        ));
+    }
+    Ok(Interval {
+        start,
+        end: start + length,
+        reverse: up.reverse,
+    })
+}
+
+fn edit_summary(input: &PlanInput, selected: &Interval, inserted_bases: usize) -> ResolvedEdit {
+    let n = input.molecule.sequence.len();
+    let segments = |start: usize, end: usize| [(start, end.min(n)), (0, end.saturating_sub(n))];
+    let deleted_segments = segments(selected.start, selected.end);
+    let mut affected_features = Vec::new();
+    let mut unassessed_features = 0;
+    for (index, feature) in input.molecule.features.iter().enumerate() {
+        let Ok(interval) = feature_interval(&input.molecule, feature) else {
+            unassessed_features += 1;
+            continue;
+        };
+        let feature_segments = segments(interval.start, interval.end);
+        let mut removed_bases = 0;
+        for (a, b) in deleted_segments {
+            for (c, d) in feature_segments {
+                removed_bases += b.min(d).saturating_sub(a.max(c));
+            }
+        }
+        let feature_bases = interval.end - interval.start;
+        let insertion_offset = (selected.start % n + n - interval.start) % n;
+        let inserted_inside =
+            inserted_bases > 0 && insertion_offset > 0 && insertion_offset < feature_bases;
+        if removed_bases > 0 || inserted_inside {
+            affected_features.push(FeatureEffect {
+                index,
+                label: feature.label().to_owned(),
+                kind: feature.kind.clone(),
+                feature_bases,
+                removed_bases,
+                partly_removed: removed_bases > 0 && removed_bases < feature_bases,
+                inserted_inside,
+            });
+        }
+    }
+    ResolvedEdit {
+        source: input.id.clone(),
+        revision: input.revision.clone(),
+        start: selected.start,
+        end: selected.end,
+        removed_bases: selected.end - selected.start,
+        inserted_bases,
+        affected_features,
+        unassessed_features,
     }
 }
 fn feature_interval(
@@ -730,6 +861,7 @@ fn validate_sources(inputs: &[PlanInput], request: &Request) -> Result<(), Error
 #[cfg(not(target_arch = "wasm32"))]
 pub fn plan(inputs: &[PlanInput], request: &Request) -> Result<Report, Error> {
     validate_sources(inputs, request)?;
+    let mut edit = None;
     let (parts, circular) = match &request.product {
         Product::Assemble { parts, circular } => (resolve_parts(inputs, parts)?, *circular),
         Product::Edit {
@@ -761,7 +893,10 @@ pub fn plan(inputs: &[PlanInput], request: &Request) -> Result<Report, Error> {
                 request_parts: vec![],
                 preparation: None,
             }];
-            parts.extend(resolve_parts(inputs, insert)?);
+            let inserted = resolve_parts(inputs, insert)?;
+            let inserted_bases = inserted.iter().map(ResolvedPart::length).sum();
+            edit = Some(edit_summary(&inputs[source], &selected, inserted_bases));
+            parts.extend(inserted);
             (parts, true)
         }
     };
@@ -862,6 +997,7 @@ pub fn plan(inputs: &[PlanInput], request: &Request) -> Result<Report, Error> {
     }
     let report = Report {
         method,
+        edit,
         used_sources,
         contributions,
         target,

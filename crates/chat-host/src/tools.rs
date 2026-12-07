@@ -77,7 +77,7 @@ pub fn definition(name: &str, native: &Value) -> Result<Value, String> {
             object.remove("title");
         }
         return Ok(json!({"name":name,
-            "description":"Recommended first design tool. Describe the desired edit or ordered assembly from available source aliases, without inventing steps or primers. Empty edit insert deletes the selected region. Native algorithms generate a canonical workflow and report exact assessment; an incomplete design is not verified. Defaults to the simplest supported method.",
+            "description":"First tool for cloning design. For deletion between annotations use region kind between_features with upstream/downstream feature indices: native code computes the gap. Empty edit insert deletes its region. Native code generates steps/primers and attaches the workflow to the answer; do not read raw workflow artifacts. Unresolved results stay unverified.",
             "inputSchema":schema}));
     }
     let (description, mut properties, required) = match name {

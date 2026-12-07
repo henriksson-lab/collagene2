@@ -1,5 +1,5 @@
 //! A request-scoped native MCP session, containing only explicitly submitted sources.
-use collagene_chat_protocol::Source;
+use collagene_chat_protocol::{Source, WorkflowProposal};
 use collagene_mcp::server::CollageneServer;
 use collagene_model::Molecule;
 use rmcp::{RoleClient, ServiceExt, model::CallToolRequestParams, service::RunningService};
@@ -22,6 +22,7 @@ pub(crate) struct Session {
     pub document: Value,
     pub sources: BTreeMap<String, Value>,
     source_lengths: BTreeMap<String, usize>,
+    proposal: std::sync::Mutex<Option<WorkflowProposal>>,
 }
 impl Drop for Session {
     fn drop(&mut self) {
@@ -101,6 +102,7 @@ impl Session {
             document,
             sources: references,
             source_lengths: lengths,
+            proposal: std::sync::Mutex::new(None),
         })
     }
     pub async fn definitions(&self) -> Result<Vec<Value>, String> {
@@ -139,6 +141,12 @@ impl Session {
             .ok_or("Native analysis returned no result.".into())
     }
     pub async fn execute(&self, name: &str, arguments: Value) -> Result<Value, String> {
+        if name == "plan_construct" {
+            self.proposal
+                .lock()
+                .map_err(|_| "Workflow proposal is unavailable.")?
+                .take();
+        }
         let mut arguments = arguments;
         let alias = if crate::tools::document_scoped(name) {
             match arguments
@@ -169,7 +177,39 @@ impl Session {
                     .collect::<Vec<_>>()
             );
         }
-        let result = self.call(name, native_arguments).await?;
+        let mut result = self.call(name, native_arguments).await?;
+        if name == "plan_construct" {
+            let artifact = result["workflow_artifact_id"]
+                .as_str()
+                .ok_or("Native design did not return its workflow.")?;
+            let workflow = self
+                .server
+                .read_workflow_artifact(artifact)
+                .await
+                .map_err(|error| errors::rejected(name, &error.message))?;
+            let proposal_name = result["target"]["name"]
+                .as_str()
+                .ok_or("Native design did not return its name.")?
+                .to_owned();
+            let proposal = WorkflowProposal {
+                name: proposal_name,
+                workflow,
+            };
+            // The model receives compact checked facts. The canonical binary
+            // goes to the application, not through paged JSON in model context.
+            let object = result
+                .as_object_mut()
+                .ok_or("Invalid native construct result.")?;
+            object.remove("artifact_id");
+            object.remove("workflow_artifact_id");
+            object.insert("workflow_attached".into(), json!(true));
+            let card = cards::project(name, &result, &arguments).finish(document, None, None)?;
+            *self
+                .proposal
+                .lock()
+                .map_err(|_| "Workflow proposal is unavailable.")? = Some(proposal);
+            return Ok(card);
+        }
         // Literal DNA and artifact pages retain exact text and native offsets.
         // Host argument bounds guarantee their ordinary encoded envelope fits.
         if matches!(name, "read_sequence_region" | "read_artifact") {
@@ -195,6 +235,13 @@ impl Session {
             },
         };
         card.finish(document, artifact, artifact_error)
+    }
+
+    pub fn take_proposal(&self) -> Option<WorkflowProposal> {
+        self.proposal
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .take()
     }
 }
 

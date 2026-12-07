@@ -4032,6 +4032,7 @@ pub fn App() -> impl IntoView {
                                 </Show>
                                 <div class="document-chat-pane" hidden=move || !chat_open.get()>
                                     <crate::chat::ChatPanel
+                                        workflows
                                         molecule
                                         selection
                                         selected_feature

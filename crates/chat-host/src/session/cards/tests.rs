@@ -1,6 +1,19 @@
 use super::*;
 
 #[test]
+fn construct_edit_keeps_geometry_and_partial_feature_effects_explicit() {
+    let card = finish(
+        "plan_construct",
+        &json!({"workflow_attached":true,"edit":{"source":"current","revision":"a".repeat(64),"start":320,"end":451,"removed_bases":131,"inserted_bases":0,"unassessed_features":0,"affected_features":[{"index":1,"label":"Reporter example","kind":"CDS","feature_bases":800,"removed_bases":1,"partly_removed":true,"inserted_inside":false}]}}),
+        &json!({}),
+    );
+    assert_eq!(card["edit"]["removed_bases"], 131);
+    assert_eq!(card["affected_feature_count"], 1);
+    assert_eq!(card["affected_features"][0]["partly_removed"], true);
+    assert_eq!(card["workflow_attached"], true);
+}
+
+#[test]
 fn large_construct_diagnostic_preserves_native_unresolved_status() {
     let card = finish(
         "plan_construct",

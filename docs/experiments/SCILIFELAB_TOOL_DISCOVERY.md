@@ -88,6 +88,52 @@ request alone does not demonstrate a correct cloning strategy.
 
 ## Current harness observations — 6–7 December 2026
 
+### Demonstration deletion and workflow handoff correction — 7 December
+
+The reported conversation had completed, but its workflow remained a temporary
+native artifact. The model also selected `[320,451)` instead of `[320,450)`,
+partly deleting the reporter, and spent ten calls paging the full report.
+
+The native `between_features` selector now resolves the gap. A typed answer
+attachment carries the canonical workflow to the application, which saves it as
+a workflow document. The model receives compact checked edit/feature summaries
+without the full workflow artifact ID.
+
+Live `Qwen3-235B-A22B` replays used the repository's synthetic 4,800 bp
+`pCG_demo`, not laboratory sequences. The original question, its `yes` follow-up,
+and a separate explicit preserve-both-features request each completed with two
+provider requests, one native design call, no tool errors and no artifact reads.
+All three canonical outputs independently matched `source[:320] + source[450:]`:
+130 bp removed, 4,670 bp remaining, and the complete 800 bp reporter at
+`[320,1120)` without a review flag. Evaluator checks were not supplied to Qwen.
+
+These trials still exposed gratuitous primer-orientation prose and a claim that
+the strategy was executed. The instruction now refers readers to the actual
+workflow for primers and distinguishes a proposed workflow from a performed
+experiment. This is a prompt improvement, not proof that model prose is reliable.
+
+A fourth replay continued the original incorrect assistant answer with `yes`.
+It also used two requests, one native design and no errors or artifact reads;
+its canonical target independently matched the same exact 4,670 bp sequence
+with the reporter intact. It took 45 seconds. Its answer corrected the deletion
+size but still misstated primer direction and asked whether to add the already
+attached workflow. The application saves the attachment automatically; model
+wording does not control that action. The trace is under
+`/big/temp/collagene2-ai-handoff-existing-history/`.
+
+Focused verification passed 41 chat-host, 12 wire, six workflow-import, five
+server-chat and 13 native construct tests, plus the WASM compiler check and
+repository Rust layout audit. Private traces and canonical workflow files are
+under `/big/temp/collagene2-ai-handoff-{exact-prompt,preserve-features}/`.
+
+The developer runner also accepts `--snapshot FILE` (a current typed Molecule
+JSON fixture), `--history FILE` (current typed user/assistant messages) and
+`--follow-up TEXT`. These are evaluation inputs, not application import formats.
+Workflow attachments are saved separately as `.cg2workflow`; reports retain
+metadata rather than duplicating binary payloads into JSON.
+
+### Earlier multi-source trials
+
 Focused checks passed: 39 chat-host tests, nine wire tests, five server chat tests,
 eight native construct tests and four donor-selection tests. The construct tests
 compare six independent public-plasmid target sequences, with circular rotation

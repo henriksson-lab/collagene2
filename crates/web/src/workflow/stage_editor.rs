@@ -227,7 +227,10 @@ fn StageDraftView(
         crate::workspace::document_tabs_model::Tabs::default(),
     ));
     controller.configure_stage(prepared.parent.clone(), prepared.draft.bindings.clone());
-    let id = match controller.insert(prepared.draft.workflow.clone()) {
+    let id = match controller.insert(
+        prepared.draft.workflow.clone(),
+        super::view::ImportDisposition::Open,
+    ) {
         Ok(id) => id,
         Err(message) => return view! {<p class="error">{message}</p>}.into_any(),
     };

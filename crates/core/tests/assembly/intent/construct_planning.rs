@@ -395,3 +395,254 @@ fn construct_real_addgene_targets_match_independent_fasta() {
     }
     assert_eq!(count, 6);
 }
+
+fn between(
+    input: PlanInput,
+    upstream: usize,
+    downstream: usize,
+) -> Result<construct::Report, collagene_model::Error> {
+    let id = input.id.clone();
+    construct::plan(
+        &[input],
+        &request(
+            json!({"kind":"edit","backbone":id,"region":{"kind":"between_features","upstream":upstream,"downstream":downstream}}),
+        ),
+    )
+}
+fn geometry_source(up: (usize, usize), down: (usize, usize), reverse: bool) -> PlanInput {
+    let mut input = source(731);
+    let location = |(a, b)| {
+        if reverse {
+            Location::Complement(Box::new(Location::range(a, b)))
+        } else {
+            Location::range(a, b)
+        }
+    };
+    input.molecule.features = vec![
+        feature(location(up), "upstream"),
+        feature(location(down), "downstream"),
+    ];
+    input.revision = input.molecule.revision();
+    input
+}
+
+#[test]
+fn construct_between_demo_features_removes_only_the_gap_and_preserves_reporter() {
+    let mut seed = 271828u32;
+    let mut bases = (0..4800)
+        .map(|_| {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            b"ACGT"[(seed >> 24) as usize % 4] as char
+        })
+        .collect::<String>();
+    for (position, site) in [
+        (250, "GAATTC"),
+        (1250, "GGATCC"),
+        (2700, "AAGCTT"),
+        (4050, "GCGGCCGC"),
+    ] {
+        bases.replace_range(position..position + site.len(), site);
+    }
+    let mut molecule = Molecule::dna("pCG_demo", &bases, Topology::Circular).unwrap();
+    molecule.features = vec![
+        feature(Location::range(120, 320), "Promoter example"),
+        feature(Location::range(450, 1250), "Reporter example"),
+    ];
+    molecule.features[0].kind = "promoter".into();
+    molecule.features[1].kind = "CDS".into();
+    let reporter = molecule.features[1]
+        .location
+        .extract(&molecule.sequence)
+        .unwrap();
+    let input = PlanInput {
+        id: "demo".into(),
+        revision: molecule.revision(),
+        molecule,
+    };
+    let report = between(input, 0, 1).unwrap();
+    let edit = report.edit.as_ref().unwrap();
+    assert_eq!(
+        (
+            edit.start,
+            edit.end,
+            edit.removed_bases,
+            edit.inserted_bases
+        ),
+        (320, 450, 130, 0)
+    );
+    assert_eq!(report.target.sequence.len(), 4670);
+    circle_matches(
+        report.target.sequence.as_str(),
+        &format!("{}{}", &bases[..320], &bases[450..]),
+    );
+    assert!(
+        edit.affected_features.is_empty(),
+        "flanking features themselves are not deleted"
+    );
+    let preserved = report
+        .target
+        .features
+        .iter()
+        .find(|f| f.label() == "Reporter example")
+        .unwrap();
+    assert_eq!(
+        preserved.location.extract(&report.target.sequence).unwrap(),
+        reporter
+    );
+    assert!(!preserved.needs_review);
+    assert!(matches!(report.method, ChosenMethod::InversePcr));
+}
+
+#[test]
+fn construct_between_features_respects_reverse_strand_and_both_circular_seams() {
+    for (up, down, reverse, expected) in [
+        ((100, 130), (20, 50), true, (50, 100)),
+        ((120, 140), (10, 30), false, (140, 190)),
+        ((20, 50), (140, 170), true, (170, 200)),
+    ] {
+        let input = geometry_source(up, down, reverse);
+        let original = input.molecule.sequence.as_str().to_owned();
+        let originals = input
+            .molecule
+            .features
+            .iter()
+            .map(|f| f.location.extract(&input.molecule.sequence).unwrap())
+            .collect::<Vec<_>>();
+        let report = between(input, 0, 1).unwrap();
+        let edit = report.edit.as_ref().unwrap();
+        assert_eq!((edit.start, edit.end), expected);
+        let retained = (expected.1..expected.0 + 180)
+            .map(|p| original.as_bytes()[p % 180] as char)
+            .collect::<String>();
+        circle_matches(report.target.sequence.as_str(), &retained);
+        assert!(edit.affected_features.is_empty());
+        for (index, name) in ["upstream", "downstream"].iter().enumerate() {
+            let preserved = report
+                .target
+                .features
+                .iter()
+                .find(|f| f.label() == *name)
+                .unwrap();
+            assert_eq!(
+                preserved.location.extract(&report.target.sequence).unwrap(),
+                originals[index]
+            );
+        }
+    }
+}
+
+#[test]
+fn construct_between_features_rejects_overlap_uncertainty_and_opposite_strands() {
+    let mut invalid = Vec::new();
+    invalid.push(geometry_source((20, 80), (60, 110), false));
+    let mut opposite = geometry_source((20, 50), (80, 110), false);
+    opposite.molecule.features[1].location =
+        Location::Complement(Box::new(Location::range(80, 110)));
+    invalid.push(opposite);
+    let mut review = geometry_source((20, 50), (80, 110), false);
+    review.molecule.features[0].needs_review = true;
+    invalid.push(review);
+    let mut fuzzy = geometry_source((20, 50), (80, 110), false);
+    fuzzy.molecule.features[0].location = Location::Range {
+        start: 20,
+        end: 50,
+        before: true,
+        after: false,
+    };
+    invalid.push(fuzzy);
+    let mut separated = geometry_source((20, 50), (80, 110), false);
+    separated.molecule.features[0].location =
+        Location::Join(vec![Location::range(20, 30), Location::range(40, 50)]);
+    invalid.push(separated);
+    for mut input in invalid {
+        input.revision = input.molecule.revision();
+        assert!(between(input, 0, 1).is_err());
+    }
+    assert!(between(geometry_source((20, 50), (80, 110), false), 0, 0).is_err());
+    assert!(between(geometry_source((20, 50), (80, 110), false), 0, 2).is_err());
+}
+
+#[test]
+fn construct_edit_reports_partial_removal_and_unassessed_annotations() {
+    let mut input = geometry_source((20, 50), (80, 110), false);
+    input.molecule.features.extend([
+        feature(Location::range(40, 70), "crosses deletion edge"),
+        feature(Location::range(55, 75), "fully deleted"),
+    ]);
+    let mut unassessed = feature(Location::range(130, 150), "requires annotation review");
+    unassessed.needs_review = true;
+    input.molecule.features.push(unassessed);
+    input.revision = input.molecule.revision();
+    let mut unsupported = input.clone();
+    unsupported.molecule.features.push(feature(
+        Location::Unresolved("remote:1..9".into()),
+        "unknown geometry",
+    ));
+    unsupported.revision = unsupported.molecule.revision();
+    assert!(
+        between(unsupported, 0, 1)
+            .unwrap_err()
+            .to_string()
+            .contains("unresolved feature locations")
+    );
+    let report = between(input, 0, 1).unwrap();
+    let edit = report.edit.unwrap();
+    assert_eq!((edit.start, edit.end), (50, 80));
+    assert_eq!(edit.unassessed_features, 1);
+    assert_eq!(edit.affected_features.len(), 2);
+    let partial = &edit.affected_features[0];
+    assert_eq!(
+        (
+            partial.index,
+            partial.feature_bases,
+            partial.removed_bases,
+            partial.partly_removed
+        ),
+        (2, 30, 20, true)
+    );
+    let removed = &edit.affected_features[1];
+    assert_eq!(
+        (
+            removed.index,
+            removed.feature_bases,
+            removed.removed_bases,
+            removed.partly_removed
+        ),
+        (3, 20, 20, false)
+    );
+}
+
+#[test]
+fn construct_between_features_handles_wrapped_flanks_and_oriented_source_parts() {
+    let mut wrapped = geometry_source((150, 180), (60, 90), false);
+    wrapped.molecule.features[0].location =
+        Location::Join(vec![Location::range(150, 180), Location::range(0, 20)]);
+    let flank = wrapped.molecule.features[0]
+        .location
+        .extract(&wrapped.molecule.sequence)
+        .unwrap();
+    wrapped.revision = wrapped.molecule.revision();
+    let report = between(wrapped, 0, 1).unwrap();
+    let edit = report.edit.unwrap();
+    assert_eq!((edit.start, edit.end), (20, 60));
+    let preserved = report
+        .target
+        .features
+        .iter()
+        .find(|f| f.label() == "upstream")
+        .unwrap();
+    assert_eq!(
+        preserved.location.extract(&report.target.sequence).unwrap(),
+        flank
+    );
+
+    let input = geometry_source((100, 130), (20, 50), true);
+    let expected = Sequence::dna(&input.molecule.sequence.as_str()[50..100])
+        .unwrap()
+        .reverse_complement()
+        .unwrap();
+    let report=construct::plan(&[input],&request(json!({"kind":"assemble","circular":false,"parts":[{"kind":"source","source":"731","selection":{"kind":"between_features","upstream":0,"downstream":1}}]}))).unwrap();
+    assert_eq!(report.target.sequence, expected);
+    assert!(report.contributions[0].reverse);
+    assert!(report.edit.is_none());
+}

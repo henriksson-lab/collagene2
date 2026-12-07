@@ -4,6 +4,89 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+#[tokio::test]
+async fn native_gap_design_delivers_workflow_without_artifact_paging() {
+    let mut state = 731u64;
+    let bases = (0..180)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            b"ACGT"[(state % 4) as usize] as char
+        })
+        .collect::<String>();
+    let mut molecule =
+        Molecule::dna("template", &bases, collagene_model::Topology::Circular).unwrap();
+    for (name, start, end) in [("Promoter example", 10, 40), ("Reporter example", 60, 100)] {
+        molecule.features.push(collagene_model::Feature {
+            kind: "misc_feature".into(),
+            location: collagene_model::Location::range(start, end),
+            needs_review: false,
+            qualifiers: vec![("label".into(), Some(name.into()))],
+        });
+    }
+    let permit = Arc::new(tokio::sync::Semaphore::new(1))
+        .acquire_owned()
+        .await
+        .unwrap();
+    let session = Session::open(&molecule, &[], permit).await.unwrap();
+    let mut catalog = Catalog::new(session.definitions().await.unwrap()).unwrap();
+    let provider = ScriptedProvider::new(vec![
+        calls(vec![call(
+            "design",
+            "plan_construct",
+            json!({"name":"Gap deletion","product":{"kind":"edit","backbone":"current","region":{"kind":"between_features","upstream":0,"downstream":1},"insert":[]}}),
+        )]),
+        text("The workflow removes 20 bp and retains the reporter."),
+    ]);
+    let messages = initial_messages(
+        &document::context(&molecule, &[], &session.sources, None, None).unwrap(),
+        vec![Message {
+            role: Role::User,
+            content: "Remove the part between promoter and reporter.".into(),
+        }],
+        "",
+    );
+    let response = run(
+        &provider,
+        &session,
+        &mut catalog,
+        messages,
+        Budget::new(),
+        &|_| {},
+        &|_| {},
+    )
+    .await
+    .unwrap();
+    let Response::Answer {
+        proposal: Some(proposal),
+        ..
+    } = response
+    else {
+        panic!("native workflow must reach the app")
+    };
+    let workflow =
+        collagene_core::planning::workflow::Workflow::decode(&proposal.workflow).unwrap();
+    assert_eq!(workflow.target().unwrap().sequence.len(), 160);
+    let requests = provider.requests();
+    assert_eq!(requests.len(), 2);
+    let result: Value = serde_json::from_str(
+        requests[1]
+            .messages
+            .iter()
+            .find(|row| row["role"] == "tool")
+            .unwrap()["content"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(result["edit"]["removed_bases"], 20);
+    assert_eq!(result["affected_feature_count"], 0);
+    assert_eq!(result["workflow_attached"], true);
+    assert!(result.get("artifact_id").is_none());
+    assert_eq!(molecule.sequence.as_str(), bases);
+}
+
 #[derive(Clone)]
 struct ObservedRequest {
     messages: Vec<Value>,

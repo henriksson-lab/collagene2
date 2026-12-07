@@ -45,6 +45,20 @@ The initial contract admits 1–8 DNA sources, at most 32 contributions and 500,
 
 Results distinguish the independently intended target, reconstructed product and fresh native assessment. The full report retains the canonical workflow, preparation choices and applicable alternative products in an artifact. No probability estimates or claims of laboratory success are added. Source plasmids remain unchanged.
 
+For deletions between annotations, `between_features` takes revision-bound
+upstream/downstream feature indices. Native code resolves strand and circular
+geometry, rejecting overlapping, uncertain or incompatible flanks. The returned
+edit reports exact removed/inserted counts, affected features and unassessed
+annotations. This avoids delegating boundary arithmetic to the model.
+
+The chat host attaches the current canonical workflow binary to the answer;
+the model receives its compact checked summary without artifact IDs for paging
+the full workflow. The application imports and saves the attachment through the
+existing native workflow loader, keeps the chat visible, and provides **Open
+workflow**. Reopening that action reuses the saved entry. Failed saves offer a
+retry, and stale source/account/workspace responses cannot import a proposal.
+The versioned chat wire rejects older internal versions directly.
+
 ## Multi-vector refinement grounded in real plasmids
 
 The fixture suite is [fixtures/ai_design/addgene](../../fixtures/ai_design/addgene/README.md). It contains four public archived Addgene-derived GenBank records, ten questions, evaluator-only review criteria and six independent expected target sequences. Current Addgene downloads required authentication; the archive's 2024 sequence records are not presented as current Addgene-verified downloads. The fixture-collection batch established native source/target checks; qualitative model results are recorded separately from these baselines.

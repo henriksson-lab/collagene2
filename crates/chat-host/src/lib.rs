@@ -248,8 +248,15 @@ impl Host {
                     message,
                     model,
                     tools_used,
+                    proposal,
                 } = &response
                 {
+                    if let Some(proposal) = proposal {
+                        on_trace(TraceEvent::new(
+                            "workflow_proposal",
+                            serde_json::json!({"name":proposal.name,"bytes":proposal.workflow.len(),"digest":blake3::hash(&proposal.workflow).to_hex().to_string()}),
+                        ));
+                    }
                     on_trace(TraceEvent::new(
                         "answer",
                         serde_json::json!({"message":message,"model":model,"tools_used":tools_used}),

@@ -125,6 +125,16 @@ revision; the chooser and selection behavior live in `chat/sources.rs`. Keep thi
 workspace wiring together for this batch rather than distributing its state
 ownership. The 5,000-line ceiling and directory limits still apply.
 
+Completed follow-up (7 December): native feature-gap selection now computes
+deletion boundaries, reports affected annotations, and attaches the canonical
+workflow to chat answers. The application saves that proposal as a workflow
+document without changing the source plasmid. Compact summaries replace raw
+workflow paging in the model context. Focused native tests and the WASM check
+passed; live demonstration-plasmid replays produced the correct 130 bp deletion
+and 4,670 bp target. See the harness evaluation for scope and remaining limits.
+The App composition remains 4,574 lines; this batch adds one controller binding,
+while import lifecycle and chat rendering stay with their domain owners.
+
 Follow-up from the live trials: fusion/frame explanations remain unreliable.
 Even with native inspection, Qwen added unsupported linker/regulatory details.
 Evaluate a more focused native coding-junction inspection interface; retain

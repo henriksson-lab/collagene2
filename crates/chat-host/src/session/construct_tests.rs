@@ -91,34 +91,20 @@ async fn native_construct_tool_retains_independent_target_and_canonical_workflow
     assert_eq!(card["used_sources"][0]["revision"], molecule.revision());
     assert!(card["assessment"]["status"].is_string());
     assert!(card["step_count"].as_u64().unwrap() > 0);
-    let artifact = card["artifact_id"].as_str().unwrap();
-    // Native artifact paging is exact; parsing the full bounded test fixture
-    // confirms this is the canonical workflow, not another host plan encoding.
-    let mut encoded = String::new();
-    let mut start = 0;
-    loop {
-        let page = session
-            .call(
-                "read_artifact",
-                json!({"artifact_id":artifact,"start":start,"max_bytes":16384}),
-            )
-            .await
-            .unwrap();
-        encoded.push_str(page["text"].as_str().unwrap());
-        if page["done"] == true {
-            break;
-        }
-        start = page["next_start"].as_u64().unwrap();
-    }
-    let evidence: Value = serde_json::from_str(&encoded).unwrap();
-    let workflow: collagene_core::planning::workflow::ResolvedWorkflow =
-        serde_json::from_value(evidence["report"]["resolved"].clone()).unwrap();
-    workflow.validate_receipt().unwrap();
+    assert!(card.get("artifact_id").is_none());
+    assert!(card["presentation"]["full_evidence_artifact_id"].is_null());
+    assert_eq!(card["workflow_attached"], true);
+    let proposal = session
+        .take_proposal()
+        .expect("native workflow delivered separately");
+    let workflow =
+        collagene_core::planning::workflow::Workflow::decode(&proposal.workflow).unwrap();
+    assert_eq!(proposal.name, workflow.name);
     let expected = format!("{}{}", &sequence[..40], &sequence[60..]);
-    let target: Molecule = serde_json::from_value(evidence["report"]["target"].clone()).unwrap();
+    let target = workflow.target().unwrap();
     let actual = target.sequence.as_str();
     assert_eq!(actual.len(), expected.len());
     assert!(expected.repeat(2).contains(actual));
-    assert_eq!(evidence["inputs"][0]["document"], session.document);
+    assert!(session.take_proposal().is_none());
     assert!(session.execute("plan_construct", json!({"name":"bad","inputs":[],"product":{"kind":"edit","backbone":"current","region":{"kind":"range","start":40,"end":60},"insert":[]}})).await.is_err());
 }

@@ -3,7 +3,9 @@ use collagene_model::Molecule;
 use serde::{Deserialize, Serialize};
 mod connections;
 pub use connections::*;
+mod proposal;
 mod sources;
+pub use proposal::{MAX_WORKFLOW_BYTES, MAX_WORKFLOW_NAME_BYTES, WorkflowProposal};
 pub use sources::{
     CURRENT_SOURCE_ALIAS, MAX_SOURCES, Source, valid_source_alias, validate_sources,
 };
@@ -11,11 +13,11 @@ pub use sources::{
 pub const PATH: &str = "/api/chat";
 pub const MEDIA_TYPE: &str = "application/vnd.collagene.chat";
 pub const MAX_REQUEST_BYTES: usize = 16 << 20;
-pub const MAX_RESPONSE_BYTES: usize = 128 << 10;
+pub const MAX_RESPONSE_BYTES: usize = MAX_WORKFLOW_BYTES + (128 << 10);
 pub const STREAM_MEDIA_TYPE: &str = "application/vnd.collagene.chat-stream";
 pub const MAX_TOOL_CALLS: usize = 48;
 pub const MAX_TOOL_DETAIL_BYTES: usize = 4096;
-pub const MAX_STREAM_BYTES: usize = 1 << 20;
+pub const MAX_STREAM_BYTES: usize = MAX_RESPONSE_BYTES + (1 << 20);
 pub const MAX_MESSAGES: usize = 12;
 pub const MAX_MESSAGE_BYTES: usize = 8192;
 pub const MAX_SEQUENCE_BASES: usize = 1_000_000;
@@ -37,8 +39,8 @@ pub fn validate_planning_instruction(value: &str) -> Result<(), Error> {
 fn planning_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
     bounded_text::<D, MAX_PLANNING_INSTRUCTION_BYTES>(d)
 }
-const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x06";
-const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x06";
+const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x07";
+const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x07";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -142,6 +144,7 @@ pub enum Response {
         model: String,
         #[serde(deserialize_with = "tool_rows")]
         tools_used: Vec<String>,
+        proposal: Option<WorkflowProposal>,
     },
     Failed {
         #[serde(deserialize_with = "message_text")]
@@ -244,7 +247,11 @@ impl Response {
                 message,
                 model,
                 tools_used,
+                proposal,
             } => {
+                if let Some(proposal) = proposal {
+                    proposal.validate()?;
+                }
                 if message.len() > MAX_MESSAGE_BYTES
                     || model.len() > 256
                     || tools_used.len() > 32
@@ -675,6 +682,7 @@ mod tests {
                 message: "Done".into(),
                 model: "model".into(),
                 tools_used: vec!["translate_cds".into()],
+                proposal: None,
             },
         ];
         let bytes: Vec<_> = events

@@ -60,6 +60,12 @@ struct WorkflowDataChanges {
     generation: Memo<Option<(Option<u64>, u64)>>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ImportDisposition {
+    Open,
+    KeepCurrent,
+}
+
 #[derive(Clone, Copy)]
 pub struct Controller {
     pub entries: RwSignal<Vec<Entry>>,
@@ -68,7 +74,8 @@ pub struct Controller {
     pub message: RwSignal<String>,
     next_id: StoredValue<u64>,
     context: StoredValue<Option<Context>>,
-    alive: StoredValue<Arc<AtomicBool>>,
+    pub(super) alive: StoredValue<Arc<AtomicBool>>,
+    pub(super) imports: StoredValue<FileImports>,
     stage: StoredValue<Option<StageContext>>,
     captures: StoredValue<CaptureQueue>,
     capture_revision: RwSignal<u64>,
@@ -100,6 +107,10 @@ impl Controller {
                 }
             });
         });
+        let imports = StoredValue::new(FileImports::default());
+        on_cleanup(move || {
+            let _ = imports.try_update_value(FileImports::cancel);
+        });
         let captures = StoredValue::new(CaptureQueue::default());
         on_cleanup(move || {
             let _ = captures.try_update_value(CaptureQueue::clear);
@@ -112,6 +123,7 @@ impl Controller {
             next_id: StoredValue::new(1),
             context: StoredValue::new(None),
             alive: StoredValue::new(alive),
+            imports,
             stage: StoredValue::new(None),
             captures,
             capture_revision: RwSignal::new(0),
@@ -198,7 +210,11 @@ impl Controller {
             })
         })
     }
-    pub fn insert(self, data: Workflow) -> Result<u64, String> {
+    pub(crate) fn insert(
+        self,
+        data: Workflow,
+        disposition: ImportDisposition,
+    ) -> Result<u64, String> {
         data.validate_structure()?;
         let mut state = self.snapshot();
         let proposed = self.next_id.get_value();
@@ -238,17 +254,19 @@ impl Controller {
                 relative_scale: true,
             })
         });
-        self.tabs.update(|tabs| tabs.open(&Self::document_id(id)));
+        if disposition == ImportDisposition::Open {
+            self.open_existing(id)?;
+        }
         if self.destination.get_untracked().is_none() {
             self.destination.set(Some(id));
         }
         Ok(id)
     }
     pub fn create(self) -> Result<u64, String> {
-        self.insert(Workflow::new(format!(
-            "Cloning workflow {}",
-            self.next_id.get_value()
-        )))
+        self.insert(
+            Workflow::new(format!("Cloning workflow {}", self.next_id.get_value())),
+            ImportDisposition::Open,
+        )
     }
     pub fn configure(
         self,
@@ -261,6 +279,12 @@ impl Controller {
             epoch,
             restoring,
         }));
+        Effect::new(move |_| {
+            let epoch = self.workspace_epoch();
+            let connection = crate::library::library_client::analysis_connection();
+            self.imports
+                .update_value(|imports| imports.retain_scope(epoch, connection));
+        });
     }
     pub fn snapshot(self) -> collagene_core::documents::workflow_session::Session {
         collagene_core::documents::workflow_session::Session {
@@ -281,6 +305,7 @@ impl Controller {
         }
     }
     pub fn restore(self, state: collagene_core::documents::workflow_session::Session) {
+        self.imports.update_value(FileImports::cancel);
         self.captures.update_value(CaptureQueue::clear);
         self.capture_revision
             .update(|revision| *revision = revision.wrapping_add(1));
@@ -1056,15 +1081,6 @@ pub fn WorkflowActions(
     on_migration: Callback<()>,
 ) -> impl IntoView {
     let input = NodeRef::<html::Input>::new();
-    let imports = StoredValue::new(FileImports::default());
-    on_cleanup(move || {
-        let _ = imports.try_update_value(FileImports::cancel);
-    });
-    Effect::new(move |_| {
-        let epoch = controller.workspace_epoch();
-        let connection = crate::library::library_client::analysis_connection();
-        imports.update_value(|imports| imports.retain_scope(epoch, connection));
-    });
     let open = move |_| {
         let file = input.get().and_then(|i| i.files()).and_then(|f| f.get(0));
         if let Some(input) = input.get() {
@@ -1079,80 +1095,33 @@ pub fn WorkflowActions(
                 .set("Workflow file exceeds 8 MiB.".into());
             return;
         }
-        if controller.workspace_busy() {
-            controller
-                .message
-                .set("Wait for the workspace operation to finish.".into());
-            return;
-        }
-        let Some(epoch) = controller.workspace_epoch() else {
-            controller.message.set("Workspace is not ready.".into());
-            return;
-        };
-        let connection = untrack(crate::library::library_client::analysis_connection);
-        let owner = controller.alive.get_value();
-        let Some(pin) = imports.try_update_value(|imports| imports.start(epoch, connection, owner))
-        else {
-            return;
-        };
-        let pin = match pin {
-            Ok(pin) => pin,
+        let task = match controller.begin_import() {
+            Ok(task) => task,
             Err(error) => {
                 controller.message.set(error);
                 return;
             }
         };
         spawn_local(async move {
-            let current = || {
-                // Heap-owned flags survive disposal and must be checked before
-                // any captured Controller or component-owned signal is read.
-                if !pin.active() {
-                    return false;
-                }
-                let epoch = controller.workspace_epoch();
-                let connection = untrack(crate::library::library_client::analysis_connection);
-                !untrack(|| controller.workspace_busy())
-                    && imports
-                        .try_with_value(|imports| imports.current(&pin, epoch, connection))
-                        .unwrap_or(false)
-            };
             let result = async {
-                if !current() {
-                    return Ok(());
+                if !task.current() {
+                    return Ok(None);
                 }
                 let buffer = JsFuture::from(file.array_buffer())
                     .await
                     .map_err(|_| "Could not read the workflow file.".to_string())?;
-                if !current() {
-                    return Ok(());
+                if !task.current() {
+                    return Ok(None);
                 }
-                let bytes = js_sys::Uint8Array::new(&buffer).to_vec();
-                let revision = blake3::hash(&bytes).to_hex().to_string();
-                let reply = crate::platform::analysis::analyze_cancellable(
-                    Request {
-                        id: 0,
-                        revision,
-                        job: AnalysisJob::LoadWorkflow { bytes },
-                    },
-                    pin.run.clone(),
+                task.load(
+                    js_sys::Uint8Array::new(&buffer).to_vec(),
+                    ImportDisposition::Open,
+                    || true,
                 )
-                .await?;
-                if !current() {
-                    return Ok(());
-                }
-                match reply.result {
-                    AnalysisResult::WorkflowLoaded(workflow) => {
-                        controller.insert(workflow)?;
-                    }
-                    AnalysisResult::Error(error) => return Err(error),
-                    _ => return Err("Unexpected workflow import response.".into()),
-                }
-                Ok::<_, String>(())
+                .await
             }
             .await;
-            let show_result = current();
-            let _ = imports.try_update_value(|imports| imports.finish(&pin));
-            if show_result {
+            if task.current() {
                 if let Err(error) = result {
                     controller.message.set(error);
                 }
@@ -1166,17 +1135,38 @@ pub fn WorkflowActions(
     };
     view! {
         <details class="new-document-menu toolbar-action-menu" data-transient-menu="">
-            <summary aria-label="Add or import document" title="Add or import document">"+"</summary>
+            <summary aria-label="Add or import document" title="Add or import document">
+                "+"
+            </summary>
             <div class="toolbar-action-menu-content">
-                <button class="text-tool" on:click=create>"New cloning workflow"</button>
-                <button class="text-tool" on:click=move |_|on_upload.run(())>"Upload sequence files…"</button>
-                <button class="text-tool" on:click=move |_|on_url.run(())>"Import from URL…"</button>
-                <button class="text-tool" on:click=move |_|on_paste.run(())>"Paste sequence…"</button>
-                <button class="text-tool" on:click=move |_|on_migration.run(())>"Import files or folder…"</button>
-                <button class="text-tool" on:click=move |_|if let Some(input)=input.get(){input.click();}>"Import workflow file…"</button>
+                <button class="text-tool" on:click=create>
+                    "New cloning workflow"
+                </button>
+                <button class="text-tool" on:click=move |_| on_upload.run(())>
+                    "Upload sequence files…"
+                </button>
+                <button class="text-tool" on:click=move |_| on_url.run(())>
+                    "Import from URL…"
+                </button>
+                <button class="text-tool" on:click=move |_| on_paste.run(())>
+                    "Paste sequence…"
+                </button>
+                <button class="text-tool" on:click=move |_| on_migration.run(())>
+                    "Import files or folder…"
+                </button>
+                <button
+                    class="text-tool"
+                    on:click=move |_| {
+                        if let Some(input) = input.get() {
+                            input.click();
+                        }
+                    }
+                >
+                    "Import workflow file…"
+                </button>
             </div>
         </details>
-        <input node_ref=input type="file" accept=".cg2workflow" hidden on:change=open/>
+        <input node_ref=input type="file" accept=".cg2workflow" hidden on:change=open />
     }
 }
 fn workflow_name(controller: Controller, id: u64) -> String {
@@ -1193,12 +1183,26 @@ pub fn WorkflowDocuments(
     on_product: Callback<(Workflow, bool)>,
 ) -> impl IntoView {
     view! {
-        <For each=move || {
-            if controller.workspace_busy() {return Vec::new();}
-            controller.active_id().filter(|id|controller.entries.with(|entries|entries.iter().any(|entry|entry.id==*id)))
-                .map(|id|(id,controller.workspace_epoch())).into_iter().collect::<Vec<_>>()
-        }
-            key=|identity| *identity children=move |(id,_)| view! { <WorkflowDocument handle=Handle {controller,id} on_product/> }
+        <For
+            each=move || {
+                if controller.workspace_busy() {
+                    return Vec::new();
+                }
+                controller
+                    .active_id()
+                    .filter(|id| {
+                        controller
+                            .entries
+                            .with(|entries| entries.iter().any(|entry| entry.id == *id))
+                    })
+                    .map(|id| (id, controller.workspace_epoch()))
+                    .into_iter()
+                    .collect::<Vec<_>>()
+            }
+            key=|identity| *identity
+            children=move |(id, _)| {
+                view! { <WorkflowDocument handle=Handle { controller, id } on_product /> }
+            }
         />
     }
 }
@@ -1215,18 +1219,33 @@ pub fn SendToWorkflow(
         <details class="toolbar-action-menu" data-transient-menu="">
             <summary>"Send selection to ▾"</summary>
             <div class="toolbar-action-menu-content">
-                <For each=move || controller.entries.with(|es| es.iter().map(|e| e.id).collect::<Vec<_>>())
-                    key=|id| *id children=move |id| {
-                    let send = move |_| match capture.run(()) {
-                        Ok(value) => controller.send(Some(id),value),
-                        Err(error) => controller.message.set(error),
-                    };
-                    view! { <button class="text-tool" on:click=send>{move || {
-                        let name = workflow_name(controller,id);
-                        if controller.destination.get() == Some(id) { format!("Current: {name}") } else { name }
-                    }}</button> }
-                }/>
-                <button class="text-tool" on:click=send_new>"New cloning workflow…"</button>
+                <For
+                    each=move || {
+                        controller.entries.with(|es| es.iter().map(|e| e.id).collect::<Vec<_>>())
+                    }
+                    key=|id| *id
+                    children=move |id| {
+                        let send = move |_| match capture.run(()) {
+                            Ok(value) => controller.send(Some(id), value),
+                            Err(error) => controller.message.set(error),
+                        };
+                        view! {
+                            <button class="text-tool" on:click=send>
+                                {move || {
+                                    let name = workflow_name(controller, id);
+                                    if controller.destination.get() == Some(id) {
+                                        format!("Current: {name}")
+                                    } else {
+                                        name
+                                    }
+                                }}
+                            </button>
+                        }
+                    }
+                />
+                <button class="text-tool" on:click=send_new>
+                    "New cloning workflow…"
+                </button>
             </div>
         </details>
     }
@@ -1479,68 +1498,147 @@ fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> i
         });
     };
     view! {
-            <section class="wf-document" id=format!("workflow-document-{}",handle.id) hidden=move || controller.active_id() != Some(handle.id) aria-label="Cloning workflow">
-                <header>
-                    <input class="wf-name" aria-label="Workflow name" maxlength="256"
-                        prop:value=move || handle.with(|workflow|workflow.name.clone()) on:change=rename
-                    />
-                    <button class="button secondary" on:click=move |_| controller.destination.set(Some(handle.id))
-                        disabled=move || controller.destination.get() == Some(handle.id)
-                    >{move || if controller.destination.get() == Some(handle.id) {
-                        "Current destination"
-                    } else { "Collect here" }}</button>
-                    <button class="button secondary" on:click=save>"Save workflow…"</button>
-                    <button class="text-tool" title="Delete workflow" aria-label="Delete workflow" on:click=move |_| {
+        <section
+            class="wf-document"
+            id=format!("workflow-document-{}", handle.id)
+            hidden=move || controller.active_id() != Some(handle.id)
+            aria-label="Cloning workflow"
+        >
+            <header>
+                <input
+                    class="wf-name"
+                    aria-label="Workflow name"
+                    maxlength="256"
+                    prop:value=move || handle.with(|workflow| workflow.name.clone())
+                    on:change=rename
+                />
+                <button
+                    class="button secondary"
+                    on:click=move |_| controller.destination.set(Some(handle.id))
+                    disabled=move || controller.destination.get() == Some(handle.id)
+                >
+                    {move || {
+                        if controller.destination.get() == Some(handle.id) {
+                            "Current destination"
+                        } else {
+                            "Collect here"
+                        }
+                    }}
+                </button>
+                <button class="button secondary" on:click=save>
+                    "Save workflow…"
+                </button>
+                <button
+                    class="text-tool"
+                    title="Delete workflow"
+                    aria-label="Delete workflow"
+                    on:click=move |_| {
                         controller.remove(handle.id);
-                    }>"×"</button>
-                </header>
-                <div class="wf-working-surface">
-                    <Show when=move ||handle.with(|workflow|workflow.builder_enabled())>
-                        <super::design_view::DesignView handle>
-                            <super::review_view::ReviewView handle on_product allow_incomplete/>
-                        </super::design_view::DesignView>
-                    </Show>
-                    <Show when=move ||!handle.with(|workflow|workflow.builder_enabled())>
-                        <div class="wf-custom-heading"><strong>"Custom workflow"</strong>
-                            <button class="text-tool" on:click=move |_|handle.open_protocol()>"View protocol"</button>
-                            <Show when=move ||handle.with(|workflow|workflow.builder.is_some())>
-                                <button class="text-tool" title="Replace experimental steps using the saved design" on:click=move |_|handle.return_to_builder()>"Rebuild from design"</button>
-                            </Show>
-                        </div>
-                        <details class="wf-custom-sources"><summary>"Sources"</summary>
-                            {move ||{
-                                handle.with(|workflow| {
-                                workflow.components.iter().filter_map(|component|super::linear_map::LinearMap::component(&workflow,&component.id,component.reverse).map(|map|view!{
-                                    <div class="wf-source-card"><strong>{component.label.clone()}</strong><super::linear_map::MapView map label=component.label.clone()/></div>
-                                })).collect_view()
-                            })
-    }}
-                        </details>
-                        <super::steps_view::StepsView handle/>
-                        <super::review_view::ReviewView handle on_product allow_incomplete/>
-                    </Show>
-                </div>
-                <details class="wf-inline-protocol" id=format!("workflow-{}-protocol",handle.id)>
-                    <summary>"Protocol"</summary>
-                    <Show when=move ||protocol_ready()&&controller.active_id()==Some(handle.id)>
-                        <Show when=move ||handle.with(|workflow|workflow.builder_enabled())>
-                            <div class="wf-controls"><button class="text-tool" on:click=move |_|{
-                                handle.manual_apply(|_| Ok(()));
-                                handle.scroll_to("method");
-                            }>"Edit experimental steps"</button></div>
+                    }
+                >
+                    "×"
+                </button>
+            </header>
+            <div class="wf-working-surface">
+                <Show when=move || handle.with(|workflow| workflow.builder_enabled())>
+                    <super::design_view::DesignView handle>
+                        <super::review_view::ReviewView handle on_product allow_incomplete />
+                    </super::design_view::DesignView>
+                </Show>
+                <Show when=move || !handle.with(|workflow| workflow.builder_enabled())>
+                    <div class="wf-custom-heading">
+                        <strong>"Custom workflow"</strong>
+                        <button class="text-tool" on:click=move |_| handle.open_protocol()>
+                            "View protocol"
+                        </button>
+                        <Show when=move || handle.with(|workflow| workflow.builder.is_some())>
+                            <button
+                                class="text-tool"
+                                title="Replace experimental steps using the saved design"
+                                on:click=move |_| handle.return_to_builder()
+                            >
+                                "Rebuild from design"
+                            </button>
                         </Show>
-                        <super::protocol_view::ProtocolView handle/>
+                    </div>
+                    <details class="wf-custom-sources">
+                        <summary>"Sources"</summary>
+                        {move || {
+                            handle
+                                .with(|workflow| {
+                                    workflow
+                                        .components
+                                        .iter()
+                                        .filter_map(|component| {
+                                            super::linear_map::LinearMap::component(
+                                                    &workflow,
+                                                    &component.id,
+                                                    component.reverse,
+                                                )
+                                                .map(|map| {
+                                                    view! {
+                                                        <div class="wf-source-card">
+                                                            <strong>{component.label.clone()}</strong>
+                                                            <super::linear_map::MapView
+                                                                map
+                                                                label=component.label.clone()
+                                                            />
+                                                        </div>
+                                                    }
+                                                })
+                                        })
+                                        .collect_view()
+                                })
+                        }}
+                    </details>
+                    <super::steps_view::StepsView handle />
+                    <super::review_view::ReviewView handle on_product allow_incomplete />
+                </Show>
+            </div>
+            <details class="wf-inline-protocol" id=format!("workflow-{}-protocol", handle.id)>
+                <summary>"Protocol"</summary>
+                <Show when=move || protocol_ready() && controller.active_id() == Some(handle.id)>
+                    <Show when=move || handle.with(|workflow| workflow.builder_enabled())>
+                        <div class="wf-controls">
+                            <button
+                                class="text-tool"
+                                on:click=move |_| {
+                                    handle.manual_apply(|_| Ok(()));
+                                    handle.scroll_to("method");
+                                }
+                            >
+                                "Edit experimental steps"
+                            </button>
+                        </div>
                     </Show>
-                    <Show when=move ||!protocol_ready()>
-                        <span class="wf-local-issue">{move ||controller.entries.with(|entries|entries.iter().find(|entry|entry.id==handle.id).map(|entry| {
-                            super::readiness::Readiness::current(
-                                &entry.data,entry.running,&entry.error,entry.assessment.as_ref()
-                            ).message
-                        })).unwrap_or_default()}</span>
-                    </Show>
-                </details>
-            </section>
-        }
+                    <super::protocol_view::ProtocolView handle />
+                </Show>
+                <Show when=move || !protocol_ready()>
+                    <span class="wf-local-issue">
+                        {move || {
+                            controller
+                                .entries
+                                .with(|entries| {
+                                    entries
+                                        .iter()
+                                        .find(|entry| entry.id == handle.id)
+                                        .map(|entry| {
+                                            super::readiness::Readiness::current(
+                                                    &entry.data,
+                                                    entry.running,
+                                                    &entry.error,
+                                                    entry.assessment.as_ref(),
+                                                )
+                                                .message
+                                        })
+                                })
+                                .unwrap_or_default()
+                        }}
+                    </span>
+                </Show>
+            </details>
+        </section>
+    }
 }
 #[component]
 pub fn WorkflowStatus(controller: Controller) -> impl IntoView {
@@ -1569,5 +1667,11 @@ pub fn WorkflowStatus(controller: Controller) -> impl IntoView {
             })
             .unwrap_or_default()
     };
-    view! {<Show when=move ||controller.active_id().is_some()><span class="wf-auto-status" role="status">{status}</span></Show>}
+    view! {
+        <Show when=move || controller.active_id().is_some()>
+            <span class="wf-auto-status" role="status">
+                {status}
+            </span>
+        </Show>
+    }
 }

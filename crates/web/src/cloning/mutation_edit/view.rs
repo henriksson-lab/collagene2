@@ -243,7 +243,8 @@ impl Controller {
                     Ok(())
                 })?;
             } else {
-                self.workflows.insert(workflow)?;
+                self.workflows
+                    .insert(workflow, crate::workflow::view::ImportDisposition::Open)?;
             }
             self.session.documents.update(|docs| {
                 if let Some(doc) = docs.iter_mut().find(|doc| doc.id == staged.id) {

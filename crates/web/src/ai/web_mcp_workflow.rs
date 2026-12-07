@@ -533,7 +533,10 @@ mod browser {
                     {
                         return Err("Wait for the connected workspace to finish loading.".into());
                     }
-                    let id = self.workflows.insert(Workflow::new(request.name))?;
+                    let id = self.workflows.insert(
+                        Workflow::new(request.name),
+                        crate::workflow::view::ImportDisposition::Open,
+                    )?;
                     self.context(Some(id))?
                 }
                 "collagene_workflow_read" => {

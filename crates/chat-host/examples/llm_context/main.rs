@@ -26,6 +26,9 @@ struct Arguments {
     cases: Vec<String>,
     plasmid_cases: Vec<String>,
     input: Option<PathBuf>,
+    snapshot: Option<PathBuf>,
+    follow_up: Option<String>,
+    history: Option<PathBuf>,
     question: Option<String>,
     offline: bool,
     models: bool,
@@ -44,6 +47,9 @@ impl Arguments {
                 "single_base_insertion".into(),
             ],
             input: None,
+            snapshot: None,
+            follow_up: None,
+            history: None,
             question: None,
             offline: false,
             models: false,
@@ -81,10 +87,27 @@ impl Arguments {
                 "--input" => {
                     value.input = Some(args.next().ok_or("--input needs a GenBank path")?.into())
                 }
+                "--snapshot" => {
+                    value.snapshot = Some(
+                        args.next()
+                            .ok_or("--snapshot needs a current Molecule JSON fixture")?
+                            .into(),
+                    )
+                }
+                "--follow-up" => {
+                    value.follow_up = Some(args.next().ok_or("--follow-up needs text")?)
+                }
+                "--history" => {
+                    value.history = Some(
+                        args.next()
+                            .ok_or("--history needs a current Message JSON fixture")?
+                            .into(),
+                    )
+                }
                 "--question" => value.question = Some(args.next().ok_or("--question needs text")?),
                 _ => {
                     return Err(format!(
-                        "Unknown argument {flag}. Use --out NEW_DIR [--offline] [--config-root DIR] [--model ID] [--connection ID] [--cases NAMES | --plasmid-cases IDS | --input GENBANK --question TEXT] [--models]."
+                        "Unknown argument {flag}. Use --out NEW_DIR [--offline] [--config-root DIR] [--model ID] [--connection ID] [--cases NAMES | --plasmid-cases IDS | --input GENBANK --question TEXT | --snapshot MOLECULE_JSON --question TEXT] [--follow-up TEXT] [--models]."
                     ));
                 }
             }
@@ -92,11 +115,13 @@ impl Arguments {
         if !value.models && value.out.as_os_str().is_empty() {
             return Err("Supply an explicit new --out directory.".into());
         }
-        if value.input.is_some() != value.question.is_some()
+        if (value.input.is_some() || value.snapshot.is_some()) != value.question.is_some()
+            || (value.input.is_some() && value.snapshot.is_some())
             || value.cases.is_empty()
             || value.cases.len() > 10
             || value.plasmid_cases.len() > 10
-            || (!value.plasmid_cases.is_empty() && value.input.is_some())
+            || (!value.plasmid_cases.is_empty()
+                && (value.input.is_some() || value.snapshot.is_some()))
         {
             return Err(
                 "Use --input and --question together, or select 1–10 named fixture cases.".into(),
@@ -127,13 +152,21 @@ fn cases(args: &Arguments) -> Result<Vec<Case>, String> {
     if !args.plasmid_cases.is_empty() {
         return plasmid_cases(&args.plasmid_cases);
     }
-    if let Some(path) = &args.input {
+    if let Some(path) = args.snapshot.as_ref().or(args.input.as_ref()) {
         if fs::metadata(path).map_err(|error| error.to_string())?.len() > 8 << 20 {
             return Err("Input exceeds the 8 MiB evaluation-file bound.".into());
         }
         return Ok(vec![Case {
             name: "input".into(),
-            molecule: import(&fs::read_to_string(path).map_err(|error| error.to_string())?)?,
+            molecule: if args.snapshot.is_some() {
+                let molecule: Molecule =
+                    serde_json::from_slice(&fs::read(path).map_err(|error| error.to_string())?)
+                        .map_err(|error| error.to_string())?;
+                molecule.validate().map_err(|error| error.to_string())?;
+                molecule
+            } else {
+                import(&fs::read_to_string(path).map_err(|error| error.to_string())?)?
+            },
             sources: vec![],
             question: args.question.clone().ok_or("Missing question")?,
             feature: None,
@@ -321,57 +354,128 @@ async fn run() -> Result<(), String> {
         if args.offline {
             continue;
         }
-        let trace = Arc::new(Mutex::new(Vec::<TraceEvent>::new()));
-        let events = trace.clone();
-        let truncated = Arc::new(AtomicBool::new(false));
-        let dropped = truncated.clone();
-        let observer = Arc::new(move |event: TraceEvent| {
-            if let Ok(mut events) = events.lock() {
-                if events.len() < 512 {
-                    events.push(event);
+        let mut history = if let Some(path) = &args.history {
+            if fs::metadata(path).map_err(|error| error.to_string())?.len() > 64 << 10 {
+                return Err("History fixture exceeds64KiB.".into());
+            }
+            let messages: Vec<Message> =
+                serde_json::from_slice(&fs::read(path).map_err(|error| error.to_string())?)
+                    .map_err(|error| error.to_string())?;
+            if messages.last().is_none_or(|message| {
+                message.role != Role::User || message.content != case.question
+            }) {
+                return Err("History must end with the supplied user question.".into());
+            }
+            messages
+        } else {
+            vec![Message {
+                role: Role::User,
+                content: case.question.clone(),
+            }]
+        };
+        for turn in 0..if args.follow_up.is_some() { 2 } else { 1 } {
+            let label = if turn == 0 {
+                case.name.clone()
+            } else {
+                format!("{}-follow-up", case.name)
+            };
+            let trace = Arc::new(Mutex::new(Vec::<TraceEvent>::new()));
+            let events = trace.clone();
+            let truncated = Arc::new(AtomicBool::new(false));
+            let dropped = truncated.clone();
+            let observer = Arc::new(move |event: TraceEvent| {
+                if let Ok(mut events) = events.lock() {
+                    if events.len() < 512 {
+                        events.push(event);
+                    } else {
+                        dropped.store(true, Ordering::Relaxed);
+                    }
+                }
+            });
+            let started = Instant::now();
+            let response = host
+                .chat(
+                    case.molecule.clone(),
+                    case.sources.clone(),
+                    None,
+                    case.feature,
+                    history.clone(),
+                    choice.clone(),
+                    DEFAULT_PLANNING_INSTRUCTION.into(),
+                    Arc::new(|_| {}),
+                    observer,
+                )
+                .await;
+            let next_message =
+                if let collagene_chat_protocol::Response::Answer { message, .. } = &response {
+                    Some(message.clone())
                 } else {
-                    dropped.store(true, Ordering::Relaxed);
+                    None
+                };
+            let proposal_file = if let collagene_chat_protocol::Response::Answer {
+                proposal: Some(proposal),
+                ..
+            } = &response
+            {
+                let filename = format!("{label}.cg2workflow");
+                let mut options = fs::OpenOptions::new();
+                options.write(true).create_new(true);
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::OpenOptionsExt;
+                    options.mode(0o600);
+                }
+                options
+                    .open(args.out.join(&filename))
+                    .map_err(|error| error.to_string())?
+                    .write_all(&proposal.workflow)
+                    .map_err(|error| error.to_string())?;
+                let workflow =
+                    collagene_core::planning::workflow::Workflow::decode(&proposal.workflow)?;
+                let target = workflow.target()?;
+                Some(
+                    json!({"filename":filename,"name":workflow.name,"bytes":proposal.workflow.len(),"target_bases":target.sequence.len(),"target_sequence":target.sequence.as_str(),"target_features":target.features}),
+                )
+            } else {
+                None
+            };
+            let mut response = response;
+            // Preserve the exact attachment as a canonical file, not a byte-array JSON dump.
+            if let collagene_chat_protocol::Response::Answer { proposal, .. } = &mut response {
+                *proposal = None;
+            }
+            let events = trace
+                .lock()
+                .map_err(|_| "Evaluation trace is unavailable")?;
+            let provider_requests = events
+                .iter()
+                .filter(|event| event.kind == "provider_request")
+                .count();
+            let tool_errors = events
+                .iter()
+                .filter(|event| event.kind == "tool_error")
+                .count();
+            let report = json!({"case":label,"question":history.last().map(|message|&message.content),"proposal":proposal_file,"model":choice.model,"elapsed_seconds":started.elapsed().as_secs_f64(),"provider_requests":provider_requests,"tool_errors":tool_errors,"response":response,"trace_complete":!truncated.load(Ordering::Relaxed),"trace":&*events});
+            save(&args.out, &format!("{label}-conversation.json"), &report)?;
+            println!(
+                "{}",
+                json!({"case":label,"provider_requests":provider_requests,"tool_errors":tool_errors,"response":report["response"],"workflow":report["proposal"].as_object().map(|proposal|json!({"filename":proposal["filename"],"target_bases":proposal["target_bases"]}))})
+            );
+            if turn == 0 {
+                if let (Some(answer), Some(question)) = (next_message, args.follow_up.as_ref()) {
+                    history.push(Message {
+                        role: Role::Assistant,
+                        content: answer,
+                    });
+                    history.push(Message {
+                        role: Role::User,
+                        content: question.clone(),
+                    });
+                } else {
+                    break;
                 }
             }
-        });
-        let started = Instant::now();
-        let response = host
-            .chat(
-                case.molecule,
-                case.sources,
-                None,
-                case.feature,
-                vec![Message {
-                    role: Role::User,
-                    content: case.question.clone(),
-                }],
-                choice.clone(),
-                DEFAULT_PLANNING_INSTRUCTION.into(),
-                Arc::new(|_| {}),
-                observer,
-            )
-            .await;
-        let events = trace
-            .lock()
-            .map_err(|_| "Evaluation trace is unavailable")?;
-        let provider_requests = events
-            .iter()
-            .filter(|event| event.kind == "provider_request")
-            .count();
-        let tool_errors = events
-            .iter()
-            .filter(|event| event.kind == "tool_error")
-            .count();
-        let report = json!({"case":case.name,"question":case.question,"model":choice.model,"elapsed_seconds":started.elapsed().as_secs_f64(),"provider_requests":provider_requests,"tool_errors":tool_errors,"response":response,"trace_complete":!truncated.load(Ordering::Relaxed),"trace":&*events});
-        save(
-            &args.out,
-            &format!("{}-conversation.json", case.name),
-            &report,
-        )?;
-        println!(
-            "{}",
-            json!({"case":case.name,"provider_requests":provider_requests,"tool_errors":tool_errors,"response":report["response"]})
-        );
+        }
     }
     Ok(())
 }

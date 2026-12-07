@@ -331,8 +331,44 @@ pub(super) fn project(name: &str, result: &Value, arguments: &Value) -> Card {
                     "target",
                     "step_count",
                     "steps_complete",
+                    "workflow_attached",
                 ],
             );
+            if let Some(edit) = result.get("edit").filter(|edit| !edit.is_null()) {
+                card.value(
+                    "edit",
+                    small_fields(
+                        edit,
+                        &[
+                            "source",
+                            "revision",
+                            "start",
+                            "end",
+                            "removed_bases",
+                            "inserted_bases",
+                            "unassessed_features",
+                        ],
+                    ),
+                );
+                card.value(
+                    "affected_feature_count",
+                    json!(edit["affected_features"].as_array().map_or(0, Vec::len)),
+                );
+                card.rows(edit, "affected_features", 8, |feature| {
+                    small_fields(
+                        feature,
+                        &[
+                            "index",
+                            "label",
+                            "kind",
+                            "feature_bases",
+                            "removed_bases",
+                            "partly_removed",
+                            "inserted_inside",
+                        ],
+                    )
+                });
+            }
             if let Some(assessment) = result.get("assessment") {
                 card.value(
                     "assessment",

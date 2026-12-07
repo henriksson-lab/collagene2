@@ -62,6 +62,11 @@ impl CollageneServer {
             };
             let report = construct::plan(&inputs, &args.request).map_err(bad)?;
             report.resolved.validate_receipt().map_err(bad)?;
+            let workflow_artifact = server.session.binary_artifact(
+                report.resolved.workflow.encode().map_err(bad)?,
+                "application/vnd.collagene.workflow",
+                "cloning-workflow.cg2workflow",
+            )?;
             let evidence = json!({
                 "inputs": args.inputs,
                 "request": args.request,
@@ -105,6 +110,7 @@ impl CollageneServer {
                 "method": report.method,
                 "used_sources": report.used_sources,
                 "contributions": report.contributions,
+                "edit": report.edit,
                 "target": {
                     "name": target.name,
                     "length": target.sequence.len(),
@@ -121,6 +127,7 @@ impl CollageneServer {
                 "steps": step_cards,
                 "steps_complete": steps.len() <= 32,
                 "artifact_id": artifact,
+                "workflow_artifact_id": workflow_artifact,
             }))
         })
         .await

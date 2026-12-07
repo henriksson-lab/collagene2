@@ -1,4 +1,7 @@
 //! Independent file-import lifetimes within one live workspace and connection.
+#[cfg(target_arch = "wasm32")]
+mod controller;
+
 use std::{
     collections::BTreeMap,
     sync::{
@@ -170,6 +173,22 @@ mod tests {
         assert!(!pin.active());
         let current = imports.start(4, (8, true), owner()).unwrap();
         assert!(imports.current(&current, Some(4), (8, true)));
+    }
+
+    #[test]
+    fn cancelling_chat_import_preserves_concurrent_file_import() {
+        let mut imports = FileImports::default();
+        let owner = owner();
+        let chat = imports.start(4, (7, true), owner.clone()).unwrap();
+        let file = imports.start(4, (7, true), owner).unwrap();
+        // Chat generation/source replacement cancels its own native decode only.
+        chat.run.store(false, Ordering::Relaxed);
+        assert!(!imports.current(&chat, Some(4), (7, true)));
+        assert!(imports.current(&file, Some(4), (7, true)));
+        imports.finish(&chat);
+        assert!(imports.current(&file, Some(4), (7, true)));
+        imports.cancel();
+        assert!(!file.active());
     }
 
     #[test]

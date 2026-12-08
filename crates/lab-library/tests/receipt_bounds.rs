@@ -11,18 +11,22 @@ use std::{
     cell::Cell,
     fs,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
 };
 
 struct Temp(PathBuf);
 impl Temp {
     fn new() -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
         let root = std::env::temp_dir().join(format!(
-            "collagene-receipt-capacity-{}-{}",
+            "collagene-receipt-capacity-{}-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
-                .as_nanos()
+                .as_nanos(),
+            // Clock precision does not distinguish simultaneous test owners.
+            NEXT.fetch_add(1, Ordering::Relaxed)
         ));
         let mut builder = fs::DirBuilder::new();
         #[cfg(unix)]

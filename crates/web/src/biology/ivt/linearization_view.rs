@@ -274,7 +274,7 @@ pub(crate) fn IvtLinearizationPanel(
                 <p class="helper">{move || format!("{} alternatives selected",draft.with(|d|d.enzymes.len()))}</p>
             </details>
             <ReactionConditionsPanel catalog selection source=condition_source epoch origin=condition_origin
-                draft=Signal::from(condition_draft) on_change=Callback::new(move |value|condition_draft.set(value))
+                draft=Signal::from(condition_draft) on_change=Callback::new(move |value| { condition_draft.set(value); Ok(()) })
                 conditions error=conditions_error/>
             <details>
                 <summary>"Eligibility policy and limits"</summary>

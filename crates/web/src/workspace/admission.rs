@@ -28,6 +28,194 @@ pub(crate) fn document_bytes(m: &Molecule) -> usize {
             .sum::<usize>()
 }
 
+/// The one current, fully admitted frame used while editing retained drafts.
+/// Only draft assets may change without rebuilding this immutable scientific frame.
+pub(crate) struct AdmittedFrame {
+    frame: Workspace,
+    expanded_bytes: usize,
+    referenced_assets: BTreeSet<String>,
+}
+#[derive(Clone)]
+pub(crate) struct DraftDelta {
+    kind: &'static str,
+    replacement: Option<(
+        String,
+        collagene_core::documents::workspace::WorkspaceAttachment,
+    )>,
+}
+impl DraftDelta {
+    pub(crate) fn apply(self, assets: &mut Files) {
+        assets.retain(|_, asset| asset.kind != self.kind);
+        if let Some((hash, asset)) = self.replacement {
+            assets.insert(hash, asset);
+        }
+    }
+}
+impl AdmittedFrame {
+    pub(crate) fn new(frame: Workspace) -> Result<Self, String> {
+        use collagene_core::documents::history::transition::{
+            AnalysisOrigin, AnalysisRecord, Transition,
+        };
+        if frame.attachments.values().any(|asset| {
+            (asset.kind.starts_with("assembly-draft-v")
+                && asset.kind != crate::assembly::draft::model::ATTACHMENT_KIND)
+                || (asset.kind.starts_with("primer-pair-draft-v")
+                    && asset.kind != crate::primers::primer_pair_storage::ATTACHMENT_KIND)
+        }) {
+            return Err("Unsupported internal draft format.".into());
+        }
+        let expanded_bytes = validated_bytes(&frame)?;
+        let referenced_assets = frame
+            .history
+            .iter()
+            .filter_map(|event| match &event.transition {
+                Transition::Analysis {
+                    origin:
+                        AnalysisOrigin {
+                            record: AnalysisRecord::Attachment { hash },
+                            ..
+                        },
+                } => Some(hash.clone()),
+                _ => None,
+            })
+            .collect();
+        Ok(Self {
+            frame,
+            expanded_bytes,
+            referenced_assets,
+        })
+    }
+    pub(crate) fn frame(&self) -> &Workspace {
+        &self.frame
+    }
+    #[cfg(test)]
+    pub(crate) fn into_frame(self) -> Workspace {
+        self.frame
+    }
+    /// All checks precede mutation; unchanged scientific data and assets are not
+    /// cloned, encoded or hashed by a draft replacement.
+    pub(crate) fn replace_draft(
+        &mut self,
+        kind: &'static str,
+        asset: Option<collagene_core::documents::workspace::WorkspaceAttachment>,
+    ) -> Result<DraftDelta, String> {
+        use collagene_core::documents::workspace::{
+            MAX_ATTACHMENTS, MAX_ENTRY_BYTES, MAX_EXPANDED_BYTES,
+        };
+        if !matches!(
+            kind,
+            crate::assembly::draft::model::ATTACHMENT_KIND
+                | crate::primers::primer_pair_storage::ATTACHMENT_KIND
+        ) {
+            return Err("Unsupported editable draft kind.".into());
+        }
+        let replacement = asset
+            .map(|asset| {
+                if asset.kind != kind
+                    || asset.name != "Editable draft"
+                    || asset.media_type != "application/json"
+                    || asset.bytes.len() > MAX_ENTRY_BYTES
+                {
+                    return Err("Invalid editable draft asset.".into());
+                }
+                Ok((blake3::hash(&asset.bytes).to_hex().to_string(), asset))
+            })
+            .transpose()?;
+        let removed = self
+            .frame
+            .attachments
+            .iter()
+            .filter(|(_, asset)| asset.kind == kind)
+            .collect::<Vec<_>>();
+        let removed_bytes = removed.iter().try_fold(0usize, |total, (_, asset)| {
+            total
+                .checked_add(asset.bytes.len())
+                .ok_or("Draft byte accounting overflowed.")
+        })?;
+        if removed.iter().any(|(hash, _)| {
+            self.referenced_assets.contains(*hash)
+                && replacement.as_ref().is_none_or(|(new, _)| new != *hash)
+        }) {
+            return Err(
+                "This draft asset is retained by a history event and cannot be replaced.".into(),
+            );
+        }
+        if let Some((hash, _)) = &replacement {
+            if self
+                .frame
+                .attachments
+                .get(hash)
+                .is_some_and(|existing| existing.kind != kind)
+            {
+                return Err("Draft bytes conflict with another retained asset.".into());
+            }
+        }
+        let count =
+            self.frame.attachments.len() - removed.len() + usize::from(replacement.is_some());
+        if count > MAX_ATTACHMENTS {
+            return Err("Workspace attachment limit reached.".into());
+        }
+        let bytes = self
+            .expanded_bytes
+            .checked_sub(removed_bytes)
+            .and_then(|bytes| {
+                bytes.checked_add(
+                    replacement
+                        .as_ref()
+                        .map_or(0, |(_, asset)| asset.bytes.len()),
+                )
+            })
+            .filter(|bytes| *bytes <= MAX_EXPANDED_BYTES)
+            .ok_or("Workspace expanded data exceeds128MiB.")?;
+        let delta = DraftDelta { kind, replacement };
+        delta.clone().apply(&mut self.frame.attachments);
+        self.expanded_bytes = bytes;
+        Ok(delta)
+    }
+}
+/// A changed generation always rebuilds from the actual current snapshot.
+#[derive(Default)]
+pub(crate) struct DraftAdmission {
+    current: Option<(u64, AdmittedFrame)>,
+}
+impl DraftAdmission {
+    pub(crate) fn current(
+        &mut self,
+        generation: u64,
+        build: impl FnOnce() -> Result<Workspace, String>,
+    ) -> Result<&mut AdmittedFrame, String> {
+        if self
+            .current
+            .as_ref()
+            .is_none_or(|(held, _)| *held != generation)
+        {
+            let admitted = AdmittedFrame::new(build()?)?;
+            self.current = Some((generation, admitted));
+        }
+        Ok(&mut self.current.as_mut().expect("admitted frame installed").1)
+    }
+    pub(crate) fn published(&mut self, generation: u64) {
+        if let Some((held, _)) = &mut self.current {
+            *held = generation;
+        }
+    }
+}
+
+/// Memo invalidation is synchronous. Reading after a signal write observes its
+/// new generation even before effects run; no content bytes enter this token.
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) fn snapshot_generation(track: impl Fn() + Send + Sync + 'static) -> Memo<u64> {
+    let next = std::sync::atomic::AtomicU64::new(0);
+    Memo::new(move |_| {
+        track();
+        next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    })
+}
+#[cfg(target_arch = "wasm32")]
+use leptos::prelude::*;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+use reactive_graph::{computed::Memo, traits::*};
+
 /// The supplied frame includes the current workflow session, bindings and all
 /// retained history. Each proposed mutation stays private until finish succeeds.
 pub(crate) struct Mutation {
@@ -153,6 +341,9 @@ impl Mutation {
 }
 
 pub(crate) fn validate(frame: &Workspace) -> Result<(), String> {
+    validated_bytes(frame).map(|_| ())
+}
+fn validated_bytes(frame: &Workspace) -> Result<usize, String> {
     let bytes = frame.documents.iter().try_fold(0usize, |bytes, document| {
         let head = frame
             .head(&document.id)
@@ -164,13 +355,13 @@ pub(crate) fn validate(frame: &Workspace) -> Result<(), String> {
     if bytes > MAX_WORKSPACE_BYTES {
         return Err("Workspace supports at most 64 MiB of current sequence document data.".into());
     }
-    frame
-        .validate_receipt()
+    let expanded = frame
+        .receipt_expanded_bytes()
         .map_err(|error| error.to_string())?;
     workflow_session::Session::from_attachments(&frame.attachments)?.validate_workspace(&frame)?;
     source::validate_references(frame.revisions.values(), &frame.attachments)
         .map_err(|error| error.to_string())?;
-    Ok(())
+    Ok(expanded)
 }
 
 #[cfg(test)]
@@ -379,5 +570,252 @@ mod tests {
         mutation.append(&[addition]).unwrap();
         source::merge(&mut mutation.frame.attachments, report.sources).unwrap();
         assert_eq!(mutation.finish().unwrap().attachments.len(), 1);
+    }
+    fn editable_asset(text: &str) -> collagene_core::documents::workspace::WorkspaceAttachment {
+        let mut draft = crate::primers::primer_pair_model::PairDraft::default();
+        draft.forward.name = text.into();
+        crate::workspace::drafts::asset(&draft).unwrap().unwrap()
+    }
+    #[test]
+    fn draft_delta_keeps_immutable_sources_and_exact_full_frame_accounting() {
+        let mut frame = Workspace::from_documents(
+            "Current",
+            vec![Molecule::dna("Source", &"A".repeat(4096), Topology::Circular).unwrap()],
+            0,
+        )
+        .unwrap();
+        let bytes = vec![b'X'; 8192];
+        let hash = blake3::hash(&bytes).to_hex().to_string();
+        frame.attachments.insert(
+            hash.clone(),
+            WorkspaceAttachment {
+                kind: "retained-note".into(),
+                name: "Note".into(),
+                media_type: "application/octet-stream".into(),
+                bytes,
+            },
+        );
+        let mut owner = DraftAdmission::default();
+        let mut live = frame.attachments.clone();
+        let admitted = owner.current(1, || Ok(frame)).unwrap();
+        let dna = admitted
+            .frame
+            .revisions
+            .values()
+            .next()
+            .unwrap()
+            .sequence
+            .as_str()
+            .as_ptr();
+        let original = admitted.frame.attachments[&hash].bytes.as_ptr();
+        for (generation, name) in [(1, "First"), (2, "Second"), (3, "Third")] {
+            let admitted = owner
+                .current(generation, || {
+                    panic!("Draft typing rebuilt immutable source data")
+                })
+                .unwrap();
+            admitted
+                .replace_draft(
+                    crate::primers::primer_pair_storage::ATTACHMENT_KIND,
+                    Some(editable_asset(name)),
+                )
+                .unwrap()
+                .apply(&mut live);
+            assert_eq!(admitted.frame.attachments[&hash].bytes.as_ptr(), original);
+            assert_eq!(
+                admitted
+                    .frame
+                    .revisions
+                    .values()
+                    .next()
+                    .unwrap()
+                    .sequence
+                    .as_str()
+                    .as_ptr(),
+                dna
+            );
+            assert_eq!(
+                admitted.expanded_bytes,
+                admitted.frame.receipt_expanded_bytes().unwrap()
+            );
+            assert_eq!(
+                serde_json::to_value(&admitted.frame.attachments).unwrap(),
+                serde_json::to_value(&live).unwrap()
+            );
+            owner.published(generation + 1);
+        }
+        let admitted = owner
+            .current(4, || panic!("Current admitted frame lost"))
+            .unwrap();
+        admitted
+            .replace_draft(crate::primers::primer_pair_storage::ATTACHMENT_KIND, None)
+            .unwrap()
+            .apply(&mut live);
+        assert_eq!(
+            admitted.expanded_bytes,
+            admitted.frame.receipt_expanded_bytes().unwrap()
+        );
+        assert_eq!(live.len(), 1);
+    }
+    #[test]
+    fn draft_delta_rejects_asset_collisions_and_history_reference_removal_atomically() {
+        use collagene_core::documents::history::transition::{
+            AnalysisOrigin, AnalysisProducer, AnalysisRecord, Transition,
+        };
+        let mut frame = Workspace::from_documents(
+            "Current",
+            vec![Molecule::dna("Source", "ACGT", Topology::Circular).unwrap()],
+            0,
+        )
+        .unwrap();
+        let asset = editable_asset("Retained");
+        let hash = blake3::hash(&asset.bytes).to_hex().to_string();
+        let mut other = asset.clone();
+        other.kind = "retained-note".into();
+        frame.attachments.insert(hash.clone(), other);
+        let mut admitted = AdmittedFrame::new(frame.clone()).unwrap();
+        assert!(
+            admitted
+                .replace_draft(
+                    crate::primers::primer_pair_storage::ATTACHMENT_KIND,
+                    Some(asset.clone())
+                )
+                .is_err()
+        );
+        assert_eq!(
+            serde_json::to_value(&admitted.frame.attachments).unwrap(),
+            serde_json::to_value(&frame.attachments).unwrap()
+        );
+        frame.attachments.insert(hash.clone(), asset);
+        let doc = &frame.documents[0];
+        let event = collagene_core::documents::workspace::RevisionEvent::new(
+            &doc.id,
+            &doc.head,
+            vec![doc.head_event.clone().unwrap()],
+            "Retained analysis",
+            Transition::Analysis {
+                origin: AnalysisOrigin {
+                    producer: AnalysisProducer::AssemblyIntent,
+                    record: AnalysisRecord::Attachment { hash },
+                },
+            },
+        )
+        .unwrap();
+        frame.history.push(event);
+        let mut admitted = AdmittedFrame::new(frame.clone()).unwrap();
+        assert!(
+            admitted
+                .replace_draft(crate::primers::primer_pair_storage::ATTACHMENT_KIND, None)
+                .is_err()
+        );
+        assert_eq!(
+            serde_json::to_value(&admitted.frame.attachments).unwrap(),
+            serde_json::to_value(&frame.attachments).unwrap()
+        );
+        assert_eq!(
+            admitted.expanded_bytes,
+            frame.receipt_expanded_bytes().unwrap()
+        );
+    }
+    #[test]
+    fn scientific_changes_invalidate_draft_admission_before_any_effect_runs() {
+        use reactive_graph::{owner::Owner, signal::RwSignal};
+        let owner = Owner::new();
+        owner.with(|| {
+            let source = RwSignal::new(0u64);
+            let generation = snapshot_generation(move || source.track());
+            let first = generation.get_untracked();
+            let mut admission = DraftAdmission::default();
+            admission
+                .current(first, || {
+                    Ok(Workspace::from_documents(
+                        "First",
+                        vec![Molecule::dna("Source", "ACGT", Topology::Linear).unwrap()],
+                        0,
+                    )
+                    .unwrap())
+                })
+                .unwrap();
+            source.set(1);
+            let second = generation.get_untracked();
+            assert_ne!(first, second);
+            assert!(
+                admission
+                    .current(second, || Err("Changed frame refused".into()))
+                    .is_err()
+            );
+            let frame = admission
+                .current(second, || {
+                    Ok(Workspace::from_documents(
+                        "Changed",
+                        vec![Molecule::dna("Source", "TTTT", Topology::Linear).unwrap()],
+                        0,
+                    )
+                    .unwrap())
+                })
+                .unwrap();
+            assert_eq!(
+                frame
+                    .frame
+                    .head(&frame.frame.active_document)
+                    .unwrap()
+                    .sequence
+                    .as_str(),
+                "TTTT"
+            );
+        });
+    }
+    #[test]
+    fn transient_projection_changes_do_not_invalidate_scientific_admission() {
+        use reactive_graph::{owner::Owner, signal::RwSignal};
+        let owner = Owner::new();
+        owner.with(|| {
+            let entry = RwSignal::new((0u64, String::new()));
+            let authored = Memo::new(move |_| entry.with(|entry| entry.0));
+            let generation = snapshot_generation(move || authored.with(|_| ()));
+            let first = generation.get_untracked();
+            for transient in ["focus", "running", "error"] {
+                entry.update(|entry| entry.1 = transient.into());
+                assert_eq!(generation.get_untracked(), first);
+            }
+            entry.update(|entry| entry.0 += 1);
+            assert_ne!(generation.get_untracked(), first);
+        });
+    }
+    #[test]
+    fn draft_delta_keeps_the_complete_attachment_count_limit() {
+        let mut frame = Workspace::from_documents(
+            "Current",
+            vec![Molecule::dna("Source", "ACGT", Topology::Linear).unwrap()],
+            0,
+        )
+        .unwrap();
+        for index in 0..collagene_core::documents::workspace::MAX_ATTACHMENTS {
+            let bytes = format!("Retained {index}").into_bytes();
+            frame.attachments.insert(
+                blake3::hash(&bytes).to_hex().to_string(),
+                WorkspaceAttachment {
+                    kind: "retained-note".into(),
+                    name: "Retained".into(),
+                    media_type: "text/plain".into(),
+                    bytes,
+                },
+            );
+        }
+        let mut admitted = AdmittedFrame::new(frame).unwrap();
+        let before = admitted.expanded_bytes;
+        assert!(
+            admitted
+                .replace_draft(
+                    crate::primers::primer_pair_storage::ATTACHMENT_KIND,
+                    Some(editable_asset("Additional"))
+                )
+                .is_err()
+        );
+        assert_eq!(
+            admitted.frame.attachments.len(),
+            collagene_core::documents::workspace::MAX_ATTACHMENTS
+        );
+        assert_eq!(admitted.expanded_bytes, before);
     }
 }

@@ -332,6 +332,7 @@ fn saved() -> (Molecule, Capsule, Workspace) {
         target_revision: target.revision(),
         inputs: vec![src.clone()],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("original".into()),
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),

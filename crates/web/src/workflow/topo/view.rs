@@ -171,7 +171,11 @@ pub(in crate::workflow) fn TopoControls(handle: Handle) -> impl IntoView {
             .and_then(|settings| settings.preparation)
             .map(|_| initial),
     );
-    let selection = Signal::derive(move || primer_selection(&draft.get(), &names.get()).ok());
+    let selection = Signal::derive(move || {
+        primer_selection(&draft.get(), &names.get())
+            .ok()
+            .map(|(source, pair)| (source, None, pair))
+    });
     let analysis = crate::workflow::primers::view::analyze_pair(handle, selection);
     // Any draft/source/session edit immediately invalidates the old preparation
     // and product path. Only the matching native analysis can install new ones.

@@ -45,6 +45,7 @@ fn original() -> Commit {
             molecule: source.clone(),
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("original".into()),
             forward: Primer::new("F", "ACGAGAAT", "").unwrap(),
             reverse: Primer::new("R", "GTTACGGA", "").unwrap(),

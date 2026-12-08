@@ -20,7 +20,7 @@ pub fn PrimerPicker(
     list_primers: Callback<EventBinding, Result<List, String>>,
     resolve_primer: Callback<ResolveRequest, Result<Resolved, String>>,
     epoch: RwSignal<u64>,
-    on_copy: Callback<Primer>,
+    on_copy: Callback<Primer, Result<(), String>>,
 ) -> impl IntoView {
     let selected = RwSignal::new(None::<EventBinding>);
     let listed = RwSignal::new(None::<Arc<List>>);
@@ -116,7 +116,10 @@ pub fn PrimerPicker(
                     && sources
                         .with_untracked(|items| items.iter().any(|s| s.binding == binding)) =>
             {
-                on_copy.run(value.primer.clone());
+                if let Err(error) = on_copy.run(value.primer.clone()) {
+                    status.set(error);
+                    return;
+                }
                 status.set("Copied explicit primer name, annealing domain and 5′ tail. Review the editable fields.".into());
                 copied.set(Some(Arc::new(value)));
             }

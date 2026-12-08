@@ -286,6 +286,7 @@ fn flat_saved_run_preparation_variant7_cannot_hide_under_old_from_run_envelope()
         target_revision: original_target.revision(),
         inputs: vec![input("insert", source.clone())],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("insert".into()),
             forward: Primer::new("Original F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("Original R", "TGACGATC", "").unwrap(),

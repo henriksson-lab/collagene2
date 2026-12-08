@@ -49,6 +49,7 @@ fn fixture(body: &str) -> (DesignPlan, Molecule) {
                 },
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Step(0),
                 forward: Primer::new("forward", "AGTCCGAT", "GG").unwrap(),
                 reverse: Primer::new("reverse", "TACAGGTC", "GG").unwrap(),

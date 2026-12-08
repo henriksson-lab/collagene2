@@ -13,6 +13,7 @@ use std::{
     cell::{Cell, RefCell},
     collections::{BTreeMap, BTreeSet},
     rc::Rc,
+    sync::Arc,
 };
 use wasm_bindgen::{JsCast, closure::Closure};
 use wasm_bindgen_futures::spawn_local;
@@ -20,8 +21,25 @@ use wasm_bindgen_futures::spawn_local;
 #[derive(Clone)]
 struct Record {
     local: LocalDocument,
-    workflow: Option<(u64, collagene_core::planning::workflow::Workflow)>,
+    workflow: Option<(u64, Arc<collagene_core::planning::workflow::Workflow>)>,
     context: String,
+}
+#[derive(Clone)]
+struct AuthoredRecords {
+    generation: (u64, Vec<(u64, u64, u64)>),
+    workflows: Result<
+        Vec<(
+            u64,
+            LocalDocument,
+            Arc<collagene_core::planning::workflow::Workflow>,
+        )>,
+        String,
+    >,
+}
+impl PartialEq for AuthoredRecords {
+    fn eq(&self, other: &Self) -> bool {
+        self.generation == other.generation
+    }
 }
 fn version(local: &LocalDocument) -> String {
     format!(
@@ -62,6 +80,8 @@ impl Tracking {
 #[derive(Clone, Copy)]
 pub(crate) struct RecordPersistence {
     session: WorkspaceSession,
+    domain_context: Memo<String>,
+    authored_records: StoredValue<Option<Memo<AuthoredRecords>>>,
     account: Option<crate::accounts::session::AccountContext>,
     tracking: StoredValue<Rc<RefCell<Tracking>>, LocalStorage>,
     queue: StoredValue<Option<(Scope, u64, Queue)>, LocalStorage>,
@@ -89,6 +109,10 @@ impl RecordPersistence {
         });
         let this = Self {
             session,
+            domain_context: Memo::new(move |_| {
+                session.attachments.with(super::context::fingerprint)
+            }),
+            authored_records: StoredValue::new(None),
             account: use_context(),
             tracking: StoredValue::new_local(tracking),
             queue: StoredValue::new_local(None),
@@ -128,9 +152,9 @@ impl RecordPersistence {
             account: owner,
         })
     }
-    fn records(self, workflows: crate::workflow::view::Controller) -> Result<Vec<Record>, String> {
+    fn records(self) -> Result<Vec<Record>, String> {
         let epoch = self.session.workspace_epoch.get();
-        let context = self.session.attachments.with(super::context::fingerprint);
+        let context = self.domain_context.get();
         let mut records = self.session.documents.with(|documents| {
             documents
                 .iter()
@@ -148,10 +172,15 @@ impl RecordPersistence {
                 })
                 .collect::<Vec<_>>()
         });
-        for entry in workflows.entries.get() {
+        let authored = self
+            .authored_records
+            .get_value()
+            .ok_or("Workflow persistence is not ready.")?;
+        let saved = authored.get();
+        for (id, local, workflow) in saved.workflows? {
             records.push(Record {
-                local: library_documents::current_workflow(&entry.data, entry.id, epoch)?,
-                workflow: Some((entry.id, entry.data)),
+                local,
+                workflow: Some((id, workflow)),
                 context: context.clone(),
             });
         }
@@ -229,12 +258,8 @@ impl RecordPersistence {
             );
         });
     }
-    pub fn accepted_checkout(
-        self,
-        workflows: crate::workflow::view::Controller,
-        before_ids: &BTreeSet<String>,
-    ) {
-        if let Ok(records) = self.records(workflows) {
+    pub fn accepted_checkout(self, before_ids: &BTreeSet<String>) {
+        if let Ok(records) = self.records() {
             self.tracking.with_value(|tracking| {
                 let mut tracking = tracking.borrow_mut();
                 for record in records {
@@ -416,6 +441,31 @@ impl RecordPersistence {
         folder: RwSignal<Option<wire::FolderId>>,
         refresh: RwSignal<u64>,
     ) {
+        let authored = workflows.authored_changes(self.session.workspace_epoch);
+        let projection = Memo::new(move |_| {
+            let generation = authored.get();
+            let result = workflows.entries.with_untracked(|entries| {
+                entries
+                    .iter()
+                    .map(|entry| {
+                        Ok((
+                            entry.id,
+                            library_documents::current_workflow(
+                                &entry.data,
+                                entry.id,
+                                generation.0,
+                            )?,
+                            Arc::new(entry.data.clone()),
+                        ))
+                    })
+                    .collect::<Result<Vec<_>, String>>()
+            });
+            AuthoredRecords {
+                generation,
+                workflows: result,
+            }
+        });
+        self.authored_records.set_value(Some(projection));
         let alive = self.alive.get_value();
         spawn_local(async move {
             if crate::platform::desktop_rpc::is_desktop() {
@@ -453,7 +503,7 @@ impl RecordPersistence {
             let scope = self.scope();
             let _ = self.bindings.get();
             let restoring = self.session.workspace_restoring.get();
-            let records = self.records(workflows);
+            let records = self.records();
             if let (Some(scope), Ok(records)) = (&scope, &records) {
                 self.activate_scope(scope, records);
             }
@@ -492,7 +542,7 @@ impl RecordPersistence {
                     if !alive.get() || untrack(|| self.scope()) != Some(scope.clone()) {
                         return Ok(());
                     }
-                    let records = untrack(|| self.records(workflows))?;
+                    let records = untrack(|| self.records())?;
                     for record in records {
                         if self.clean(&record, &scope) {
                             capture_errors.with_value(|errors| {
@@ -520,11 +570,11 @@ impl RecordPersistence {
                         let capture = async {
                             let mut frame = snapshot.run(())?;
                             if let Some((workflow_id, workflow)) = record.workflow {
-                                let fingerprint = workflow.fingerprint()?;
+                                let fingerprint = record.local.revision.as_str().to_owned();
                                 let (capture, prepared) =
                                     library_documents::capture_workflow_record(
                                         frame,
-                                        workflow,
+                                        workflow.as_ref().clone(),
                                         workflow_id,
                                         record.local.workspace_epoch,
                                     )
@@ -650,11 +700,11 @@ impl RecordPersistence {
                         return Err(error);
                     }
                     self.error.set(String::new());
-                    let dirty = untrack(|| self.records(workflows))?
+                    let dirty = untrack(|| self.records())?
                         .iter()
                         .any(|record| !self.clean(record, &scope));
                     self.unsafe_changes.set(
-                        untrack(|| self.records(workflows))?
+                        untrack(|| self.records())?
                             .iter()
                             .any(|record| !self.clean(record, &scope) && !self.queued(record)),
                     );

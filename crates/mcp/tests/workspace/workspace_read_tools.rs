@@ -874,6 +874,7 @@ async fn actual_prepared_pcr_standard_axes_survive_sdk_verification_without_chan
         .reverse_complement()
         .unwrap();
     let steps = vec![Operation::Pcr {
+        binding: None,
         template: Source::Input("body".into()),
         forward: Primer::new("Forward", "AGTC", PREFIX).unwrap(),
         reverse: Primer::new("Reverse", "ATGC", reverse_tail.as_str()).unwrap(),
@@ -1015,6 +1016,7 @@ async fn phytobrick_advice_uses_actual_native_pcr_axes_through_generic_sdk_workf
         json!({"id":d["id"],"revision":d["revision"]})
     };
     let steps = vec![Operation::Pcr {
+        binding: None,
         template: Source::Input("body".into()),
         forward: Primer::new("Actual AC addition", "GCT", "AC").unwrap(),
         reverse: Primer::new("Reverse binding", "GT", "").unwrap(),

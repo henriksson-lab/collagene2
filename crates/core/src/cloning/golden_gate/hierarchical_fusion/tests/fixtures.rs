@@ -85,6 +85,7 @@ fn pcr(
         .unwrap();
     let step = plan.steps.len();
     plan.steps.push(Operation::Pcr {
+        binding: None,
         template: source,
         forward: pair.forward,
         reverse: pair.reverse,

@@ -27,10 +27,8 @@ fn pairs(workflow: &Workflow) -> Vec<(String, PrimerPair)> {
         .plan
         .steps
         .iter()
-        .enumerate()
-        .filter_map(|(index, operation)| {
+        .filter_map(|operation| {
             let Operation::Pcr {
-                template,
                 forward,
                 reverse,
                 template_strand,
@@ -39,7 +37,7 @@ fn pairs(workflow: &Workflow) -> Vec<(String, PrimerPair)> {
             else {
                 return None;
             };
-            let component = original_input(workflow, template, index)?;
+            let component = operation.pcr_binding()?.component.clone()?;
             let method = workflow
                 .builder
                 .as_ref()
@@ -128,9 +126,11 @@ fn generated_pairs(workflow: &Workflow) -> Vec<(usize, Source, PrimerPair)> {
                 } => (template, forward, reverse),
                 _ => return None,
             };
-            if original_input(workflow, template, index)
-                .is_some_and(|source| editable.iter().any(|(id, _)| id == &source))
-            {
+            if operation.pcr_binding().is_some_and(|binding| {
+                editable
+                    .iter()
+                    .any(|(id, _)| Some(id.as_str()) == binding.component.as_deref())
+            }) {
                 return None;
             }
             Some((
@@ -172,6 +172,11 @@ mod tests {
             overlap::Settings::new(OverlapMethod::Gibson, 20),
         ));
         workflow.plan.steps.push(Operation::Pcr {
+            binding: Some(collagene_core::planning::plan::PcrBinding {
+                component: Some("component-1".into()),
+                start: 0,
+                end: source.sequence.len(),
+            }),
             template: Source::Input("component-1".into()),
             forward: Primer::new("Insert_fwd", "ACGACCCGGGAT", "GGAA").unwrap(),
             reverse: Primer::new("Insert_rev", "TCGTAGCATCTA", "CCGG").unwrap(),

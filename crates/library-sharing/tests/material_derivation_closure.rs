@@ -163,6 +163,7 @@ fn fixture() -> Fixture {
         inputs: vec![input("vector", vector), input("cut", cut)],
         steps: vec![
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("vector".into()),
                 forward: Primer::new("Vector F", "CACGTTCG", "").unwrap(),
                 reverse: Primer::new("Vector R", "ACGGAATT", "").unwrap(),
@@ -175,6 +176,7 @@ fn fixture() -> Fixture {
                 origin: native::capsule(&second.workspace, &digest).unwrap(),
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Step(1),
                 forward: Primer::new("Insert F", "AATTCCGT", "").unwrap(),
                 reverse: Primer::new("Insert R", "TGACGATC", "").unwrap(),

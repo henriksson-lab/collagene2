@@ -1273,6 +1273,7 @@ impl StepAttempt {
                     selected.molecule
                 }
                 Operation::Pcr {
+                    binding,
                     template,
                     forward,
                     reverse,
@@ -1281,6 +1282,9 @@ impl StepAttempt {
                 } => {
                     rule.set(RuleId::PcrBinding);
                     let substrate = resolve(template)?;
+                    if let Some(binding) = binding {
+                        binding.validate_primers(substrate, forward, reverse, *template_strand)?;
+                    }
                     rule.set(RuleId::PcrBinding);
                     scientific.pcr.charge(substrate.sequence.len())?;
                     scientific.pcr.charge(substrate.features.len())?;
@@ -1326,6 +1330,9 @@ impl StepAttempt {
                         )));
                     }
                     let geometry = &matches[0];
+                    if let Some(binding) = binding {
+                        frame.validate_binding(binding, geometry)?;
+                    }
                     if let Some(capture) = scientific.fusion_scopes.as_mut() {
                         capture.record_pcr(
                             plan_hash, index, template, frame, geometry, forward, reverse,

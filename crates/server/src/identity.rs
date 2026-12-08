@@ -28,23 +28,38 @@ impl BrowserProvider {
         state: &str,
         proof: &str,
         binding: &str,
+        lease: Arc<tokio::sync::OwnedSemaphorePermit>,
     ) -> Result<oidc::Identity> {
         match self {
-            Self::Oidc(provider) => provider
-                .complete(state, proof, binding)
-                .await
-                .map_err(|_| Error::Unauthenticated),
+            Self::Oidc(provider) => {
+                let _lease = lease;
+                provider
+                    .complete(state, proof, binding)
+                    .await
+                    .map_err(|_| Error::Unauthenticated)
+            }
             Self::Saml(provider) => {
                 let provider = provider.clone();
                 let state = state.to_owned();
                 let proof = proof.to_owned();
                 let binding = binding.to_owned();
-                tokio::task::spawn_blocking(move || provider.complete(&state, &proof, &binding))
+                Self::complete_saml(lease, move || provider.complete(&state, &proof, &binding))
                     .await
-                    .map_err(|_| Error::Storage)?
-                    .map_err(|_| Error::Unauthenticated)
             }
         }
+    }
+    /// Dropping an HTTP caller cannot release admission while native signature
+    /// verification still owns the non-preemptible work.
+    async fn complete_saml(
+        lease: Arc<tokio::sync::OwnedSemaphorePermit>,
+        verify: impl FnOnce() -> std::result::Result<oidc::Identity, oidc::OidcError> + Send + 'static,
+    ) -> Result<oidc::Identity> {
+        tokio::task::spawn_blocking(move || {
+            let _lease = lease;
+            verify().map_err(|_| Error::Unauthenticated)
+        })
+        .await
+        .map_err(|_| Error::Storage)?
     }
     pub(crate) fn cancel(&self, state: &str, binding: &str) {
         if let Self::Oidc(provider) = self {
@@ -83,4 +98,45 @@ impl IdentityProvider {
 pub(crate) struct DirectoryProvider {
     pub provider: collagene_accounts::ldap::Provider,
     pub label: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn cancelled_saml_verification_retains_admission_until_native_completion() {
+        let gate = Arc::new(tokio::sync::Semaphore::new(1));
+        let lease = Arc::new(gate.clone().acquire_owned().await.unwrap());
+        let (started, waiting) = tokio::sync::oneshot::channel();
+        let (release, blocked) = std::sync::mpsc::channel();
+        let task = tokio::spawn(async move {
+            BrowserProvider::complete_saml(lease, move || {
+                let _ = started.send(());
+                blocked.recv_timeout(Duration::from_secs(5)).unwrap();
+                Err(oidc::OidcError::InvalidToken)
+            })
+            .await
+        });
+        tokio::time::timeout(Duration::from_secs(2), waiting)
+            .await
+            .unwrap()
+            .unwrap();
+        // The only runtime thread remains responsive while native work waits.
+        tokio::time::timeout(
+            Duration::from_secs(1),
+            tokio::time::sleep(Duration::from_millis(1)),
+        )
+        .await
+        .unwrap();
+        task.abort();
+        assert!(matches!(task.await, Err(error) if error.is_cancelled()));
+        assert!(gate.clone().try_acquire_owned().is_err());
+        release.send(()).unwrap();
+        let permit = tokio::time::timeout(Duration::from_secs(2), gate.acquire_owned())
+            .await
+            .unwrap()
+            .unwrap();
+        drop(permit);
+    }
 }

@@ -84,6 +84,7 @@ fn typed_workspace_identity_tracks_active_name_candidate_attachment_and_nonhead_
             molecule: dna,
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("template".into()),
             forward: Primer::new("F", "ATG", "").unwrap(),
             reverse: Primer::new("R", "AGC", "").unwrap(),

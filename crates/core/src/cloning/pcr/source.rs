@@ -241,6 +241,60 @@ impl<'a> Template<'a> {
         }
         Ok(n)
     }
+    /// Check the declared top-reference interval against the actual selected
+    /// native PCR geometry. It never filters away alternative PCR products.
+    pub(crate) fn validate_binding(
+        self,
+        binding: &crate::planning::plan::PcrBinding,
+        geometry: &PcrGeometryProduct,
+    ) -> Result<(), Error> {
+        binding.validate_source(self.reference)?;
+        if geometry.template_length != binding.end - binding.start {
+            return Err(Error::Coordinates(
+                "PCR geometry differs from its declared copied interval.".into(),
+            ));
+        }
+        let start = match self.strand {
+            Strand::Top => geometry.product.forward_start,
+            Strand::Bottom => {
+                let duplex = &self
+                    .tracked
+                    .ok_or_else(|| {
+                        Error::Unsupported("Bottom PCR needs native strand coordinates.".into())
+                    })?
+                    .duplex;
+                let end = duplex
+                    .bottom_start
+                    .checked_add(i64::try_from(duplex.bottom.len()).map_err(|_| Error::TooLarge)?)
+                    .ok_or(Error::TooLarge)?;
+                let start = end
+                    .checked_sub(
+                        i64::try_from(geometry.product.forward_start)
+                            .map_err(|_| Error::TooLarge)?,
+                    )
+                    .and_then(|start| {
+                        start.checked_sub(i64::try_from(geometry.template_length).ok()?)
+                    })
+                    .ok_or(Error::TooLarge)?;
+                if self.topology == Topology::Circular {
+                    usize::try_from(start.rem_euclid(self.reference.sequence.len() as i64))
+                        .map_err(|_| Error::TooLarge)?
+                } else {
+                    usize::try_from(start).map_err(|_| {
+                        Error::Coordinates(
+                            "PCR geometry extends outside its top-reference interval.".into(),
+                        )
+                    })?
+                }
+            }
+        };
+        if start != binding.start {
+            return Err(Error::Coordinates(
+                "PCR geometry starts at another template occurrence.".into(),
+            ));
+        }
+        Ok(())
+    }
     pub(crate) fn annotation_map(
         self,
         geometry: &PcrGeometryProduct,

@@ -348,7 +348,7 @@ impl LibraryController {
                             remote_revision: opened.revision.id,
                         },
                     ))?;
-                    persistence.accepted_checkout(workflows, &before_ids);
+                    persistence.accepted_checkout(&before_ids);
                     persistence.accepted_record(&local, opened.payload.archive_hash);
                     Ok(local)
                 })

@@ -418,6 +418,8 @@ pub(crate) fn build(
         return Err(bad("Laboratory instructions belong to another workflow."));
     }
     settings.validate_for_plan(plan).map_err(Error::Format)?;
+    let analyses =
+        crate::planning::workflow::primer_analysis::Frame::new(workflow).map_err(Error::Format)?;
     let mut stages = Vec::new();
     for (index, operation) in plan.steps.iter().enumerate() {
         let mut stage = match operation {
@@ -432,7 +434,7 @@ pub(crate) fn build(
                 forward,
                 reverse,
                 ..
-            } => pcr::stage(plan, report, index, template, forward, reverse, workflow)?,
+            } => pcr::stage(plan, report, index, template, forward, reverse, &analyses)?,
             Operation::ProfiledOverlap {
                 fragments,
                 options,
@@ -529,7 +531,9 @@ pub(crate) fn build(
             | Operation::CheckedTopo {
                 sources, request, ..
             } => {
-                stages.extend(kits::topo(plan, report, index, sources, request, workflow)?);
+                stages.extend(kits::topo(
+                    plan, report, index, sources, request, &analyses,
+                )?);
                 continue;
             }
             Operation::TopoActions { .. } => Stage::unsupported(

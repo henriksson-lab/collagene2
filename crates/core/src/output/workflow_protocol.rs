@@ -78,10 +78,8 @@ fn orientation_appendix(
         };
         let inspected = workflow.inspect_topo_preparation(index, preparation, evaluation)?;
         tables.push(orientation_table(
-            &inspected.frame,
-            &inspected.inspection,
+            inspected,
             selection,
-            inspected.orientation,
             super::lab_protocol::laboratory_product_stage(&workflow.plan, index),
         )?);
     }
@@ -98,12 +96,29 @@ fn orientation_appendix(
 }
 #[cfg(not(target_arch = "wasm32"))]
 fn orientation_table(
-    frame: &workflow::topo::SourceFrame,
-    inspection: &topo::OrientationInspection,
+    inspected: workflow::topo::InspectedPreparation,
     selection: &topo::Selection,
-    orientation_selected: usize,
     index: usize,
 ) -> Result<ProtocolTable, Error> {
+    let frame = &inspected.frame;
+    let inspection = &inspected.inspection;
+    let orientation_selected = inspected.orientation;
+    let topo::Product {
+        selection: selected_path,
+        reference,
+        ..
+    } = inspected.selected;
+    if selected_path.batch_revision != selection.batch_revision
+        || selected_path.component != selection.component
+        || selected_path.reference_seed != selection.reference_seed
+    {
+        return Err(bad(
+            "TOPO intended projection belongs to another selected path.",
+        ));
+    }
+    // Rendering retains only the selected contour, not another full preparation
+    // and physical projection while the alternative products are inspected.
+    let mut intended_reference = Some(reference);
     let mut rows = Vec::new();
     for (orientation, candidate) in inspection.reference.candidates.iter().enumerate() {
         let request = inspection
@@ -138,14 +153,28 @@ fn orientation_table(
                     component,
                     reference_seed: seed,
                 };
-                let projected = frame.inspect(&run_preparation::Task::Project {
-                    request: request.clone(),
-                    selection: selected,
-                })?;
-                let run_preparation::Reply::Projected(product) = projected else {
-                    return Err(bad("Unexpected TOPO orientation projection."));
+                let reference = if intended {
+                    if selected.batch_revision != selection.batch_revision
+                        || selected.component != selection.component
+                        || selected.reference_seed != selection.reference_seed
+                    {
+                        return Err(bad(
+                            "TOPO intended row differs from its admitted projection.",
+                        ));
+                    }
+                    intended_reference
+                        .take()
+                        .ok_or_else(|| bad("TOPO intended product was already consumed."))?
+                } else {
+                    match frame.inspect(&run_preparation::Task::Project {
+                        request: request.clone(),
+                        selection: selected,
+                    })? {
+                        run_preparation::Reply::Projected(product) => product.reference,
+                        _ => return Err(bad("Unexpected TOPO orientation projection.")),
+                    }
                 };
-                if let Some(reference) = product.reference {
+                if let Some(reference) = reference {
                     topology = match reference.topology {
                         Topology::Circular => "Circular",
                         Topology::Linear => "Linear",
@@ -179,6 +208,11 @@ fn orientation_table(
                 sequence,
             ]);
         }
+    }
+    if intended_reference.is_some() {
+        return Err(bad(
+            "The selected TOPO component is absent from the orientation table.",
+        ));
     }
     Ok(ProtocolTable {
         heading: format!(
@@ -413,8 +447,14 @@ mod tests {
     #[test]
     fn original_preparation_enumerates_both_orientations_and_binds_the_intended_concrete_path() {
         let mut workflow = topo_workflow(preparation::PreparationMode::DirectionalCacc);
+        crate::planning::workflow::topo::take_projection_count();
         let appendix = current_appendix(&workflow).unwrap().unwrap();
         let rows = &appendix.tables[0].rows;
+        assert_eq!(
+            crate::planning::workflow::topo::take_projection_count(),
+            rows.len(),
+            "Each component is freshly projected once; the intended product is retained from admission."
+        );
         assert!(rows.iter().any(|row| row[1] == "1"));
         assert!(rows.iter().any(|row| row[1] == "2"));
         assert_eq!(rows.iter().filter(|row| row[0] == "Intended").count(), 1);
@@ -470,6 +510,7 @@ mod tests {
         let preparation = settings.preparation.clone().unwrap();
         workflow.builder = None;
         let pcr = Operation::Pcr {
+            binding: None,
             template: Source::Input("component-3".into()),
             forward: Primer::new("F", "CACCA", "").unwrap(),
             reverse: Primer::new("R", "CGTCA", "").unwrap(),
@@ -521,6 +562,7 @@ mod tests {
         };
         parent.builder = None;
         parent.plan.steps = vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("component-3".into()),
             forward: Primer::new("First PCR F", "CGA", "").unwrap(),
             reverse: Primer::new("First PCR R", "CAT", "").unwrap(),
@@ -751,6 +793,7 @@ mod tests {
                 molecule: original.clone(),
             }],
             steps: vec![Operation::Pcr {
+                binding: None,
                 template: Source::Input("template".into()),
                 forward: Primer::new("F", "CGA", "").unwrap(),
                 reverse: Primer::new("R", "CAT", "").unwrap(),
@@ -929,6 +972,7 @@ mod tests {
             )
             .unwrap();
         workflow.plan.steps.push(Operation::Pcr {
+            binding: None,
             template: Source::Input(workflow.components[0].id.clone()),
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),

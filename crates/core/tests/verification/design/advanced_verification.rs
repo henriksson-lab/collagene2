@@ -279,6 +279,7 @@ fn mismatch_pcr_accepts_an_actual_intact_preceding_pcr_intermediate() {
         vec![("template", source)],
         vec![
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("template".into()),
                 forward: Primer::new("exact F", "AGTCCGAT", "").unwrap(),
                 reverse: Primer::new("exact R", "TACAGGTC", "").unwrap(),

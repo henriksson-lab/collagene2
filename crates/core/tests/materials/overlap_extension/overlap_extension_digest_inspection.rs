@@ -190,6 +190,7 @@ fn saved(incomplete: bool) -> (Molecule, MaterialOrigin, Workspace) {
         p.extension.max_comparisons = 18;
         steps.extend([
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("original".into()),
                 forward: p.left.forward,
                 reverse: p.left.reverse,
@@ -198,6 +199,7 @@ fn saved(incomplete: bool) -> (Molecule, MaterialOrigin, Workspace) {
                 parental_template_treatment: None,
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("original".into()),
                 forward: p.right.forward,
                 reverse: p.right.reverse,
@@ -217,6 +219,7 @@ fn saved(incomplete: bool) -> (Molecule, MaterialOrigin, Workspace) {
                 options: p.extension,
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Step(2),
                 forward: p.outer.forward,
                 reverse: p.outer.reverse,
@@ -228,6 +231,7 @@ fn saved(incomplete: bool) -> (Molecule, MaterialOrigin, Workspace) {
         Molecule::dna("Independent originating edited38", EDITED, Topology::Linear).unwrap()
     } else {
         steps.push(Operation::Pcr {
+            binding: None,
             template: Source::Input("original".into()),
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),

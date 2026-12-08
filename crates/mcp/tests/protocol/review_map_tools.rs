@@ -108,6 +108,7 @@ fn fixture() -> (Workspace, String, EventBinding, EventBinding, Molecule) {
             molecule: source,
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("template".into()),
             forward: Primer::new("F", "ACGA", "").unwrap(),
             reverse: Primer::new("R", "GTTA", "").unwrap(),

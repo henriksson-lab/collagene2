@@ -83,6 +83,7 @@ fn fixture(incomplete: bool) -> Fixture {
             inputs: vec![input("left", left.clone()), input("right", right.clone())],
             steps: vec![
                 Operation::Pcr {
+                    binding: None,
                     template: Source::Input("left".into()),
                     forward: Primer::new("Historical LF", "AGTC", "").unwrap(),
                     reverse: Primer::new("Historical LR", "TAGC", "").unwrap(),
@@ -91,6 +92,7 @@ fn fixture(incomplete: bool) -> Fixture {
                     parental_template_treatment: None,
                 },
                 Operation::Pcr {
+                    binding: None,
                     template: Source::Input("right".into()),
                     forward: Primer::new("Historical RF", "GCTA", "").unwrap(),
                     reverse: Primer::new("Historical RR", "GACT", "").unwrap(),
@@ -141,6 +143,7 @@ fn fixture(incomplete: bool) -> Fixture {
             target_revision: target.revision(),
             inputs: vec![input("stock", stock.clone())],
             steps: vec![Operation::Pcr {
+                binding: None,
                 template: Source::Input("stock".into()),
                 forward: Primer::new("Historical forward", "AGTCCGAT", "").unwrap(),
                 reverse: Primer::new("Historical reverse", "TGACGATC", "").unwrap(),

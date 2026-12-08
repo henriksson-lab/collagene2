@@ -30,6 +30,7 @@ fn fixture() -> (Workspace, DesignPlan) {
             molecule: s.clone(),
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("source".into()),
             forward: Primer::new("forward", "ACGACCCC", "").unwrap(),
             reverse: Primer::new("reverse", "GTTACCCC", "").unwrap(),
@@ -334,6 +335,7 @@ fn ordinary_capture_does_not_apply_the_optional_oligo_order_length_profile() {
             molecule: source.clone(),
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("source".into()),
             forward: Primer::new("forward", &"A".repeat(201), "").unwrap(),
             reverse: Primer::new("reverse", &"G".repeat(201), "").unwrap(),

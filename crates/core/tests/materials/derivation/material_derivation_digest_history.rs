@@ -122,6 +122,7 @@ fn pcr() -> (Workspace, d::Request) {
         target_revision: target.revision(),
         inputs: vec![input("stock", source.clone())],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("stock".into()),
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),
@@ -250,6 +251,7 @@ fn actual_physical_overlap_circle_digest_preserves_strands_and_inherited_search_
         inputs: vec![input("left", a.clone()), input("right", b.clone())],
         steps: vec![
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("left".into()),
                 forward: Primer::new("LF", "AGTC", "").unwrap(),
                 reverse: Primer::new("LR", "TAGC", "").unwrap(),
@@ -258,6 +260,7 @@ fn actual_physical_overlap_circle_digest_preserves_strands_and_inherited_search_
                 parental_template_treatment: None,
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("right".into()),
                 forward: Primer::new("RF", "GCTA", "").unwrap(),
                 reverse: Primer::new("RR", "GACT", "").unwrap(),

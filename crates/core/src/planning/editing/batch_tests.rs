@@ -10,6 +10,7 @@ use collagene_model::{Molecule, Topology};
 
 fn pcr(source: Source) -> Operation {
     Operation::Pcr {
+        binding: None,
         template: source,
         forward: Primer::new("declared forward", "AGTC", "").unwrap(),
         reverse: Primer::new("declared reverse", "TCCA", "").unwrap(),

@@ -288,6 +288,8 @@ pub(crate) struct WorkspaceSession {
     pub(crate) workspace_epoch: RwSignal<u64>,
     pub(crate) workspace_name: RwSignal<String>,
     pub(crate) attachments: RwSignal<Attachments>,
+    draft_admission: StoredValue<super::admission::DraftAdmission>,
+    snapshot_generation: StoredValue<Option<Memo<u64>>>,
     live_snapshot: StoredValue<
         Option<Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>>,
     >,
@@ -307,6 +309,8 @@ impl WorkspaceSession {
             workspace_name: RwSignal::new("Collagene workspace".to_string()),
             attachments: RwSignal::new(Attachments::new()),
             live_snapshot: StoredValue::new(None),
+            draft_admission: StoredValue::new(super::admission::DraftAdmission::default()),
+            snapshot_generation: StoredValue::new(None),
             imports: crate::io::imports::owner::ImportOwner::new(epoch, restoring),
         }
     }
@@ -430,8 +434,10 @@ impl WorkspaceSession {
     pub(crate) fn configure_snapshot(
         &self,
         snapshot: Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>,
+        generation: Memo<u64>,
     ) {
         self.live_snapshot.set_value(Some(snapshot));
+        self.snapshot_generation.set_value(Some(generation));
     }
     pub(crate) fn current_snapshot(
         &self,
@@ -440,6 +446,38 @@ impl WorkspaceSession {
             .get_value()
             .ok_or("Workspace context is not ready.")?
             .run(())
+    }
+    pub(crate) fn replace_draft<T: super::drafts::Model>(
+        &self,
+        value: T,
+        checked_sources: Option<u64>,
+        publish: impl FnOnce(T),
+    ) -> Result<u64, String> {
+        let observed = self
+            .snapshot_generation
+            .get_value()
+            .ok_or("Workspace admission is not ready.")?;
+        let generation = observed.get_untracked();
+        let asset = super::drafts::asset(&value)?;
+        let delta = self
+            .draft_admission
+            .try_update_value(|admission| {
+                let admitted = admission.current(generation, || self.current_snapshot())?;
+                if checked_sources != Some(generation) {
+                    value.validate_sources(admitted.frame())?;
+                }
+                admitted.replace_draft(T::KIND, asset)
+            })
+            .ok_or("Workspace admission owner closed.")??;
+        let mut accepted_generation = generation;
+        batch(|| {
+            publish(value);
+            self.attachments.update(|assets| delta.apply(assets));
+            accepted_generation = observed.get_untracked();
+            self.draft_admission
+                .update_value(|admission| admission.published(accepted_generation));
+        });
+        Ok(accepted_generation)
     }
     fn mutation(&self) -> Result<Mutation, String> {
         Ok(Mutation::new(self.current_snapshot()?))

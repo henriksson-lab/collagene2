@@ -64,7 +64,7 @@ fn parse_state(value: &str) -> MethylationState {
 }
 #[component]
 pub fn SourceAssumptions(side: &'static str, signals: AssumptionSignals) -> impl IntoView {
-    view! {<fieldset class="checked-source-assumptions"><legend>{format!("{side} source generation")}</legend><HostChoice selected=Signal::derive(move || signals.host.get()) on_change=Callback::new(move |host| signals.host.set(host))/>{[("Dam",signals.dam),("Dcm",signals.dcm),("CpG",signals.cpg)].into_iter().map(|(category,value)|view!{<label>{format!("{category} source state")}<select aria-label=format!("{side} checked {category} assumption") prop:value=move||state_key(value.get()) on:change=move|e|value.set(parse_state(&event_target_value(&e)))>{[MethylationState::Unknown,MethylationState::Unmodified,MethylationState::FullyModified,MethylationState::HemiOrMixed].into_iter().map(|state|view!{<option value=state_key(state)>{state_label(state)}</option>}).collect_view()}</select></label>}).collect_view()}</fieldset>}
+    view! {<fieldset class="checked-source-assumptions"><legend>{format!("{side} source generation")}</legend><HostChoice selected=Signal::derive(move || signals.host.get()) on_change=Callback::new(move |host| { signals.host.set(host); Ok(()) })/>{[("Dam",signals.dam),("Dcm",signals.dcm),("CpG",signals.cpg)].into_iter().map(|(category,value)|view!{<label>{format!("{category} source state")}<select aria-label=format!("{side} checked {category} assumption") prop:value=move||state_key(value.get()) on:change=move|e|value.set(parse_state(&event_target_value(&e)))>{[MethylationState::Unknown,MethylationState::Unmodified,MethylationState::FullyModified,MethylationState::HemiOrMixed].into_iter().map(|state|view!{<option value=state_key(state)>{state_label(state)}</option>}).collect_view()}</select></label>}).collect_view()}</fieldset>}
 }
 /// A producer summary is display evidence only; core verification reconstructs the
 /// private positional state from declaration and operation history every time.
@@ -88,7 +88,10 @@ pub fn modification_summary(molecule: &Molecule) -> Option<String> {
 #[component]
 pub(crate) fn HostChoice(
     selected: Signal<Option<collagene_core::chemistry::source_host::SourceHost>>,
-    on_change: Callback<Option<collagene_core::chemistry::source_host::SourceHost>>,
+    on_change: Callback<
+        Option<collagene_core::chemistry::source_host::SourceHost>,
+        Result<(), String>,
+    >,
     #[prop(default = Signal::derive(|| false))] disabled: Signal<bool>,
 ) -> impl IntoView {
     use collagene_core::cloning::restriction::catalog::catalog::browsing::BrowsingCatalog;
@@ -102,17 +105,18 @@ pub(crate) fn HostChoice(
                 <select aria-label="Source host preset" disabled=move || disabled.get()
                     prop:value=move || selected.get().map(|host| host.preset.id).unwrap_or_default()
                     on:change=move |event| {
+                        let accepted = selected.get_untracked().map(|host| host.preset.id).unwrap_or_default();
                         let id = event_target_value(&event);
-                        if id.is_empty() {
-                            on_change.run(None);
-                            error.set(String::new());
-                            return;
-                        }
-                        let result = collagene_core::chemistry::source_host::SourceHost::from_current(&id)
-                            .map_err(|error| error.to_string());
+                        let result = if id.is_empty() { Ok(None) } else {
+                            collagene_core::chemistry::source_host::SourceHost::from_current(&id)
+                                .map(Some).map_err(|error| error.to_string())
+                        }.and_then(|host| on_change.run(host));
                         match result {
-                            Ok(host) => { on_change.run(Some(host)); error.set(String::new()); },
-                            Err(message) => error.set(message),
+                            Ok(()) => error.set(String::new()),
+                            Err(message) => {
+                                crate::workspace::form::restore_control(&event, accepted);
+                                error.set(message);
+                            }
                         }
                     }>
                     <option value="">"No host declaration"</option>

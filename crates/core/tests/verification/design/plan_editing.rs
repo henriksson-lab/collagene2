@@ -41,6 +41,7 @@ fn plan(steps: &[Operation]) -> DesignPlan {
 fn graph() -> Vec<Operation> {
     vec![
         Operation::Pcr {
+            binding: None,
             template: input("original-a"),
             forward: Primer::new("A forward", "ACGT", "GG").unwrap(),
             reverse: Primer::new("A reverse", "TGCA", "CC").unwrap(),

@@ -330,6 +330,7 @@ fn full_ordered_tails_and_source_run_and_legacy_digest_origins_are_replayed_not_
             molecule: source(&w, &source_pin),
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("stock".into()),
             forward: f.clone(),
             reverse: r.clone(),
@@ -560,6 +561,7 @@ fn an_actual_reusable_incomplete_origin_stays_incomplete_after_new_unmodified_pc
         ],
         steps: vec![
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("a".into()),
                 forward: Primer::new("aF", "AGTC", "").unwrap(),
                 reverse: Primer::new("aR", "TAGC", "").unwrap(),
@@ -568,6 +570,7 @@ fn an_actual_reusable_incomplete_origin_stays_incomplete_after_new_unmodified_pc
                 parental_template_treatment: None,
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("b".into()),
                 forward: Primer::new("bF", "GCTA", "").unwrap(),
                 reverse: Primer::new("bR", "GACT", "").unwrap(),

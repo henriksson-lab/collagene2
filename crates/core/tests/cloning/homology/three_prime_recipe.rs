@@ -256,6 +256,7 @@ fn saved_annealed_reference_cannot_supply_pcr_resection_or_saved_material_recove
     let p = recipe::preview_annealing(&inputs, &target, &request, &policy).unwrap();
     for operation in [
         Operation::Pcr {
+            binding: None,
             template: Source::Step(2),
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),

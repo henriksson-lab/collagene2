@@ -25,10 +25,30 @@ use std::{
 use wasm_bindgen_futures::spawn_local;
 static NEXT_FORM: AtomicUsize = AtomicUsize::new(0);
 
-fn update_draft(draft: Signal<Draft>, on_change: Callback<Draft>, update: impl FnOnce(&mut Draft)) {
+fn update_draft(
+    draft: Signal<Draft>,
+    on_change: Callback<Draft, Result<(), String>>,
+    update: impl FnOnce(&mut Draft),
+) -> Result<(), String> {
     let mut next = draft.get_untracked();
     update(&mut next);
-    on_change.run(next);
+    on_change.run(next)
+}
+fn input_draft(
+    event: &web_sys::Event,
+    accepted: impl ToString,
+    draft: Signal<Draft>,
+    on_change: Callback<Draft, Result<(), String>>,
+    status: RwSignal<String>,
+    update: impl FnOnce(&mut Draft),
+) {
+    match update_draft(draft, on_change, update) {
+        Ok(()) => status.set(String::new()),
+        Err(error) => {
+            crate::workspace::form::restore_control(event, accepted);
+            status.set(error);
+        }
+    }
 }
 
 #[component]
@@ -39,7 +59,7 @@ pub(crate) fn ReactionConditionsPanel(
     epoch: RwSignal<u64>,
     origin: Memo<Option<PinnedOrigin>>,
     draft: Signal<Draft>,
-    on_change: Callback<Draft>,
+    on_change: Callback<Draft, Result<(), String>>,
     conditions: RwSignal<Option<ReactionConditions>>,
     error: RwSignal<Option<String>>,
 ) -> impl IntoView {
@@ -76,7 +96,9 @@ pub(crate) fn ReactionConditionsPanel(
             let mut next = old.clone();
             next.keep_selected(&s);
             if next != old {
-                on_change.run(next);
+                if let Err(message) = on_change.run(next) {
+                    status.set(message);
+                }
             }
         }
     });
@@ -218,12 +240,13 @@ pub(crate) fn ReactionConditionsPanel(
         }
     };
     let choose = Callback::new(move |value: CommonCondition| {
-        update_draft(draft, on_change, |d| {
+        let result = update_draft(draft, on_change, |d| {
             d.buffer = value.buffer;
             d.temperature = celsius(value.temperature_milli_c);
             d.activity_context = value.activity_context;
             d.temperature_context = value.temperature_context;
-        })
+        });
+        status.set(result.err().unwrap_or_default());
     });
     let setup_value = Signal::derive(move || draft.get().setup);
     let setup_change =
@@ -237,7 +260,7 @@ pub(crate) fn ReactionConditionsPanel(
                 <input
                     type="checkbox"
                     prop:checked=move ||draft.get().enabled
-                    on:change=move |e|update_draft(draft, on_change, |d|d.enabled=event_target_checked(&e))/>
+                    on:change=move |e|input_draft(&e, draft.get_untracked().enabled, draft, on_change, status, |d|d.enabled=event_target_checked(&e))/>
                 <span>
                     "Set reaction conditions"
                 </span>
@@ -269,7 +292,8 @@ pub(crate) fn ReactionConditionsPanel(
                                     prop:value=move ||draft.with(|d|d.formulations.get(&enzyme_id).cloned().flatten().unwrap_or_default())
                                     on:change=move|e| {
                                         let value = event_target_value(&e);
-                                        update_draft(draft, on_change, |d| {
+                                        let accepted = draft.with_untracked(|d| d.formulations.get(&change).cloned().flatten().unwrap_or_default());
+                                        input_draft(&e, accepted, draft, on_change, status, |d| {
                                             d.formulations.insert(change.clone(), if value.is_empty() {None}
                                             else {Some(value)});
                                         });
@@ -296,7 +320,7 @@ pub(crate) fn ReactionConditionsPanel(
                         maxlength="128"
                         list=buffer_list_id.get_value()
                         prop:value=move ||draft.get().buffer
-                        on:input=move |e|update_draft(draft, on_change, |d|d.buffer=event_target_value(&e))
+                        on:input=move |e|input_draft(&e, draft.get_untracked().buffer, draft, on_change, status, |d|d.buffer=event_target_value(&e))
                         placeholder="Choose a recorded buffer or enter its name"/>
                 </label>
                 <datalist id=buffer_list_id.get_value()>
@@ -315,7 +339,7 @@ pub(crate) fn ReactionConditionsPanel(
                         max="100"
                         step="0.001"
                         prop:value=move ||draft.get().temperature
-                        on:input=move |e|update_draft(draft, on_change, |d|d.temperature=event_target_value(&e))/>
+                        on:input=move |e|input_draft(&e, draft.get_untracked().temperature, draft, on_change, status, |d|d.temperature=event_target_value(&e))/>
                 </label>
                 <label>
                     "Incubation (minutes)"
@@ -325,7 +349,7 @@ pub(crate) fn ReactionConditionsPanel(
                         max="100800"
                         step="1"
                         prop:value=move ||draft.get().minutes
-                        on:input=move |e|update_draft(draft, on_change, |d|d.minutes=event_target_value(&e))/>
+                        on:input=move |e|input_draft(&e, draft.get_untracked().minutes, draft, on_change, status, |d|d.minutes=event_target_value(&e))/>
                 </label>
                 <label>
                     "Minimum recorded activity (%)"
@@ -335,7 +359,7 @@ pub(crate) fn ReactionConditionsPanel(
                         max="100"
                         step="1"
                         prop:value=move ||draft.get().minimum
-                        on:input=move |e|update_draft(draft, on_change, |d|d.minimum=event_target_value(&e))/>
+                        on:input=move |e|input_draft(&e, draft.get_untracked().minimum, draft, on_change, status, |d|d.minimum=event_target_value(&e))/>
                 </label>
                 <details>
                     <summary>
@@ -348,7 +372,7 @@ pub(crate) fn ReactionConditionsPanel(
                         "Buffer-activity context"
                         <select
                             prop:value=move ||draft.get().activity_context
-                            on:change=move |e|update_draft(draft, on_change, |d|d.activity_context=event_target_value(&e))>
+                            on:change=move |e|input_draft(&e, draft.get_untracked().activity_context, draft, on_change, status, |d|d.activity_context=event_target_value(&e))>
                             <option value="">
                                 "Unspecified"
                             </option>
@@ -359,7 +383,7 @@ pub(crate) fn ReactionConditionsPanel(
                         "Incubation-temperature context"
                         <select
                             prop:value=move ||draft.get().temperature_context
-                            on:change=move |e|update_draft(draft, on_change, |d|d.temperature_context=event_target_value(&e))>
+                            on:change=move |e|input_draft(&e, draft.get_untracked().temperature_context, draft, on_change, status, |d|d.temperature_context=event_target_value(&e))>
                             <option value="">
                                 "Unspecified"
                             </option>

@@ -36,6 +36,7 @@ fn saved_pcr_workspace() -> (Draft, Workspace) {
             molecule: source,
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template_strand: collagene_core::chemistry::Strand::Top,
             template: Source::Input("original".into()),
             forward: Primer::new("Original forward", "ACGACCCC", "").unwrap(),

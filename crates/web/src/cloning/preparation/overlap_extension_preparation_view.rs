@@ -27,7 +27,7 @@ enum PrimerField {
 #[component]
 fn PrimerFields(
     raw: Memo<OverlapExtensionPcrInput>,
-    on_change: Callback<OverlapExtensionPcrInput>,
+    on_change: Callback<OverlapExtensionPcrInput, Result<(), String>>,
     context: String,
     pair_index: usize,
     reverse: bool,
@@ -55,7 +55,7 @@ fn PrimerFields(
             PrimerField::Annealing => primer.annealing = value,
             PrimerField::Tail => primer.tail = value,
         }
-        on_change.run(next);
+        on_change.run(next)
     });
     let context = StoredValue::new(context);
     let label = move |field: &str| {
@@ -69,9 +69,9 @@ fn PrimerFields(
     };
     view! {<fieldset class="extension-primer-fields">
         <legend>{format!("{direction} oligo · 5′→3′")}</legend>
-        <label>"Name"<input maxlength="256" aria-label=move||label("name") prop:value=move||current().name on:input=move|e|update.run((PrimerField::Name,event_target_value(&e)))/></label>
-        <label>"Annealing domain"<input maxlength="1000" spellcheck="false" autocomplete="off" aria-label=move||label("annealing domain") prop:value=move||current().annealing on:input=move|e|update.run((PrimerField::Annealing,event_target_value(&e)))/></label>
-        <label>"Added 5′ tail"<input maxlength="1000" spellcheck="false" autocomplete="off" aria-label=move||label("five prime tail") prop:value=move||current().tail on:input=move|e|update.run((PrimerField::Tail,event_target_value(&e)))/></label>
+        <label>"Name"<input maxlength="256" aria-label=move||label("name") prop:value=move||current().name on:input=move|e|crate::workspace::form::change_control(&e, leptos::prelude::untrack(|| current().name), update.run((PrimerField::Name,event_target_value(&e))))/></label>
+        <label>"Annealing domain"<input maxlength="1000" spellcheck="false" autocomplete="off" aria-label=move||label("annealing domain") prop:value=move||current().annealing on:input=move|e|crate::workspace::form::change_control(&e, leptos::prelude::untrack(|| current().annealing), update.run((PrimerField::Annealing,event_target_value(&e))))/></label>
+        <label>"Added 5′ tail"<input maxlength="1000" spellcheck="false" autocomplete="off" aria-label=move||label("five prime tail") prop:value=move||current().tail on:input=move|e|crate::workspace::form::change_control(&e, leptos::prelude::untrack(|| current().tail), update.run((PrimerField::Tail,event_target_value(&e))))/></label>
     </fieldset>}
 }
 #[derive(Clone, Copy)]
@@ -111,7 +111,7 @@ pub fn OverlapExtensionPreparationFields(
 #[component]
 pub fn OverlapExtensionOligoFields(
     raw: Memo<OverlapExtensionPcrInput>,
-    on_change: Callback<OverlapExtensionPcrInput>,
+    on_change: Callback<OverlapExtensionPcrInput, Result<(), String>>,
     allow_bottom: Memo<bool>,
     context: String,
 ) -> impl IntoView {
@@ -125,22 +125,22 @@ pub fn OverlapExtensionOligoFields(
             Setting::Comparisons => next.max_comparisons = value,
             Setting::Candidates => next.max_candidates = value,
         }
-        on_change.run(next);
+        on_change.run(next)
     });
     view! {<section class="overlap-extension-preparation" aria-label=format!("{} overlap-extension PCR",context.get_value())>
         <p class="helper">"Two PCRs use the same exact source event and selected native strand frame. Saved Run/Derived material is freshly reconstructed before PCR; bottom-only calls are never converted into a new stock. Their products undergo reciprocal extension, followed by outer PCR on the synthesized product. Enter every annealing domain and 5′ tail explicitly; your intended target stays separate."</p>
         <label>"Edit primer pair"<select aria-label=format!("{} extension primer pair",context.get_value()) prop:value=move||active_pair.get().to_string() on:change=move|e|{if let Ok(pair)=event_target_value(&e).parse::<usize>(){if pair<3{active_pair.set(pair);}}}>
             <option value="0">"1 · Left source PCR"</option><option value="1">"2 · Right source PCR"</option><option value="2">"3 · Outer PCR after extension"</option>
         </select></label>
-        <Show when={move||active_pair.get()<2}><label>"Source PCR template strand"<select aria-label=format!("{} extension source template strand",context.get_value()) prop:value=move||match pair(&raw.get(),active_pair.get()).template_strand{collagene_core::chemistry::Strand::Top=>"top",collagene_core::chemistry::Strand::Bottom=>"bottom"} on:change=move|event|{let strand=match event_target_value(&event).as_str(){"bottom"=>collagene_core::chemistry::Strand::Bottom,_=>collagene_core::chemistry::Strand::Top};let mut next=raw.get_untracked();pair_mut(&mut next,active_pair.get_untracked()).template_strand=strand;on_change.run(next);}><option value="top">"Top source strand"</option><option value="bottom" disabled=move||!allow_bottom.get()>"Saved bottom source strand"</option></select></label></Show><Show when=move||active_pair.get()==2><p class="helper">"Outer PCR uses the newly synthesized extension product's top frame."</p></Show>
+        <Show when={move||active_pair.get()<2}><label>"Source PCR template strand"<select aria-label=format!("{} extension source template strand",context.get_value()) prop:value=move||match pair(&raw.get(),active_pair.get()).template_strand{collagene_core::chemistry::Strand::Top=>"top",collagene_core::chemistry::Strand::Bottom=>"bottom"} on:change=move|event|{let strand=match event_target_value(&event).as_str(){"bottom"=>collagene_core::chemistry::Strand::Bottom,_=>collagene_core::chemistry::Strand::Top};let mut next=raw.get_untracked();let accepted=match pair(&next,active_pair.get_untracked()).template_strand{collagene_core::chemistry::Strand::Top=>"top",collagene_core::chemistry::Strand::Bottom=>"bottom"};pair_mut(&mut next,active_pair.get_untracked()).template_strand=strand;crate::workspace::form::change_control(&event,accepted,on_change.run(next));}><option value="top">"Top source strand"</option><option value="bottom" disabled=move||!allow_bottom.get()>"Saved bottom source strand"</option></select></label></Show><Show when=move||active_pair.get()==2><p class="helper">"Outer PCR uses the newly synthesized extension product's top frame."</p></Show>
         <For each=move||vec![active_pair.get()] key=|pair|*pair children=move|pair_index|view!{<div class="primer-grid"><PrimerFields raw on_change context=context.get_value() pair_index reverse=false/><PrimerFields raw on_change context=context.get_value() pair_index reverse=true/></div>}/>
         <div class="primer-settings-grid">
-            <label>"Selected terminal homology (bp)"<input type="number" min="1" aria-label=format!("{} selected extension homology",context.get_value()) prop:value=move||raw.get().overlap on:input=move|e|update.run((Setting::Overlap,event_target_value(&e)))/></label>
-            <label>"Minimum terminal pairing (bp)"<input type="number" min="1" aria-label=format!("{} minimum extension pairing",context.get_value()) prop:value=move||raw.get().min_paired_bases on:input=move|e|update.run((Setting::Minimum,event_target_value(&e)))/></label>
+            <label>"Selected terminal homology (bp)"<input type="number" min="1" aria-label=format!("{} selected extension homology",context.get_value()) prop:value=move||raw.get().overlap on:input=move|e|crate::workspace::form::change_control(&e, leptos::prelude::untrack(|| raw.get().overlap), update.run((Setting::Overlap,event_target_value(&e))))/></label>
+            <label>"Minimum terminal pairing (bp)"<input type="number" min="1" aria-label=format!("{} minimum extension pairing",context.get_value()) prop:value=move||raw.get().min_paired_bases on:input=move|e|crate::workspace::form::change_control(&e, leptos::prelude::untrack(|| raw.get().min_paired_bases), update.run((Setting::Minimum,event_target_value(&e))))/></label>
         </div>
         <details><summary>"Terminal-pair search limits"</summary><div class="primer-settings-grid">
-            <label>"Maximum comparisons"<input type="number" min="1" max="50000000" aria-label=format!("{} extension comparison limit",context.get_value()) prop:value=move||raw.get().max_comparisons on:input=move|e|update.run((Setting::Comparisons,event_target_value(&e)))/></label>
-            <label>"Maximum retained pairings"<input type="number" min="1" max="1000" aria-label=format!("{} extension candidate limit",context.get_value()) prop:value=move||raw.get().max_candidates on:input=move|e|update.run((Setting::Candidates,event_target_value(&e)))/></label>
+            <label>"Maximum comparisons"<input type="number" min="1" max="50000000" aria-label=format!("{} extension comparison limit",context.get_value()) prop:value=move||raw.get().max_comparisons on:input=move|e|crate::workspace::form::change_control(&e, leptos::prelude::untrack(|| raw.get().max_comparisons), update.run((Setting::Comparisons,event_target_value(&e))))/></label>
+            <label>"Maximum retained pairings"<input type="number" min="1" max="1000" aria-label=format!("{} extension candidate limit",context.get_value()) prop:value=move||raw.get().max_candidates on:input=move|e|crate::workspace::form::change_control(&e, leptos::prelude::untrack(|| raw.get().max_candidates), update.run((Setting::Candidates,event_target_value(&e))))/></label>
         </div><p class="helper">"Competing terminal pairings and capped searches remain incomplete evidence, including after outer PCR."</p></details>
         <details><summary>"Review all six ordered oligos"</summary><pre>{move||{
             let raw=raw.get();
@@ -164,7 +164,7 @@ pub fn ReusableOverlapExtensionMaterialView(
         Memo::new(move |_| serde_json::to_string(&raw.get()).unwrap_or_default());
     view! {<details class="physical-evidence"><summary>"Overlap-extension PCR material"</summary>
         <p class="helper">"Declare the two source PCRs and the outer PCR. Reconstruct their product from the selected source without choosing an assembly target. Review the source origin, actual product and assumptions before opening reusable material."</p>
-        <OverlapExtensionOligoFields raw=Memo::new(move|_|raw.get()) on_change=Callback::new(move|next|raw.set(next)) allow_bottom=Memo::new(move|_|origin.get().is_some()) context="Reusable material".to_string()/>
+        <OverlapExtensionOligoFields raw=Memo::new(move|_|raw.get()) on_change=Callback::new(move|next|{raw.set(next);Ok(())}) allow_bottom=Memo::new(move|_|origin.get().is_some()) context="Reusable material".to_string()/>
         <crate::restriction::reusable_material_view::ReusableMaterialView source source_info
             settings=Callback::new(move|()|Ok(crate::restriction::reusable_material_view::Settings::OverlapExtension{preparation:raw.get_untracked().request()?}))
             settings_revision kind=crate::restriction::reusable_material_view::Kind::OverlapExtensionPcr origin epoch get_workspace on_open/>

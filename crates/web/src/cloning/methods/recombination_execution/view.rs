@@ -4,7 +4,7 @@ use leptos::prelude::*;
 #[component]
 pub(crate) fn ExecutionControls(
     value: Memo<Execution>,
-    on_change: Callback<Execution>,
+    on_change: Callback<Execution, Result<(), String>>,
     locked: Memo<bool>,
 ) -> impl IntoView {
     view! {
@@ -13,9 +13,9 @@ pub(crate) fn ExecutionControls(
             <label>"Reconstruction"
                 <select disabled=move || locked.get()
                     prop:value=move || if value.get().physical() { "physical" } else { "reference" }
-                    on:change=move |event| on_change.run(if event_target_value(&event) == "physical" {
+                    on:change=move |event| crate::workspace::form::change_control(&event, if value.get_untracked().physical() { "physical" } else { "reference" }, on_change.run(if event_target_value(&event) == "physical" {
                         Execution::CompletedExchange { rationale: String::new() }
-                    } else { Execution::ReferenceOnly })>
+                    } else { Execution::ReferenceOnly }))>
                     <option value="reference">"Reference sequence exchange only"</option>
                     <option value="physical">"Completed physical exchange under declared assumptions"</option>
                 </select>
@@ -27,9 +27,9 @@ pub(crate) fn ExecutionControls(
                             Execution::CompletedExchange { rationale } => rationale,
                             Execution::ReferenceOnly => String::new(),
                         }
-                        on:input=move |event| on_change.run(Execution::CompletedExchange {
+                        on:input=move |event| crate::workspace::form::change_control(&event, match value.get_untracked() { Execution::CompletedExchange { rationale } => rationale, Execution::ReferenceOnly => String::new() }, on_change.run(Execution::CompletedExchange {
                             rationale: event_target_value(&event),
-                        })/>
+                        }))/>
                 </label>
                 <p class="helper">"Assumes completed BP/LR exchange with active substrates."</p>
             </Show>

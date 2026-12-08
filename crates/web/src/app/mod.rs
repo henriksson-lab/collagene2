@@ -1113,6 +1113,20 @@ pub fn App() -> impl IntoView {
                 || binding.local_head_event != current.head_event,
         })
     });
+    let workflow_authored = workflows.authored_changes(workspace_epoch);
+    let admission_generation = crate::workspace::admission::snapshot_generation(move || {
+        documents.track();
+        active.track();
+        candidate.track();
+        stored_candidates.track();
+        attachments.track();
+        workspace_name.track();
+        workspace_epoch.track();
+        workflow_authored.with(|_| ());
+        workflows.tabs.track();
+        workflows.destination.track();
+        persistence.bindings.track();
+    });
     let library_snapshot = Callback::new(move |()| {
         let mut frame = documents.with_untracked(|docs| {
             WorkspaceSession::snapshot(
@@ -1131,7 +1145,7 @@ pub fn App() -> impl IntoView {
         )?;
         Ok::<_, String>(frame)
     });
-    session.configure_snapshot(library_snapshot);
+    session.configure_snapshot(library_snapshot, admission_generation);
     workflows.configure(library_snapshot, workspace_epoch, workspace_restoring);
     let library_capture = LibraryController {
         session,
@@ -3365,12 +3379,12 @@ pub fn App() -> impl IntoView {
                                                             list_primers=list_saved_primers
                                                             resolve_primer=resolve_saved_primer
                                                             epoch=workspace_epoch
-                                                            on_copy=Callback::new(move |primer: Primer| batch(|| {
+                                                            on_copy=Callback::new(move |primer: Primer| { batch(|| {
                                                                 pcr_forward_name.set(primer.name);
                                                                 pcr_forward.set(primer.annealing.as_str().into());
                                                                 pcr_forward_tail.set(primer.tail);
                                                                 pcr_generation.update(|g| *g = g.wrapping_add(1));
-                                                            }))
+                                                            }); Ok(()) })
                                                         />
                                                         <crate::primers::primer_picker::PrimerPicker
                                                             label="Reverse".to_string()
@@ -3378,12 +3392,12 @@ pub fn App() -> impl IntoView {
                                                             list_primers=list_saved_primers
                                                             resolve_primer=resolve_saved_primer
                                                             epoch=workspace_epoch
-                                                            on_copy=Callback::new(move |primer: Primer| batch(|| {
+                                                            on_copy=Callback::new(move |primer: Primer| { batch(|| {
                                                                 pcr_reverse_name.set(primer.name);
                                                                 pcr_reverse.set(primer.annealing.as_str().into());
                                                                 pcr_reverse_tail.set(primer.tail);
                                                                 pcr_generation.update(|g| *g = g.wrapping_add(1));
-                                                            }))
+                                                            }); Ok(()) })
                                                         />
                                                         <label>
                                                             "Forward name"

@@ -82,6 +82,7 @@ fn fixture(nicked: bool) -> (Workspace, MaterialOrigin) {
     .unwrap();
     let mut steps = vec![
         Operation::Pcr {
+            binding: None,
             template: Source::Input("left".into()),
             forward: Primer::new("Original LF", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("Original LR", "TACGTAGC", "").unwrap(),
@@ -94,6 +95,7 @@ fn fixture(nicked: bool) -> (Workspace, MaterialOrigin) {
             treatment: EndTreatment::Phosphorylate,
         },
         Operation::Pcr {
+            binding: None,
             template: Source::Input("right".into()),
             forward: Primer::new("Original RF", "GGACTTCA", "").unwrap(),
             reverse: Primer::new("Original RR", "TACAGGTC", "").unwrap(),
@@ -453,6 +455,7 @@ fn wrong_target_and_tampered_documentary_receipts_cannot_inherit_success() {
     assert!(changed.validate_binding(&context).is_err());
     let mut changed = design.clone();
     changed.plan.steps[1] = Operation::Pcr {
+        binding: None,
         template: Source::Input("template".into()),
         forward: changed.forward.clone(),
         reverse: changed.reverse.clone(),
@@ -531,6 +534,7 @@ fn reusable_capped_origin_keeps_incomplete_status_through_new_material() {
         inputs: vec![input("left", left), input("right", right)],
         steps: vec![
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("left".into()),
                 forward: Primer::new("LF", "AGTCCGAT", "").unwrap(),
                 reverse: Primer::new("LR", "GTCCTACG", "").unwrap(),
@@ -539,6 +543,7 @@ fn reusable_capped_origin_keeps_incomplete_status_through_new_material() {
                 parental_template_treatment: None,
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("right".into()),
                 forward: Primer::new("RF", "GGACTTCA", "").unwrap(),
                 reverse: Primer::new("RR", "GACTTACA", "").unwrap(),

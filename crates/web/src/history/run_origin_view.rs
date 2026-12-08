@@ -47,7 +47,7 @@ pub fn RunOriginPicker(
                 .as_ref()
                 .is_none_or(|source| *pin.event() != source.binding)
         }) {
-            config.edit(|state| {
+            let _ = config.edit(|state| {
                 if let Some(row) = state.rows.get_mut(index) {
                     row.run_origin = None;
                 }

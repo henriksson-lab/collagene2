@@ -123,6 +123,7 @@ mod tests {
                 molecule: stock,
             }],
             steps: vec![Operation::Pcr {
+                binding: None,
                 template: Source::Input("stock".into()),
                 forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
                 reverse: Primer::new("R", "TGAAGTCC", "").unwrap(),

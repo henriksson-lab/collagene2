@@ -465,6 +465,7 @@ fn saved_material_replays_the_existing_origin_instead_of_redeclaring_its_generat
             molecule: original.clone(),
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("original".into()),
             forward: Primer::new("literal first8", "TAATACGA", "").unwrap(),
             reverse: Primer::new("literal reverse last8", "AACCCGGG", "").unwrap(),

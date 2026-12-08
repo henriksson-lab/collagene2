@@ -207,6 +207,13 @@ impl Budget {
     }
     fn operation_resources(&self, operation: &Operation) -> Result<(), Error> {
         if let Operation::Pcr {
+            binding: Some(binding),
+            ..
+        } = operation
+        {
+            binding.validate()?;
+        }
+        if let Operation::Pcr {
             parental_template_treatment: Some(treatment),
             ..
         } = operation
@@ -1934,6 +1941,7 @@ mod scoped_replay_tests {
                 molecule: source.clone(),
             }],
             steps: vec![Operation::Pcr {
+                binding: None,
                 template: Source::Input("original".into()),
                 forward: Primer::new("forward", "ACGACCCC", "").unwrap(),
                 reverse: Primer::new("reverse", "GTTACCCC", "").unwrap(),

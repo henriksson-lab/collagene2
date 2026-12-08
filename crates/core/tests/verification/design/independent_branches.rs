@@ -17,6 +17,7 @@ fn molecule() -> Molecule {
 }
 fn pcr(template: Source) -> Operation {
     Operation::Pcr {
+        binding: None,
         template,
         forward: Primer::new("literal first eight", "AGTCCGAT", "").unwrap(),
         reverse: Primer::new("literal reverse last eight", "TACAGGTC", "").unwrap(),

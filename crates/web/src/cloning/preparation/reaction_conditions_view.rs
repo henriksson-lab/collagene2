@@ -55,7 +55,7 @@ pub(crate) fn PreparationReactionConditions(
             if let Some(row) = state.rows.get_mut(index) {
                 row.reaction_conditions = value;
             }
-        });
+        })
     });
     let conditions = RwSignal::new(None);
     let error = RwSignal::new(None);

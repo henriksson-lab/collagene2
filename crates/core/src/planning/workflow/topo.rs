@@ -34,6 +34,13 @@ pub(crate) struct InspectedPreparation {
     pub frame: SourceFrame,
     pub inspection: native::OrientationInspection,
     pub orientation: usize,
+    pub selected: native::Product,
+}
+#[cfg(test)]
+thread_local! { static PROJECTIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
+#[cfg(test)]
+pub(crate) fn take_projection_count() -> usize {
+    PROJECTIONS.with(|count| count.replace(0))
 }
 /// Native-only source frame. Its tracked strands come from actual enclosing
 /// workflow replay or attested retained material, never from serialized metadata.
@@ -87,6 +94,10 @@ impl SourceFrame {
         &self,
         task: &run_preparation::Task,
     ) -> Result<run_preparation::Reply, collagene_model::Error> {
+        #[cfg(test)]
+        if matches!(task, run_preparation::Task::Project { .. }) {
+            PROJECTIONS.with(|count| count.set(count.get() + 1));
+        }
         native::inspect_reconstructed_task(&self.inputs, &self.templates(), task)
     }
     pub(crate) fn revision(
@@ -158,14 +169,22 @@ impl Workflow {
             ));
         }
         // Validate the actual selected component and strand direction freshly.
-        frame.inspect(&run_preparation::Task::Project {
+        let selected = match frame.inspect(&run_preparation::Task::Project {
             request: request.clone(),
             selection: selection.clone(),
-        })?;
+        })? {
+            run_preparation::Reply::Projected(product) => product,
+            _ => {
+                return Err(Error::Format(
+                    "Unexpected TOPO component projection.".into(),
+                ));
+            }
+        };
         Ok(InspectedPreparation {
             frame,
             inspection,
             orientation,
+            selected,
         })
     }
     #[cfg(not(target_arch = "wasm32"))]

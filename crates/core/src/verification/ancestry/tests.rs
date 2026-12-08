@@ -524,6 +524,7 @@ fn same_executor_pcr_trace_preserves_report_and_literal_primer_tail_origins() {
             molecule: source,
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("template".into()),
             forward: Primer::new("forward", "AGTCCGAT", "GG").unwrap(),
             reverse: Primer::new("reverse", "TACAGGTC", "GG").unwrap(),

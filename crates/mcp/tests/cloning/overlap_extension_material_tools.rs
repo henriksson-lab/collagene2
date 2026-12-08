@@ -371,6 +371,7 @@ fn saved_source(run: bool) -> (Workspace, EventBinding, Origin) {
             molecule: source,
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("stock".into()),
             forward: f,
             reverse: r,

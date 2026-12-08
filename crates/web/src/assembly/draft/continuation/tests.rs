@@ -67,6 +67,7 @@ fn fixture(circular: bool) -> (Workspace, EventBinding, PinnedOrigin, Draft) {
             }
         } else {
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("stock".into()),
                 template_strand: collagene_core::chemistry::Strand::Top,
                 forward: Primer::new("Actual forward", "ACGACCCC", "").unwrap(),

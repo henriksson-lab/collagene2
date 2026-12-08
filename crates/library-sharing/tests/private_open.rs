@@ -290,6 +290,7 @@ fn private_open_preserves_real_saved_run_and_fresh_capsule_pcr_reuse() {
         }
     };
     let pcr = |template| Operation::Pcr {
+        binding: None,
         template,
         forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
         reverse: Primer::new("R", "TGACGATC", "").unwrap(),

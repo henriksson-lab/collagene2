@@ -7,17 +7,31 @@ use std::sync::Arc;
 
 fn edit(
     value: Signal<Option<SetupDraft>>,
-    change: Callback<Option<SetupDraft>>,
+    change: Callback<Option<SetupDraft>, Result<(), String>>,
     update: impl FnOnce(&mut SetupDraft),
-) {
+) -> Result<(), String> {
     let mut next = value.get_untracked().unwrap_or_default();
     update(&mut next);
-    change.run(Some(next));
+    change.run(Some(next))
+}
+fn control_result(
+    event: &web_sys::Event,
+    accepted: impl ToString,
+    status: RwSignal<String>,
+    result: Result<(), String>,
+) {
+    match result {
+        Ok(()) => status.set(String::new()),
+        Err(error) => {
+            crate::workspace::form::restore_control(event, accepted);
+            status.set(error);
+        }
+    }
 }
 #[component]
 pub(crate) fn SetupEditor(
     value: Signal<Option<SetupDraft>>,
-    change: Callback<Option<SetupDraft>>,
+    change: Callback<Option<SetupDraft>, Result<(), String>>,
     conditions: Signal<Draft>,
     selection: Memo<Result<CatalogSelection, String>>,
     catalog: StoredValue<Result<Arc<catalog::browsing::BrowsingCatalog>, String>>,
@@ -43,21 +57,23 @@ pub(crate) fn SetupEditor(
                 .ok_or("Choose this enzyme's exact formulation above first.")?;
             let mut next = value.get_untracked().unwrap_or_default();
             next.add_component(Some((id, form, selected.enzyme.name.clone())))?;
-            page.set(next.components.len().saturating_sub(1) / 8);
-            change.run(Some(next));
+            let next_page = next.components.len().saturating_sub(1) / 8;
+            change.run(Some(next))?;
+            page.set(next_page);
             Ok(())
         })();
         status.set(result.err().unwrap_or_default());
     });
     let add_other = Callback::new(move |()| {
-        let mut next = value.get_untracked().unwrap_or_default();
-        match next.add_component(None) {
-            Ok(()) => {
-                page.set(next.components.len().saturating_sub(1) / 8);
-                change.run(Some(next));
-            }
-            Err(error) => status.set(error),
-        }
+        let result = (|| -> Result<(), String> {
+            let mut next = value.get_untracked().unwrap_or_default();
+            next.add_component(None)?;
+            let next_page = next.components.len().saturating_sub(1) / 8;
+            change.run(Some(next))?;
+            page.set(next_page);
+            Ok(())
+        })();
+        status.set(result.err().unwrap_or_default());
     });
     let count = Memo::new(move |_| value.get().map_or(0, |value| value.components.len()));
     let visible = Memo::new(move |_| {
@@ -81,18 +97,30 @@ pub(crate) fn SetupEditor(
             <summary>"Reaction quantities (optional)"</summary>
             <label><input type="checkbox"
                 prop:checked=move || value.get().is_some_and(|value| value.enabled)
-                on:change=move |event| edit(value, change, |value| value.enabled=event_target_checked(&event))/>
+                on:change=move |event| {
+                    let accepted = value.get_untracked().is_some_and(|value| value.enabled);
+                    let result = edit(value, change, |value| value.enabled=event_target_checked(&event));
+                    control_result(&event, accepted, status, result);
+                }/>
                 "Include declared quantities in this assessment"</label>
             <Show when=move || value.get().is_some_and(|value| value.enabled)>
                 <p class="helper">"Enter quantities you know. Leave unknown values blank. Stock strengths and glycerol fractions are never filled from vendor defaults."</p>
                 <label>"Final reaction volume"
                     <input maxlength="64" inputmode="decimal" placeholder="Unknown"
                         prop:value=move || value.get().map(|value| value.final_volume).unwrap_or_default()
-                        on:input=move |event| edit(value,change,|value|value.final_volume=event_target_value(&event))/>
+                        on:input=move |event| {
+                            let accepted = value.get_untracked().map(|value|value.final_volume).unwrap_or_default();
+                            let result = edit(value,change,|value|value.final_volume=event_target_value(&event));
+                            control_result(&event, accepted, status, result);
+                        }/>
                 </label>
                 <label>"Final volume unit"
                     <select prop:value=move || value.get().map(|value|value.final_volume_unit).unwrap_or_else(||"uL".into())
-                        on:change=move |event| edit(value,change,|value|value.final_volume_unit=event_target_value(&event))>
+                        on:change=move |event| {
+                            let accepted = value.get_untracked().map(|value|value.final_volume_unit).unwrap_or_else(||"uL".into());
+                            let result = edit(value,change,|value|value.final_volume_unit=event_target_value(&event));
+                            control_result(&event, accepted, status, result);
+                        }>
                         <option value="nL">"nL"</option>
                     <option value="uL">"µL"</option>
                     <option value="mL">"mL"</option>
@@ -109,7 +137,7 @@ pub(crate) fn SetupEditor(
                 <button class="text-tool" on:click=move |_| add_stock.run(())>"Add exact selected stock"</button>
                 <button class="text-tool" on:click=move |_| add_other.run(())>"Add another component"</button>
                 <For each=move || visible.get() key=|id|id.clone() children=move |id|view!{
-                    <ComponentEditor id value change conditions selection catalog/>
+                    <ComponentEditor id value change conditions selection catalog status/>
                 }/>
                 {move || {
                     let pages = count.get().div_ceil(8).max(1);
@@ -122,32 +150,52 @@ pub(crate) fn SetupEditor(
                 }}
                 <label><input type="checkbox"
                     prop:checked=move || value.get().is_some_and(|value|value.components_complete)
-                    on:change=move |event|edit(value,change,|value|value.components_complete=event_target_checked(&event))/>
+                    on:change=move |event| {
+                        let accepted = value.get_untracked().is_some_and(|value|value.components_complete);
+                        let result = edit(value,change,|value|value.components_complete=event_target_checked(&event));
+                        control_result(&event, accepted, status, result);
+                    }/>
                     "This list includes every reaction component"</label>
                 <p class="helper">"Include buffer, water and other contributors when declaring a complete list. Enter 0 for a known absence of glycerol; blank means unknown."</p>
                 <details><summary>"Declared substrate mass"</summary>
                     <label><input type="checkbox"
                         prop:checked=move || value.get().is_some_and(|value|value.substrate_enabled)
-                        on:change=move |event|edit(value,change,|value|value.substrate_enabled=event_target_checked(&event))/>
+                        on:change=move |event| {
+                            let accepted = value.get_untracked().is_some_and(|value|value.substrate_enabled);
+                            let result = edit(value,change,|value|value.substrate_enabled=event_target_checked(&event));
+                            control_result(&event, accepted, status, result);
+                        }/>
                         "Declare a substrate for unit-to-mass arithmetic"</label>
                     <label>"Substrate description"
                         <input maxlength="256" prop:value=move || value.get().map(|value|value.substrate_description).unwrap_or_default()
-                            on:input=move |event|edit(value,change,|value|value.substrate_description=event_target_value(&event))/>
+                            on:input=move |event| {
+                                let accepted = value.get_untracked().map(|value|value.substrate_description).unwrap_or_default();
+                                let result = edit(value,change,|value|value.substrate_description=event_target_value(&event));
+                                control_result(&event, accepted, status, result);
+                            }/>
                     </label>
                     <label>"Mass (blank if unknown)"
                         <input maxlength="64" inputmode="decimal" prop:value=move || value.get().map(|value|value.substrate_mass).unwrap_or_default()
-                            on:input=move |event|edit(value,change,|value|value.substrate_mass=event_target_value(&event))/>
+                            on:input=move |event| {
+                                let accepted = value.get_untracked().map(|value|value.substrate_mass).unwrap_or_default();
+                                let result = edit(value,change,|value|value.substrate_mass=event_target_value(&event));
+                                control_result(&event, accepted, status, result);
+                            }/>
                     </label>
                     <label>"Mass unit"
                         <select prop:value=move || value.get().map(|value|value.substrate_mass_unit).unwrap_or_else(||"ng".into())
-                            on:change=move |event|edit(value,change,|value|value.substrate_mass_unit=event_target_value(&event))>
+                            on:change=move |event| {
+                                let accepted = value.get_untracked().map(|value|value.substrate_mass_unit).unwrap_or_else(||"ng".into());
+                                let result = edit(value,change,|value|value.substrate_mass_unit=event_target_value(&event));
+                                control_result(&event, accepted, status, result);
+                            }>
                             <option value="ng">"ng"</option>
                             <option value="ug">"µg"</option>
                         </select>
                     </label>
                 </details>
-                <p class="helper" role="status">{move ||status.get()}</p>
             </Show>
+            <p class="helper" role="status">{move ||status.get()}</p>
         </details>
     }
 }
@@ -156,10 +204,11 @@ pub(crate) fn SetupEditor(
 fn ComponentEditor(
     id: String,
     value: Signal<Option<SetupDraft>>,
-    change: Callback<Option<SetupDraft>>,
+    change: Callback<Option<SetupDraft>, Result<(), String>>,
     conditions: Signal<Draft>,
     selection: Memo<Result<CatalogSelection, String>>,
     catalog: StoredValue<Result<Arc<catalog::browsing::BrowsingCatalog>, String>>,
+    status: RwSignal<String>,
 ) -> impl IntoView {
     let id = StoredValue::new(id);
     let row = Memo::new(move |_| {
@@ -190,40 +239,41 @@ fn ComponentEditor(
         })
     });
     let rebind = Callback::new(move |()| {
-        let Some(stock) = row.get_untracked().and_then(|row| row.enzyme) else {
-            return;
-        };
-        let selected = selection.get_untracked().is_ok_and(|selection| {
-            selection
+        let result = (|| -> Result<(), String> {
+            let stock = row
+                .get_untracked()
+                .and_then(|row| row.enzyme)
+                .ok_or("The component stock is unavailable.")?;
+            let selected = selection
+                .get_untracked()?
                 .enzymes
                 .iter()
-                .any(|enzyme| enzyme.id == stock.enzyme_id)
-        });
-        let current = conditions
-            .get_untracked()
-            .formulations
-            .get(&stock.enzyme_id)
-            .cloned()
-            .flatten();
-        if !selected {
-            return;
-        }
-        let Some(current) = current else {
-            return;
-        };
-        edit(value, change, |value| {
-            if let Some(row) = value
-                .components
-                .iter_mut()
-                .find(|row| row.id == id.get_value())
-            {
-                if let Some(stock) = &mut row.enzyme {
-                    stock.formulation_id = current;
-                    stock.units_per_microliter.clear();
-                    row.glycerol_fraction.clear();
-                }
+                .any(|enzyme| enzyme.id == stock.enzyme_id);
+            if !selected {
+                return Err("Select this stock's enzyme first.".into());
             }
-        });
+            let current = conditions
+                .get_untracked()
+                .formulations
+                .get(&stock.enzyme_id)
+                .cloned()
+                .flatten()
+                .ok_or("Choose this enzyme's exact formulation first.")?;
+            edit(value, change, |value| {
+                if let Some(row) = value
+                    .components
+                    .iter_mut()
+                    .find(|row| row.id == id.get_value())
+                {
+                    if let Some(stock) = &mut row.enzyme {
+                        stock.formulation_id = current;
+                        stock.units_per_microliter.clear();
+                        row.glycerol_fraction.clear();
+                    }
+                }
+            })
+        })();
+        status.set(result.err().unwrap_or_default());
     });
     view! {
         <details>
@@ -237,34 +287,46 @@ fn ComponentEditor(
             <p class="helper">{format!("Component ID: {}",id.get_value())}</p>
             <label>"Component label"
                 <input maxlength="256" prop:value=move ||row.get().map(|row|row.label).unwrap_or_default()
-                    on:input=move |event|edit(value, change, |value| {
-                        if let Some(row) = value.components.iter_mut()
-                            .find(|row| row.id == id.get_value())
-                        {
-                            row.label = event_target_value(&event);
-                        }
-                    })/>
+                    on:input=move |event| {
+                        let accepted = row.get_untracked().map(|row|row.label).unwrap_or_default();
+                        let result = edit(value, change, |value| {
+                            if let Some(row) = value.components.iter_mut()
+                                .find(|row| row.id == id.get_value())
+                            {
+                                row.label = event_target_value(&event);
+                            }
+                        });
+                        control_result(&event, accepted, status, result);
+                    }/>
             </label>
             <label>"Added volume"
                 <input maxlength="64" inputmode="decimal" placeholder="Unknown"
                     prop:value=move ||row.get().map(|row|row.volume).unwrap_or_default()
-                    on:input=move |event|edit(value, change, |value| {
-                        if let Some(row) = value.components.iter_mut()
-                            .find(|row| row.id == id.get_value())
-                        {
-                            row.volume = event_target_value(&event);
-                        }
-                    })/>
+                    on:input=move |event| {
+                        let accepted = row.get_untracked().map(|row|row.volume).unwrap_or_default();
+                        let result = edit(value, change, |value| {
+                            if let Some(row) = value.components.iter_mut()
+                                .find(|row| row.id == id.get_value())
+                            {
+                                row.volume = event_target_value(&event);
+                            }
+                        });
+                        control_result(&event, accepted, status, result);
+                    }/>
             </label>
             <label>"Volume unit"
                 <select prop:value=move ||row.get().map(|row|row.volume_unit).unwrap_or_else(||"uL".into())
-                    on:change=move |event|edit(value, change, |value| {
-                        if let Some(row) = value.components.iter_mut()
-                            .find(|row| row.id == id.get_value())
-                        {
-                            row.volume_unit = event_target_value(&event);
-                        }
-                    })>
+                    on:change=move |event| {
+                        let accepted = row.get_untracked().map(|row|row.volume_unit).unwrap_or_else(||"uL".into());
+                        let result = edit(value, change, |value| {
+                            if let Some(row) = value.components.iter_mut()
+                                .find(|row| row.id == id.get_value())
+                            {
+                                row.volume_unit = event_target_value(&event);
+                            }
+                        });
+                        control_result(&event, accepted, status, result);
+                    }>
                     <option value="nL">"nL"</option>
                     <option value="uL">"µL"</option>
                     <option value="mL">"mL"</option>
@@ -273,13 +335,17 @@ fn ComponentEditor(
             <label>"Stock glycerol fraction (v/v, 0–1)"
                 <input maxlength="64" inputmode="decimal" placeholder="Unknown; e.g. 0.5 or 1/2"
                     prop:value=move ||row.get().map(|row|row.glycerol_fraction).unwrap_or_default()
-                    on:input=move |event|edit(value, change, |value| {
-                        if let Some(row) = value.components.iter_mut()
-                            .find(|row| row.id == id.get_value())
-                        {
-                            row.glycerol_fraction = event_target_value(&event);
-                        }
-                    })/>
+                    on:input=move |event| {
+                        let accepted = row.get_untracked().map(|row|row.glycerol_fraction).unwrap_or_default();
+                        let result = edit(value, change, |value| {
+                            if let Some(row) = value.components.iter_mut()
+                                .find(|row| row.id == id.get_value())
+                            {
+                                row.glycerol_fraction = event_target_value(&event);
+                            }
+                        });
+                        control_result(&event, accepted, status, result);
+                    }/>
             </label>
             <Show when=move ||row.get().is_some_and(|row|row.enzyme.is_some())>
                 <p>{move ||row.get().and_then(|row|row.enzyme).map(|stock|{
@@ -299,17 +365,24 @@ fn ComponentEditor(
                 <label>"Stock activity (units/µL)"
                     <input maxlength="64" inputmode="decimal" placeholder="Unknown"
                         prop:value=move ||row.get().and_then(|row|row.enzyme).map(|stock|stock.units_per_microliter).unwrap_or_default()
-                        on:input=move |event|edit(value, change, |value| {
-                            if let Some(stock) = value.components.iter_mut()
-                                .find(|row| row.id == id.get_value())
-                                .and_then(|row| row.enzyme.as_mut())
-                            {
-                                stock.units_per_microliter = event_target_value(&event);
-                            }
-                        })/>
+                        on:input=move |event| {
+                            let accepted = row.get_untracked().and_then(|row|row.enzyme).map(|stock|stock.units_per_microliter).unwrap_or_default();
+                            let result = edit(value, change, |value| {
+                                if let Some(stock) = value.components.iter_mut()
+                                    .find(|row| row.id == id.get_value())
+                                    .and_then(|row| row.enzyme.as_mut())
+                                {
+                                    stock.units_per_microliter = event_target_value(&event);
+                                }
+                            });
+                            control_result(&event, accepted, status, result);
+                        }/>
                 </label>
             </Show>
-            <button class="text-tool" on:click=move |_|edit(value,change,|value|value.components.retain(|row|row.id!=id.get_value()))>"Remove component"</button>
+            <button class="text-tool" on:click=move |_| {
+                let result = edit(value,change,|value|value.components.retain(|row|row.id!=id.get_value()));
+                status.set(result.err().unwrap_or_default());
+            }>"Remove component"</button>
         </details>
     }
 }

@@ -288,6 +288,7 @@ fn physical_pcr_and_ligation_steps_print_oligos_tails_chemistry_nicks_and_source
             molecule: input,
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("template".into()),
             forward: Primer::new("F", "ACGA", "TT").unwrap(),
             reverse: Primer::new("R", "GTTA", "CC").unwrap(),

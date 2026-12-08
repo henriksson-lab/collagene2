@@ -83,6 +83,7 @@ fn saved(
 }
 fn pcr(template: Source, forward: &str, reverse: &str) -> Operation {
     Operation::Pcr {
+        binding: None,
         template,
         forward: Primer::new("F", forward, "").unwrap(),
         reverse: Primer::new("R", reverse, "").unwrap(),

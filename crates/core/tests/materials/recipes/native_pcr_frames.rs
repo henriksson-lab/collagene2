@@ -386,6 +386,7 @@ fn framed_step_pcr_orders_and_saved_collection_retain_bottom_declarations_after_
                 origin: capsule,
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Step(0),
                 forward: Primer::new("Actual Bottom F", "GTAGGTAG", "").unwrap(),
                 reverse: Primer::new("Actual Bottom R", "AGTCCGAT", "").unwrap(),

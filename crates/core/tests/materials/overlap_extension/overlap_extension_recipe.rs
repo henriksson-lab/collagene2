@@ -272,6 +272,7 @@ fn saved_original_is_replayed_before_both_branches_without_changing_its_origin_t
         target_revision: original_target.revision(),
         inputs: vec![source.clone()],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("original".into()),
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),

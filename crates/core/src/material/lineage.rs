@@ -17,26 +17,36 @@ use std::{collections::BTreeSet, io::Write};
 pub const WORKSPACE_ATTACHMENT_KIND: &str = "cloning-run-v1";
 pub const MAX_RUN_BYTES: usize = 32 * 1024 * 1024;
 pub const MAX_RUNS: usize = 128;
-macro_rules! dto { ($($i:item)*) => {$($i)*}; }
-dto! {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature="json-schema", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
-pub struct EventBinding { pub document_id:String, pub event_id:String, pub revision:String }
+pub struct EventBinding {
+    pub document_id: String,
+    pub event_id: String,
+    pub revision: String,
+}
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature="json-schema", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
-pub struct InputEventBinding { pub input_id:String, pub event:EventBinding }
+pub struct InputEventBinding {
+    pub input_id: String,
+    pub event: EventBinding,
+}
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature="json-schema", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
-pub struct ProductBinding { pub step_index:usize, pub document_id:String, pub event_id:String, pub revision:String }
+pub struct ProductBinding {
+    pub step_index: usize,
+    pub document_id: String,
+    pub event_id: String,
+    pub revision: String,
+}
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature="json-schema", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct RecordedAssessment {
-    #[serde(deserialize_with="crate::encoding::required_option")]
-    #[cfg_attr(feature="json-schema",schemars(required))]
+    #[serde(deserialize_with = "crate::encoding::required_option")]
+    #[cfg_attr(feature = "json-schema", schemars(required))]
     pub standard_review: Option<crate::cloning::assembly::standards::declaration::DeclaredReview>,
     pub engine_version: String,
     pub status: Status,
@@ -45,25 +55,64 @@ pub struct RecordedAssessment {
     pub exhaustive_alternative_search: bool,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature="json-schema", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
-pub struct RunRecord { pub schema_version:u32, pub plan_schema:u32, pub run_id:String, pub plan_revision:String, pub plan:DesignPlan, pub target:EventBinding, pub inputs:Vec<InputEventBinding>, pub products:Vec<ProductBinding>, pub assessment:RecordedAssessment }
+pub struct RunRecord {
+    pub schema_version: u32,
+    pub plan_schema: u32,
+    pub run_id: String,
+    pub plan_revision: String,
+    pub plan: DesignPlan,
+    pub target: EventBinding,
+    pub inputs: Vec<InputEventBinding>,
+    pub products: Vec<ProductBinding>,
+    pub assessment: RecordedAssessment,
+}
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature="json-schema", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
-pub struct RunSummary { pub run_id:String, pub attachment_hash:String, pub plan_name:String, pub target:EventBinding, pub products:Vec<ProductBinding>, pub recorded_status:Status, pub recorded_engine:String, pub input_count:usize }
+pub struct RunSummary {
+    pub run_id: String,
+    pub attachment_hash: String,
+    pub plan_name: String,
+    pub target: EventBinding,
+    pub products: Vec<ProductBinding>,
+    pub recorded_status: Status,
+    pub recorded_engine: String,
+    pub input_count: usize,
+}
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature="json-schema", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
-pub struct RunReceipt { pub run_id:String, pub attachment_hash:String, pub products:Vec<ProductBinding>, pub recorded_status:Status, pub recorded_engine:String, pub already_recorded:bool, pub source_workspace_fingerprint:String }
+pub struct RunReceipt {
+    pub run_id: String,
+    pub attachment_hash: String,
+    pub products: Vec<ProductBinding>,
+    pub recorded_status: Status,
+    pub recorded_engine: String,
+    pub already_recorded: bool,
+    pub source_workspace_fingerprint: String,
+}
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature="json-schema", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
-pub struct RunCommit { #[cfg_attr(feature="json-schema", schemars(with="serde_json::Value"))] pub workspace:Workspace, pub receipt:RunReceipt }
+pub struct RunCommit {
+    #[cfg_attr(feature = "json-schema", schemars(with = "serde_json::Value"))]
+    pub workspace: Workspace,
+    pub receipt: RunReceipt,
+}
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature="json-schema", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
-pub struct ReplayReport { pub run_id:String, pub source_workspace_fingerprint:String, pub recorded_status:Status, pub recorded_engine:String, pub current_report:VerificationReport, pub engine_matches:bool, pub products_match:bool, pub status_matches:bool }
+pub struct ReplayReport {
+    pub run_id: String,
+    pub source_workspace_fingerprint: String,
+    pub recorded_status: Status,
+    pub recorded_engine: String,
+    pub current_report: VerificationReport,
+    pub engine_matches: bool,
+    pub products_match: bool,
+    pub status_matches: bool,
 }
 fn bad(s: &str) -> Error {
     Error::Format(format!("cloning run: {s}"))

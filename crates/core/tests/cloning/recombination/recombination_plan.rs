@@ -198,6 +198,7 @@ fn reference_ancestry_cannot_gain_physical_authority_directly_or_after_overlap()
             };
             p.steps.push(match kind {
                 0 => Operation::Pcr {
+                    binding: None,
                     template: source,
                     forward: primer.clone(),
                     reverse: primer.clone(),

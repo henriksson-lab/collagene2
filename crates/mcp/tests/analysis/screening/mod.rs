@@ -319,6 +319,7 @@ async fn exact_saved_material_selector_replays_and_marked_reference_cannot_be_pl
             molecule: source,
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("original".into()),
             forward: forward.clone(),
             reverse: reverse.clone(),

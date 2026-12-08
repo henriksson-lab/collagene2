@@ -349,6 +349,7 @@ fn per_role_saved_origin_is_retained_and_replayed_without_turning_its_metadata_i
         target_revision: target.revision(),
         inputs: vec![input("original", source.clone())],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("original".into()),
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),

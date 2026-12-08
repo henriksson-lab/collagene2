@@ -122,6 +122,7 @@ fn fixture() -> (Workspace, DesignPlan) {
         models.push(material.duplex.molecule("actual PCR").unwrap());
         materials.push(material);
         plan.steps.push(Operation::Pcr {
+            binding: None,
             template: Source::Input(["a", "b"][index].into()),
             forward,
             reverse,

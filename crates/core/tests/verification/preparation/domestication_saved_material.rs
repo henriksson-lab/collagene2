@@ -58,6 +58,7 @@ fn stock(dna: &str, topology: Topology) -> (Workspace, MaterialOrigin) {
     // The long stock repeats its final8-base word;18-base domains disambiguate the actual whole-source amplification.
     let domain = if dna == SCATTERED { 18 } else { 8 };
     let mut steps = vec![Operation::Pcr {
+        binding: None,
         template: Source::Input("stock".into()),
         forward: Primer::new("Historical F", &dna[..domain], "").unwrap(),
         reverse: Primer::new(
@@ -500,6 +501,7 @@ fn actual_nicked_saved_circle_does_not_gain_a_fabricated_pcr_template() {
     )
     .unwrap();
     let pair = |id: &str, s: &str| Operation::Pcr {
+        binding: None,
         template: Source::Input(id.into()),
         forward: Primer::new("Historical F", &s[..8], "").unwrap(),
         reverse: Primer::new(
@@ -685,6 +687,7 @@ fn genuine_incomplete_origin_stays_conditional_after_fresh_inverse_pcr() {
                 },
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Step(2),
                 forward: Primer::new("Historical template F", "CACCATGA", "AGTCCGAATTC").unwrap(),
                 reverse: Primer::new("Historical template R", "GCAATTTT", "TGACGATCCGA").unwrap(),

@@ -59,6 +59,7 @@ fn stock(
             inputs: vec![input("left", left.clone()), input("right", right.clone())],
             steps: vec![
                 Operation::Pcr {
+                    binding: None,
                     template: Source::Input("left".into()),
                     forward: Primer::new("LF", "AGTC", "").unwrap(),
                     reverse: Primer::new("LR", "TAGC", "").unwrap(),
@@ -67,6 +68,7 @@ fn stock(
                     parental_template_treatment: None,
                 },
                 Operation::Pcr {
+                    binding: None,
                     template: Source::Input("right".into()),
                     forward: Primer::new("RF", "GCTA", "").unwrap(),
                     reverse: Primer::new("RR", "GACT", "").unwrap(),
@@ -115,6 +117,7 @@ fn stock(
             target_revision: target.revision(),
             inputs: vec![input("stock", source.clone())],
             steps: vec![Operation::Pcr {
+                binding: None,
                 template: Source::Input("stock".into()),
                 forward: Primer::new("Original F", "AGTCCGAT", "").unwrap(),
                 reverse: Primer::new("Original R", "TGACGATC", "").unwrap(),

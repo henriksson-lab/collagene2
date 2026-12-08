@@ -110,6 +110,7 @@ mod tests {
         };
         let (source_binding, pair) = primer_selection(&draft, &names).unwrap();
         let request = primer_analysis::Request {
+            binding: None,
             workflow,
             source: source_binding,
             forward: pair.forward.clone(),

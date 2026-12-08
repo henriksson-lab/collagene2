@@ -298,6 +298,7 @@ fn reference_only_and_imported_product_summaries_cannot_acquire_homology_materia
     );
     let mut plan = reference.compiled.plan.clone();
     plan.steps.push(Operation::Pcr {
+        binding: None,
         template: Source::Step(2),
         forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
         reverse: Primer::new("R", "TGACGATC", "").unwrap(),
@@ -332,6 +333,7 @@ fn reference_only_and_imported_product_summaries_cannot_acquire_homology_materia
         target_revision: linear.revision(),
         inputs: vec![input("copied", imported)],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("copied".into()),
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),
@@ -580,6 +582,7 @@ fn unsealed_native_strands_survive_saved_replay_but_cannot_seed_intact_template_
             Molecule::dna("Independent downstream PCR", CIRCLE, Topology::Linear).unwrap();
         downstream.target_revision = expected.revision();
         downstream.steps.push(Operation::Pcr {
+            binding: None,
             template: Source::Step(2),
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),

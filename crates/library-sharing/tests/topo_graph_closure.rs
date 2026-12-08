@@ -240,6 +240,7 @@ fn unfinished_and_broken_workflows_retain_only_declared_saved_vector_history() {
     workflow.builder = None;
     workflow.plan.steps = vec![
         Operation::Pcr {
+            binding: None,
             template: Source::Input(workflow.components[0].id.clone()),
             forward: Primer::new("Missing F", "AAAAAA", "").unwrap(),
             reverse: Primer::new("Missing R", "CCCCCC", "").unwrap(),

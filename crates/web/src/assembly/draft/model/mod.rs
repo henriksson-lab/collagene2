@@ -406,7 +406,8 @@ pub(crate) fn validate_controls(
         standard.validate_storage()?;
     }
 
-    if !token(&name, 256)
+    if name.len() > 256
+        || name.chars().any(char::is_control)
         || count == 0
         || count > MAX_BINS
         || active_slot >= count
@@ -536,8 +537,8 @@ pub(crate) fn validate_slot_link(
     Ok(())
 }
 pub(crate) fn validate_slot(slot: &Slot, row: &OverlapInput, index: usize) -> Result<(), String> {
-    if !token(&slot.label, 80) {
-        return Err("Slot labels must be nonblank and at most80 bytes".into());
+    if slot.label.len() > 80 || slot.label.chars().any(char::is_control) {
+        return Err("Slot labels must be at most80 bytes without control characters".into());
     }
     validate_preparation_input(row)?;
     validate_slot_link(slot, row, index)?;

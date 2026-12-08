@@ -303,7 +303,18 @@ For the synthetic `fixtures/overlap-demo.fasta`, replace the ID/revision placeho
 }
 ```
 
-`{"Step": 0}` refers to the first prior reconstructed step. A PCR operation is `{"Pcr": {"template": {"Input": "template"}, "forward": PRIMER, "reverse": PRIMER}}`. Forward/cyclic dependencies are rejected during verification. A syntactically valid candidate may be scientifically invalid; saving it does not promote its status.
+`{"Step": 0}` refers to the first prior reconstructed step. A generic PCR operation is
+`{"Pcr": {"template": {"Input": "template"}, "binding": null, "forward": PRIMER, "reverse": PRIMER, "template_strand": "Top", "parental_template_treatment": null}}`.
+
+A generated component PCR carries
+`binding: {"component": "COMPONENT_ID", "start": START, "end": END}` instead.
+Bounds address the original top reference using zero-based, half-open coordinates,
+including when the PCR uses the bottom strand. A known interval without an attached
+component uses `"component": null`; a generic/manual PCR uses `"binding": null`.
+Both nullable fields are required in the current format. The binding does not
+replace native primer or product reconstruction. Forward/cyclic dependencies are
+rejected during verification. A syntactically valid candidate may be scientifically
+invalid; saving it does not promote its status.
 
 ## Translation and pairwise tools
 

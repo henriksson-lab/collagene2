@@ -163,6 +163,7 @@ fn new_operation(kind: &str, source: Source) -> Operation {
             candidate_index: 0,
         },
         _ => Operation::Pcr {
+            binding: None,
             template_strand: collagene_core::chemistry::Strand::Top,
             template: source,
             forward: Primer::new("Forward", "N", "").expect("literal primer"),

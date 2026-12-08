@@ -24,6 +24,7 @@ fn fixture() -> (DesignPlan, Molecule) {
         }],
         steps: vec![
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("s".into()),
                 forward: Primer::new("=forward", "ACGT", "GG").unwrap(),
                 reverse: Primer::new("same name", "TTAA", "").unwrap(),

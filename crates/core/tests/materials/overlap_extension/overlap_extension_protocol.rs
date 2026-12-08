@@ -41,6 +41,7 @@ fn fixture() -> (DesignPlan, Molecule) {
         }],
         steps: vec![
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("original".into()),
                 forward: Primer::new("Left outer", "AGTCCGAT", "").unwrap(),
                 reverse: Primer::new("Left mutagenic", "TACGTAGC", "GGTCTGAAAA").unwrap(),
@@ -49,6 +50,7 @@ fn fixture() -> (DesignPlan, Molecule) {
                 parental_template_treatment: None,
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("original".into()),
                 forward: Primer::new("Right mutagenic", "TTCAGACC", "GCTACGTATT").unwrap(),
                 reverse: Primer::new("Right outer", "TGACGATC", "").unwrap(),
@@ -72,6 +74,7 @@ fn fixture() -> (DesignPlan, Molecule) {
                 },
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Step(2),
                 forward: Primer::new("Outer forward", "AGTCCGAT", "").unwrap(),
                 reverse: Primer::new("Outer reverse", "TGACGATC", "").unwrap(),
@@ -447,6 +450,7 @@ fn competing_terminal_pairings_remain_incomplete_after_outer_pcr() {
                 },
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Step(2),
                 forward: Primer::new("Outer forward", "AGTCCGAT", "").unwrap(),
                 reverse: Primer::new("Outer reverse", "TGACGATC", "").unwrap(),

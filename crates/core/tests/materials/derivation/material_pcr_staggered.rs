@@ -201,6 +201,7 @@ fn freshly_replayed_unsealed_nicks_remain_unsupported_for_pcr_and_source_is_unch
         inputs: vec![input("left", left.clone()), input("right", right.clone())],
         steps: vec![
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("left".into()),
                 forward: Primer::new("LF", "TTGCAATC", "").unwrap(),
                 reverse: Primer::new("LR", "GCTAGCAT", "").unwrap(),
@@ -213,6 +214,7 @@ fn freshly_replayed_unsealed_nicks_remain_unsupported_for_pcr_and_source_is_unch
                 treatment: EndTreatment::Phosphorylate,
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("right".into()),
                 forward: Primer::new("RF", "ATCGTCGA", "").unwrap(),
                 reverse: Primer::new("RR", "GTACCGCT", "").unwrap(),

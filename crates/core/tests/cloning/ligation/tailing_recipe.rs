@@ -84,6 +84,7 @@ fn saved_tail(
         inputs: vec![input("stock", original)],
         steps: vec![
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("stock".into()),
                 forward: Primer::new("Historical F", f, "").unwrap(),
                 reverse: Primer::new("Historical R", r, "").unwrap(),
@@ -540,6 +541,7 @@ fn keep_existing_replays_sticky_incomplete_origin_without_upgrading_material_ass
         inputs: vec![input("left", left), input("right", right)],
         steps: vec![
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("left".into()),
                 forward: Primer::new("LF", "AGTC", "").unwrap(),
                 reverse: Primer::new("LR", "TAGC", "").unwrap(),
@@ -548,6 +550,7 @@ fn keep_existing_replays_sticky_incomplete_origin_without_upgrading_material_ass
                 parental_template_treatment: None,
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("right".into()),
                 forward: Primer::new("RF", "GCTA", "").unwrap(),
                 reverse: Primer::new("RR", "GGTT", "").unwrap(),

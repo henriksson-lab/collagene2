@@ -272,6 +272,7 @@ fn saved_tailed_vector(w: Workspace) -> (Workspace, LibraryMaterialBinding) {
         inputs: vec![input(original)],
         steps: vec![
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("stock".into()),
                 forward: Primer::new("F", "AAA", "").unwrap(),
                 reverse: Primer::new("R", "GGG", "").unwrap(),

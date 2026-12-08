@@ -50,6 +50,7 @@ async fn artifact(client: &Client, id: &Value) -> Value {
 fn operations() -> Vec<Operation> {
     vec![
         Operation::Pcr {
+            binding: None,
             template: Source::Input("original".into()),
             forward: Primer::new("Left outer", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("Left mutagenic", "TACGTAGC", "GGTCTGAAAA").unwrap(),
@@ -58,6 +59,7 @@ fn operations() -> Vec<Operation> {
             parental_template_treatment: None,
         },
         Operation::Pcr {
+            binding: None,
             template: Source::Input("original".into()),
             forward: Primer::new("Right mutagenic", "TTCAGACC", "GCTACGTATT").unwrap(),
             reverse: Primer::new("Right outer", "TGACGATC", "").unwrap(),
@@ -81,6 +83,7 @@ fn operations() -> Vec<Operation> {
             },
         },
         Operation::Pcr {
+            binding: None,
             template: Source::Step(2),
             forward: Primer::new("Outer forward", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("Outer reverse", "TGACGATC", "").unwrap(),

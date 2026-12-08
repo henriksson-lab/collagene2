@@ -16,12 +16,13 @@ The foundation comprises shared `collagene-model` document/location types, a nat
 This is the single current implementation plan. Product scope, current work and
 validation evidence are kept separate; dated execution histories are not pending tasks.
 
-## Pending technical-debt work (fifth review, 8 December 2026)
+## Technical-debt work in progress (fifth review, 8 December 2026)
 
 The [fifth parallel review](audits/technical-debt-2026-12-08-fifth-review.md)
 records ten concrete findings against `5b8609f` (runtime `58ea459`). These are the
-current implementation queue; completed batches below remain complete. The
-review traces distinct remaining callers and ownership consequences explicitly.
+current implementation batch; all ten are being fixed across scientific,
+frontend and service owners. Completed batches below remain complete. The review
+traces distinct remaining callers and ownership consequences explicitly.
 
 | Priority | Findings | Work |
 | --- | --- | --- |

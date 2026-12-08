@@ -1851,6 +1851,7 @@ mod tests {
             target_revision: intent.target.revision(),
             inputs,
             steps: vec![Operation::Pcr {
+                binding: None,
                 template_strand: collagene_core::chemistry::Strand::Top,
                 template: Source::Input("original".into()),
                 forward: Primer::new("Original F", "ACGACCCC", "").unwrap(),

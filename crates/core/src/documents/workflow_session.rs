@@ -10,7 +10,7 @@ pub const ATTACHMENT_KIND: &str = "cloning-workflow-session-v5";
 pub const MEDIA_TYPE: &str = "application/vnd.collagene.workflow-session+postcard";
 pub const MAX_DOCUMENTS: usize = 1000;
 pub const MAX_SESSION_BYTES: usize = super::workspace::MAX_ENTRY_BYTES;
-const MAGIC: &[u8] = b"CG2WORKFLOWSESSION\x08";
+const MAGIC: &[u8] = b"CG2WORKFLOWSESSION\x09";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -33,9 +33,9 @@ pub struct ChatState {
     host: Host,
     store: Arc<ConfigStore>,
     personal: Personal,
-    configuration: tokio::sync::Mutex<()>,
+    configuration: Arc<tokio::sync::Mutex<()>>,
     active: Arc<Mutex<HashMap<String, oneshot::Sender<()>>>>,
-    permits: Semaphore,
+    permits: Arc<Semaphore>,
 }
 impl ChatState {
     pub fn open(root: &Path) -> Result<Self, String> {
@@ -56,9 +56,9 @@ impl ChatState {
             host: Host::new(config)?,
             personal: Personal::new(store.clone()),
             store,
-            configuration: tokio::sync::Mutex::new(()),
+            configuration: Arc::new(tokio::sync::Mutex::new(())),
             active: Arc::new(Mutex::new(HashMap::new())),
-            permits: Semaphore::new(4),
+            permits: Arc::new(Semaphore::new(4)),
         })
     }
     pub fn cancel_all(&self) {
@@ -72,6 +72,7 @@ impl ChatState {
         &self,
         request: wire::Request,
         observer: collagene_chat_host::ToolObserver,
+        lease: Arc<tokio::sync::OwnedSemaphorePermit>,
     ) -> wire::Response {
         if let Some(result) = self.personal.request(&request, "desktop", true).await {
             return result;
@@ -106,7 +107,14 @@ impl ChatState {
             }
             wire::Request::Settings => return wire::Response::Settings(self.host.settings()),
             wire::Request::UserPreferences => {
-                return match self.store.load_user_preferences("desktop") {
+                return match self
+                    .store
+                    .access(move |store| {
+                        let _lease = lease;
+                        store.load_user_preferences("desktop")
+                    })
+                    .await
+                {
                     Ok(planning_instruction) => wire::Response::UserPreferences {
                         planning_instruction,
                     },
@@ -118,7 +126,11 @@ impl ChatState {
             } => {
                 return match self
                     .store
-                    .save_user_preferences("desktop", &planning_instruction)
+                    .access(move |store| {
+                        let _lease = lease;
+                        store.save_user_preferences("desktop", &planning_instruction)
+                    })
+                    .await
                 {
                     Ok(planning_instruction) => wire::Response::UserPreferences {
                         planning_instruction,
@@ -139,7 +151,14 @@ impl ChatState {
                 selection_model,
                 conversation_id: _,
             } => {
-                let planning_instruction = match self.store.load_user_preferences("desktop") {
+                let planning_instruction = match self
+                    .store
+                    .access(move |store| {
+                        let _lease = lease;
+                        store.load_user_preferences("desktop")
+                    })
+                    .await
+                {
                     Ok(value) => value,
                     Err(message) => return wire::Response::Failed { message },
                 };
@@ -162,15 +181,21 @@ impl ChatState {
                 default_connection,
                 enabled,
             } => {
-                let _configuration = self.configuration.lock().await;
-                let next =
-                    self.host
-                        .configuration()
-                        .updated(connections, default_connection, enabled);
-                next.and_then(|config| {
-                    self.store.save(&config)?;
-                    self.host.replace_config(config)
-                })
+                let configuration = self.configuration.clone().lock_owned().await;
+                let host = self.host.clone();
+                self.store
+                    .access(move |store| {
+                        let _configuration = configuration;
+                        let _lease = lease;
+                        let config = host.configuration().updated(
+                            connections,
+                            default_connection,
+                            enabled,
+                        )?;
+                        store.save(&config)?;
+                        host.replace_config(config)
+                    })
+                    .await
             }
         };
         match result {
@@ -239,10 +264,12 @@ pub async fn collagene_chat(
         .parse::<JavaScriptChannelId>()
         .map_err(|_| "Invalid AI event channel.")?
         .channel_on::<_, tauri::ipc::Response>(window.as_ref().clone());
-    let _permit = state
+    let permit = state
         .permits
-        .try_acquire()
+        .clone()
+        .try_acquire_owned()
         .map_err(|_| "AI is busy. Try again shortly.")?;
+    let permit = Arc::new(permit);
     let (cancel, cancelled) = oneshot::channel();
     {
         let mut active = state
@@ -265,7 +292,7 @@ pub async fn collagene_chat(
         }
     });
     let answer = tokio::select! {
-        result = tokio::time::timeout(collagene_chat_host::CHAT_BUDGET + std::time::Duration::from_secs(15), state.dispatch(decoded, observer)) => result.unwrap_or_else(|_| wire::Response::Failed { message: "The AI request timed out.".into() }),
+        result = tokio::time::timeout(collagene_chat_host::CHAT_BUDGET + std::time::Duration::from_secs(15), state.dispatch(decoded, observer, permit.clone())) => result.unwrap_or_else(|_| wire::Response::Failed { message: "The AI request timed out.".into() }),
         _ = cancelled => wire::Response::Failed { message: "AI request cancelled.".into() },
     };
     let bytes = if streaming {

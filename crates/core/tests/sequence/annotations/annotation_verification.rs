@@ -68,6 +68,7 @@ fn consistent(r: &VerificationReport) -> &Molecule {
 }
 fn pcr(template: Source, f: (&str, &str), r: (&str, &str)) -> Operation {
     Operation::Pcr {
+        binding: None,
         template,
         forward: Primer::new("F", f.0, f.1).unwrap(),
         reverse: Primer::new("R", r.0, r.1).unwrap(),
@@ -157,6 +158,7 @@ fn equal_pcr_sequences_with_distinct_template_origins_remain_ambiguous() {
     let r = report(
         vec![("t", m)],
         vec![Operation::Pcr {
+            binding: None,
             template: input("t"),
             forward: a,
             reverse: b,

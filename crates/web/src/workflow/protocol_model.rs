@@ -94,6 +94,7 @@ mod tests {
             .capture(&source, "document".into(), "event".into(), None, false)
             .unwrap();
         workflow.plan.steps.push(Operation::Pcr {
+            binding: None,
             template: Source::Input(workflow.components[0].id.clone()),
             forward: Primer::new("Forward", "ACGTACGTACGTACGTACGT", "GGCC").unwrap(),
             reverse: Primer::new("Reverse", "ACGTACGTACGTACGTACGT", "").unwrap(),

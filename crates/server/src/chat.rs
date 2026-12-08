@@ -16,7 +16,7 @@ pub(super) struct Chat {
     history: history::History,
     store: Option<Arc<ConfigStore>>,
     personal: Option<Personal>,
-    configuration: tokio::sync::Mutex<()>,
+    configuration: Arc<tokio::sync::Mutex<()>>,
     permits: Arc<Semaphore>,
     ingress: Arc<Semaphore>,
 }
@@ -29,7 +29,7 @@ impl Chat {
             store: None,
             personal: None,
             history: history::History::disabled(),
-            configuration: tokio::sync::Mutex::new(()),
+            configuration: Arc::new(tokio::sync::Mutex::new(())),
             permits: Arc::new(Semaphore::new(2)),
             ingress: Arc::new(Semaphore::new(4)),
         }
@@ -49,23 +49,36 @@ impl Chat {
             personal: Some(Personal::new(store.clone())),
             store: Some(store),
             history: history::History::open(root),
-            configuration: tokio::sync::Mutex::new(()),
+            configuration: Arc::new(tokio::sync::Mutex::new(())),
             permits: Arc::new(Semaphore::new(2)),
             ingress: Arc::new(Semaphore::new(4)),
         })
     }
-    fn planning_instruction(&self, owner: &str) -> std::result::Result<String, String> {
+    async fn planning_instruction(&self, owner: &str) -> std::result::Result<String, String> {
+        let owner = owner.to_owned();
         match &self.store {
-            Some(store) => store.load_user_preferences(owner),
+            Some(store) => {
+                store
+                    .access(move |store| store.load_user_preferences(&owner))
+                    .await
+            }
             None => Ok(chat::DEFAULT_PLANNING_INSTRUCTION.into()),
         }
     }
-    fn save_user_preferences(&self, owner: &str, planning_instruction: &str) -> chat::Response {
-        let result = self
-            .store
-            .as_ref()
-            .ok_or_else(|| "Personal AI settings are unavailable.".to_owned())
-            .and_then(|store| store.save_user_preferences(owner, planning_instruction));
+    async fn save_user_preferences(
+        &self,
+        owner: &str,
+        planning_instruction: String,
+    ) -> chat::Response {
+        let Some(store) = &self.store else {
+            return chat::Response::Failed {
+                message: "Personal AI settings are unavailable.".into(),
+            };
+        };
+        let owner = owner.to_owned();
+        let result = store
+            .access(move |store| store.save_user_preferences(&owner, &planning_instruction))
+            .await;
         match result {
             Ok(planning_instruction) => chat::Response::UserPreferences {
                 planning_instruction,
@@ -78,32 +91,37 @@ impl Chat {
         connections: Vec<chat::ConnectionInput>,
         default_connection: Option<String>,
         enabled: bool,
+        authorized: impl FnOnce() -> bool + Send + 'static,
     ) -> chat::Response {
-        let Ok(_configuration) = self.configuration.try_lock() else {
+        let Ok(configuration) = self.configuration.clone().try_lock_owned() else {
             return chat::Response::Failed {
                 message: "AI settings are being updated. Try again shortly.".into(),
             };
         };
-        let config =
-            match self
-                .host
-                .configuration()
-                .updated(connections, default_connection, enabled)
-            {
-                Ok(config) => config,
-                Err(message) => return chat::Response::Failed { message },
-            };
         let Some(store) = &self.store else {
             return chat::Response::Failed {
                 message: "AI settings are unavailable on this server.".into(),
             };
         };
-        if store.save(&config).is_err() {
-            return chat::Response::Failed {
-                message: "Could not save AI settings.".into(),
-            };
-        }
-        match self.host.replace_config(config) {
+        let host = self.host.clone();
+        let result = store
+            .access(move |store| {
+                let _configuration = configuration;
+                if !authorized() {
+                    return Err("Administrator access changed. Reconnect to the lab.".into());
+                }
+                let config =
+                    host.configuration()
+                        .updated(connections, default_connection, enabled)?;
+                store
+                    .save(&config)
+                    .map_err(|_| "Could not save AI settings.".to_owned())?;
+                // Persist and publish under the same owned native operation:
+                // cancelling the HTTP future cannot separate these commits.
+                host.replace_config(config)
+            })
+            .await;
+        match result {
             Ok(settings) => chat::Response::Settings(settings),
             Err(message) => chat::Response::Failed { message },
         }
@@ -271,7 +289,12 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
         },
         chat::Request::Settings => chat::Response::Settings(state.0.chat.host.settings()),
         chat::Request::UserPreferences => {
-            match state.0.chat.planning_instruction(member.author.id.as_str()) {
+            match state
+                .0
+                .chat
+                .planning_instruction(member.author.id.as_str())
+                .await
+            {
                 Ok(planning_instruction) => chat::Response::UserPreferences {
                     planning_instruction,
                 },
@@ -280,10 +303,13 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
         }
         chat::Request::SaveUserPreferences {
             planning_instruction,
-        } => state
-            .0
-            .chat
-            .save_user_preferences(member.author.id.as_str(), &planning_instruction),
+        } => {
+            state
+                .0
+                .chat
+                .save_user_preferences(member.author.id.as_str(), planning_instruction)
+                .await
+        }
         chat::Request::Configure {
             connections,
             default_connection,
@@ -292,10 +318,23 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
             if member.role != collagene_lab_library::collaboration::Role::Maintainer {
                 return rejection(StatusCode::FORBIDDEN);
             }
+            let authorization = state.clone();
+            let actor = member.author.id.clone();
+            let admission = credential.clone();
             state
                 .0
                 .chat
-                .configure(connections, default_connection, enabled)
+                .configure(connections, default_connection, enabled, move || {
+                    authorization
+                        .0
+                        .members
+                        .authenticate(admission.as_ref())
+                        .is_some_and(|current| {
+                            current.author.id == actor
+                                && current.role
+                                    == collagene_lab_library::collaboration::Role::Maintainer
+                        })
+                })
                 .await
         }
         chat::Request::Models { refresh } => {
@@ -339,6 +378,7 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
             let Ok(permit) = state.0.chat.permits.clone().try_acquire_owned() else {
                 return rejection(StatusCode::TOO_MANY_REQUESTS);
             };
+            let permit = Arc::new(permit);
             let endpoint = host
                 .configuration()
                 .connections
@@ -349,7 +389,19 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
             let document_digest = serde_json::to_writer(&mut source_hash, &molecule)
                 .ok()
                 .map(|_| source_hash.finalize().to_hex().to_string());
-            let planning_instruction = state.0.chat.planning_instruction(member.author.id.as_str());
+            let planning_instruction = match &state.0.chat.store {
+                Some(store) => {
+                    let owner = member.author.id.as_str().to_owned();
+                    let lease = permit.clone();
+                    store
+                        .access(move |store| {
+                            let _lease = lease;
+                            store.load_user_preferences(&owner)
+                        })
+                        .await
+                }
+                None => Ok(chat::DEFAULT_PLANNING_INSTRUCTION.into()),
+            };
             let source_roster = std::iter::once((chat::CURRENT_SOURCE_ALIAS, &molecule))
                 .chain(sources.iter().map(|source| (source.alias.as_str(), &source.molecule)))
                 .map(|(alias, source)|serde_json::json!({"alias":alias,"name":source.name,"revision":source.revision()}))

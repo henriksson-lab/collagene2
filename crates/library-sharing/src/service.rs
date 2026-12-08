@@ -12,7 +12,7 @@ pub const MAX_FRAME_BYTES: usize = 128 * 1024 * 1024;
 const MAX_ARCHIVE_BYTES: usize = 64 * 1024 * 1024;
 const MAX_SCHEMA_BYTES: usize = 8 << 20;
 const HEADER: usize = 42;
-const VERSION: u16 = 5;
+const VERSION: u16 = 6;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Request {
     WorkflowSchema {

@@ -1248,7 +1248,7 @@ pub fn DigestPanel(
             <crate::restriction::reaction_conditions::ReactionConditionsPanel
                 catalog selection=condition_selection source=condition_source epoch
                 origin=condition_origin draft=Signal::from(condition_draft)
-                on_change=Callback::new(move |value| condition_draft.set(value))
+                on_change=Callback::new(move |value| { condition_draft.set(value); Ok(()) })
                 conditions error=conditions_error
             />
             <div class="digest-actions"><button class="button primary" disabled=move||busy.get()||names.with(Vec::is_empty)||source.get().alphabet!=Alphabet::Dna on:click=run>"Run virtual digest"</button><button class="button secondary" disabled=move||busy.get()||bound.with(|data|data.as_ref().is_none_or(|data|!data.inspection.inspection.products_determined)) on:click=move|_|add_current_to_gel.run(())>"View predicted gel"</button><button class="button secondary" disabled=move||!busy.get() on:click=move|_|{stop.run(());status.set("Digest cancelled.".into());}>"Cancel digest"</button></div>

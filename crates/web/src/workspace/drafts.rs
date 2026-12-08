@@ -1,5 +1,5 @@
 //! Typed editor drafts publish their state and retained asset as one admitted change.
-use super::admission::Mutation;
+use super::admission::AdmittedFrame;
 use crate::{
     assembly::draft::model::Draft as AssemblyDraft, primers::primer_pair_model::PairDraft,
 };
@@ -9,6 +9,9 @@ pub(crate) trait Model: Clone + Default + PartialEq + Send + Sync + 'static {
     const KIND: &'static str;
     fn encode(&self) -> Result<Vec<u8>, String>;
     fn validate_sources(&self, frame: &Workspace) -> Result<(), String>;
+    fn same_sources(&self, _other: &Self) -> bool {
+        false
+    }
 }
 impl Model for AssemblyDraft {
     const KIND: &'static str = crate::assembly::draft::model::ATTACHMENT_KIND;
@@ -27,6 +30,9 @@ impl Model for AssemblyDraft {
     }
 }
 impl Model for PairDraft {
+    fn same_sources(&self, other: &Self) -> bool {
+        self.forward.anchor == other.forward.anchor && self.reverse.anchor == other.reverse.anchor
+    }
     const KIND: &'static str = crate::primers::primer_pair_storage::ATTACHMENT_KIND;
     fn encode(&self) -> Result<Vec<u8>, String> {
         crate::primers::primer_pair_storage::encode(self)
@@ -60,25 +66,22 @@ fn retained_source<'a>(
         .get(&binding.revision)
         .ok_or_else(|| "Draft source revision is unavailable.".into())
 }
-/// Build the complete accepted frame without modifying either live draft or assets.
-pub(crate) fn stage<T: Model>(frame: Workspace, value: &T) -> Result<Workspace, String> {
-    if frame.attachments.values().any(|asset| {
-        (asset.kind.starts_with("assembly-draft-v") && asset.kind != AssemblyDraft::KIND)
-            || (asset.kind.starts_with("primer-pair-draft-v") && asset.kind != PairDraft::KIND)
-    }) {
-        return Err("Unsupported internal draft format.".into());
-    }
+pub(crate) fn asset<T: Model>(value: &T) -> Result<Option<WorkspaceAttachment>, String> {
     let encoded = value.encode()?;
-    value.validate_sources(&frame)?;
-    let asset = (value != &T::default()).then(|| WorkspaceAttachment {
+    Ok((value != &T::default()).then(|| WorkspaceAttachment {
         kind: T::KIND.into(),
         name: "Editable draft".into(),
         media_type: "application/json".into(),
         bytes: encoded,
-    });
-    let mut mutation = Mutation::new(frame);
-    mutation.replace_asset(T::KIND, asset);
-    mutation.finish()
+    }))
+}
+/// Native tests enter the same owner from a newly admitted complete frame.
+#[cfg(test)]
+pub(crate) fn stage<T: Model>(frame: Workspace, value: &T) -> Result<Workspace, String> {
+    let mut admitted = AdmittedFrame::new(frame)?;
+    value.validate_sources(admitted.frame())?;
+    admitted.replace_draft(T::KIND, asset(value)?)?;
+    Ok(admitted.into_frame())
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -93,6 +96,7 @@ struct Context {
 pub(crate) struct State<T: Model> {
     value: RwSignal<T>,
     context: StoredValue<Option<Context>>,
+    checked_sources: StoredValue<Option<u64>>,
 }
 #[cfg(target_arch = "wasm32")]
 impl<T: Model> Clone for State<T> {
@@ -108,6 +112,7 @@ impl<T: Model> State<T> {
         Self {
             value: RwSignal::new(T::default()),
             context: StoredValue::new(None),
+            checked_sources: StoredValue::new(None),
         }
     }
     pub(crate) fn configure(
@@ -140,26 +145,43 @@ impl<T: Model> State<T> {
         if context.session.workspace_restoring.get_untracked() {
             return Err("Wait for workspace restoration.".into());
         }
-        let frame = context.session.current_snapshot()?;
-        let accepted = stage(frame, &value)?;
-        batch(|| {
-            self.value.set(value);
-            context.session.attachments.set(accepted.attachments);
+        let checked = self.value.with_untracked(|previous| {
+            value
+                .same_sources(previous)
+                .then(|| self.checked_sources.get_value())
+                .flatten()
         });
+        let generation = context
+            .session
+            .replace_draft(value, checked, |value| self.value.set(value))?;
+        self.checked_sources.set_value(Some(generation));
         Ok(())
     }
-    /// Form edits report failure without exposing unadmitted intermediate state.
-    pub(crate) fn edit(self, change: impl FnOnce(&mut T)) {
+    /// A caller must handle rejection before advancing any follow-up action.
+    pub(crate) fn edit(self, change: impl FnOnce(&mut T)) -> Result<(), String> {
         let mut next = self.get_untracked();
         change(&mut next);
-        if let Err(error) = self.replace(next) {
+        let result = self.replace(next);
+        if let Err(error) = &result {
             if let Some(context) = self.context.get_value() {
-                context.message.set(error);
+                context.message.set(error.clone());
             }
         }
+        result
+    }
+    pub(crate) fn input(
+        self,
+        event: &web_sys::Event,
+        accepted: impl ToString,
+        change: impl FnOnce(&mut T),
+    ) {
+        crate::workspace::form::control_result(self.edit(change), || {
+            crate::workspace::form::restore_control(event, accepted)
+        });
     }
     /// Called only by restoration of an already admitted complete frame.
     pub(crate) fn restore(self, value: T) {
+        self.checked_sources.set_value(None);
         self.value.set(value);
     }
 }
@@ -346,5 +368,22 @@ mod tests {
         assert!(live == AssemblyDraft::default());
         assert_eq!(current.attachments.len(), 4);
         assert_eq!(current.receipt_expanded_bytes().unwrap(), before);
+    }
+    #[test]
+    fn incomplete_names_are_retained_without_relaxing_source_or_text_bounds() {
+        let frame = frame(40);
+        let mut value = assembly(&frame);
+        value.name.clear();
+        value.slots[0].label.clear();
+        let accepted = stage(frame.clone(), &value).unwrap();
+        let saved = accepted
+            .attachments
+            .values()
+            .find(|asset| asset.kind == AssemblyDraft::KIND)
+            .unwrap();
+        let restored = crate::assembly::draft::model::decode(&saved.bytes).unwrap();
+        assert!(restored.name.is_empty() && restored.slots[0].label.is_empty());
+        value.name.push('\n');
+        assert!(stage(frame, &value).is_err());
     }
 }

@@ -146,6 +146,7 @@ fn pcr() -> (DesignPlan, Molecule) {
             molecule,
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("template".into()),
             forward: Primer::new("=F", "AACCGGTT", "CG").unwrap(),
             reverse: Primer::new("R", "TTCCAAGG", "").unwrap(),

@@ -3,7 +3,7 @@
 use super::{Workflow, preparation::OrderedPrimer};
 use crate::{
     cloning::pcr::primers::{self, BindingOptions, ComplementarityReport, ThermoConditions},
-    planning::plan::Source,
+    planning::plan::{PcrBinding, Source},
     protocol::schema::PrimerEvidence,
 };
 use serde::{Deserialize, Serialize};
@@ -13,6 +13,8 @@ use serde::{Deserialize, Serialize};
 pub struct Request {
     pub workflow: Workflow,
     pub source: Source,
+    #[serde(deserialize_with = "crate::encoding::required_option")]
+    pub binding: Option<PcrBinding>,
     pub forward: OrderedPrimer,
     pub reverse: OrderedPrimer,
     pub conditions: ThermoConditions,
@@ -67,6 +69,18 @@ impl Report {
 struct Analysis<'a> {
     workflow: &'a Workflow,
     source: &'a Source,
+    binding: &'a Option<PcrBinding>,
+    forward: &'a OrderedPrimer,
+    reverse: &'a OrderedPrimer,
+    conditions: &'a ThermoConditions,
+    binding_options: &'a BindingOptions,
+}
+const MAX_ANALYSIS_JSON_BYTES: usize = 16 << 20;
+/// The exact non-workflow JSON fields, borrowed from the current request.
+#[derive(Serialize)]
+struct Arguments<'a> {
+    source: &'a Source,
+    binding: &'a Option<PcrBinding>,
     forward: &'a OrderedPrimer,
     reverse: &'a OrderedPrimer,
     conditions: &'a ThermoConditions,
@@ -77,6 +91,7 @@ impl Request {
         Analysis {
             workflow: &self.workflow,
             source: &self.source,
+            binding: &self.binding,
             forward: &self.forward,
             reverse: &self.reverse,
             conditions: &self.conditions,
@@ -88,41 +103,130 @@ impl Request {
     }
     #[cfg(not(target_arch = "wasm32"))]
     pub fn execute(&self) -> Result<Report, String> {
-        self.revision()?;
+        let frame = Frame::new(&self.workflow)?;
+        let admitted = frame.admit(self.analysis())?;
         let end = match self.source {
             Source::Input(_) => 0,
             Source::Step(index) => index + 1,
         };
         let prefix = super::native_sources::PrefixReplay::new(&self.workflow, end)?;
-        let report = self.analysis().analyze(prefix.reference(&self.source)?)?;
-        report.validate_for(self)?;
-        Ok(report)
+        admitted.analyze(prefix.reference(&self.source)?)
     }
 }
-/// Borrow actual products from one fresh native export evaluation. No saved
-/// report, decoded template or historical verification can reach this caller.
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn analyze_template(
-    workflow: &Workflow,
-    source: &Source,
-    forward: &OrderedPrimer,
-    reverse: &OrderedPrimer,
-    template: &collagene_model::Molecule,
-    binding_options: &BindingOptions,
-) -> Result<Report, String> {
-    Analysis {
-        workflow,
-        source,
-        forward,
-        reverse,
-        conditions: &workflow.lab_settings.primer_conditions,
-        binding_options,
+/// One immutable, admitted workflow for native primer analyses in a request or
+/// protocol render. It is not serialized and cannot be restored by a report.
+pub(crate) struct Frame<'a> {
+    workflow: &'a Workflow,
+    fingerprint: String,
+    workflow_json_bytes: usize,
+}
+#[cfg(test)]
+thread_local! { static WORKFLOW_ADMISSIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
+#[cfg(test)]
+pub(crate) fn take_workflow_admissions() -> usize {
+    WORKFLOW_ADMISSIONS.with(|count| count.replace(0))
+}
+impl<'a> Frame<'a> {
+    pub(crate) fn new(workflow: &'a Workflow) -> Result<Self, String> {
+        #[cfg(test)]
+        WORKFLOW_ADMISSIONS.with(|count| count.set(count.get() + 1));
+        let fingerprint = workflow.fingerprint()?;
+        let workflow_json_bytes =
+            crate::encoding::bounded_json::size(workflow, MAX_ANALYSIS_JSON_BYTES)
+                .map_err(|error| error.to_string())?;
+        Ok(Self {
+            workflow,
+            fingerprint,
+            workflow_json_bytes,
+        })
     }
-    .analyze(template)
+    pub(crate) fn workflow(&self) -> &'a Workflow {
+        self.workflow
+    }
+    fn admit<'b>(&self, analysis: Analysis<'b>) -> Result<AdmittedAnalysis<'b>, String> {
+        if !std::ptr::eq(self.workflow, analysis.workflow) {
+            return Err("Primer analysis belongs to another workflow frame.".into());
+        }
+        analysis.validate_arguments()?;
+        let arguments = analysis.arguments();
+        let argument_bytes =
+            crate::encoding::bounded_json::size(&arguments, MAX_ANALYSIS_JSON_BYTES)
+                .map_err(|error| error.to_string())?;
+        // Arguments already owns the outer braces; inserting the workflow
+        // field adds only its quoted name, colon and separating comma.
+        self.workflow_json_bytes
+            .checked_add(argument_bytes)
+            .and_then(|bytes| bytes.checked_add(b"\"workflow\":,".len()))
+            .filter(|bytes| *bytes <= MAX_ANALYSIS_JSON_BYTES)
+            .ok_or("Primer analysis exceeds its 16 MiB request limit.")?;
+        let fingerprint = crate::encoding::bounded_json::hash(&(
+            "workflow-primer-analysis-3",
+            &self.fingerprint,
+            analysis.source,
+            analysis.binding,
+            analysis.forward,
+            analysis.reverse,
+            analysis.conditions,
+            analysis.binding_options,
+        ))
+        .map_err(|error| error.to_string())?;
+        Ok(AdmittedAnalysis {
+            analysis,
+            fingerprint,
+        })
+    }
+    /// Borrow the exact template produced by the enclosing fresh evaluation.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn analyze_template(
+        &self,
+        source: &Source,
+        binding: &Option<PcrBinding>,
+        forward: &OrderedPrimer,
+        reverse: &OrderedPrimer,
+        template: &collagene_model::Molecule,
+        binding_options: &BindingOptions,
+    ) -> Result<Report, String> {
+        self.admit(Analysis {
+            workflow: self.workflow,
+            source,
+            binding,
+            forward,
+            reverse,
+            conditions: &self.workflow.lab_settings.primer_conditions,
+            binding_options,
+        })?
+        .analyze(template)
+    }
+}
+struct AdmittedAnalysis<'a> {
+    analysis: Analysis<'a>,
+    fingerprint: String,
 }
 impl Analysis<'_> {
+    fn arguments(&self) -> Arguments<'_> {
+        Arguments {
+            source: self.source,
+            binding: self.binding,
+            forward: self.forward,
+            reverse: self.reverse,
+            conditions: self.conditions,
+            binding_options: self.binding_options,
+        }
+    }
     pub fn revision(&self) -> Result<String, String> {
-        self.workflow.validate_structure()?;
+        Ok(Frame::new(self.workflow)?
+            .admit(Analysis {
+                workflow: self.workflow,
+                source: self.source,
+                binding: self.binding,
+                forward: self.forward,
+                reverse: self.reverse,
+                conditions: self.conditions,
+                binding_options: self.binding_options,
+            })?
+            .fingerprint)
+    }
+    fn validate_arguments(&self) -> Result<(), String> {
         self.conditions.validate().map_err(|e| e.to_string())?;
         for primer in [&self.forward, &self.reverse] {
             primer.validate()?;
@@ -156,43 +260,45 @@ impl Analysis<'_> {
         {
             return Err("Invalid primer binding limits.".into());
         }
-        crate::encoding::bounded_json::preflight(self, 16 << 20)
-            .and_then(|()| {
-                crate::encoding::bounded_json::hash(&("workflow-primer-analysis-2", self))
-            })
-            .map_err(|e| e.to_string())
+        if let Some(binding) = self.binding {
+            self.workflow.validate_pcr_binding(self.source, binding)?;
+            if self.binding_options.max_mismatches != 0 {
+                return Err("An exact component binding cannot declare mismatch alignment.".into());
+            }
+        }
+        Ok(())
     }
     #[cfg(not(target_arch = "wasm32"))]
     fn bound_primers(
         &self,
         template: &collagene_model::Molecule,
     ) -> Result<[(crate::sequence::analysis::Primer, bool); 2], String> {
-        let component = match self.source {
-            Source::Input(id)
-                if self.binding_options.max_mismatches == 0
-                    && self
-                        .workflow
-                        .builder
-                        .as_ref()
-                        .filter(|builder| builder.enabled)
-                        .and_then(|builder| builder.method.as_ref())
-                        .and_then(|method| method.preparations())
-                        .is_some() =>
-            {
-                self.workflow
-                    .components
+        if let Some(binding) = self.binding {
+            binding
+                .validate_source(template)
+                .map_err(|error| error.to_string())?;
+            if let Some(component) = &binding.component {
+                let expected = self
+                    .workflow
+                    .plan
+                    .inputs
                     .iter()
-                    .find(|component| &component.id == id)
+                    .find(|input| &input.id == component)
+                    .ok_or("PCR component template is unavailable.")?;
+                // Assert this explicit occurrence's coordinate frame, without
+                // identifying physical material by DNA equality. Native source
+                // declarations may legitimately change names/chemistry metadata.
+                if expected.molecule.sequence != template.sequence
+                    || expected.molecule.topology != template.topology
+                {
+                    return Err(
+                        "PCR component coordinates refer to another template sequence.".into(),
+                    );
+                }
             }
-            _ => None,
-        };
-        if let Some(component) = component {
             Ok([
-                (
-                    self.forward.bind_at(template, component.start, false)?,
-                    false,
-                ),
-                (self.reverse.bind_at(template, component.end, true)?, false),
+                (self.forward.bind_at(template, binding.start, false)?, false),
+                (self.reverse.bind_at(template, binding.end, true)?, false),
             ])
         } else {
             Ok([
@@ -201,13 +307,16 @@ impl Analysis<'_> {
             ])
         }
     }
+}
+impl AdmittedAnalysis<'_> {
     #[cfg(not(target_arch = "wasm32"))]
     fn analyze(&self, template: &collagene_model::Molecule) -> Result<Report, String> {
-        let request_fingerprint = self.revision()?;
-        let inferred = self.bound_primers(template)?;
+        let request_fingerprint = self.fingerprint.clone();
+        let args = &self.analysis;
+        let inferred = args.bound_primers(template)?;
         let mut evidence = Vec::with_capacity(2);
         for (primer, mismatched) in &inferred {
-            let mut analysis = primers::analyze_primer(primer, &self.conditions)
+            let mut analysis = primers::analyze_primer(primer, args.conditions)
                 .map_err(|error| error.to_string())?;
             if *mismatched {
                 analysis.tm = None;
@@ -216,14 +325,14 @@ impl Analysis<'_> {
             }
             evidence.push(PrimerEvidence {
                 analysis,
-                bindings: primers::find_binding_sites(template, primer, &self.binding_options)
+                bindings: primers::find_binding_sites(template, primer, args.binding_options)
                     .map_err(|error| error.to_string())?,
             });
         }
         let report = Report {
             request_fingerprint,
             source_revision: template.revision(),
-            conditions: self.conditions.clone(),
+            conditions: args.conditions.clone(),
             primers: evidence,
             heterodimer: primers::heterodimer(&inferred[0].0, &inferred[1].0)
                 .map_err(|e| e.to_string())?,
@@ -467,6 +576,7 @@ mod tests {
             circular: false,
         }];
         Request {
+            binding: None,
             workflow,
             source: Source::Step(0),
             forward: OrderedPrimer::new("Junction", "CCCCGGGGTTTTACGT").unwrap(),
@@ -474,6 +584,304 @@ mod tests {
             conditions: Default::default(),
             binding_options: Default::default(),
         }
+    }
+    fn repeated_source_workflow() -> Workflow {
+        fn dna(name: &str, seed: u64) -> Molecule {
+            let mut state = seed;
+            let bases = (0..1200)
+                .map(|_| {
+                    state ^= state << 13;
+                    state ^= state >> 7;
+                    state ^= state << 17;
+                    b"ACGT"[(state & 3) as usize] as char
+                })
+                .collect::<String>();
+            Molecule::dna(name, &bases, Topology::Circular).unwrap()
+        }
+        let a = dna("Vector A", 731);
+        let b = dna("Vector B", 879);
+        let mut workflow = Workflow::new("Repeated vector regions".into());
+        for (molecule, interval, document) in [
+            (&a, (100, 320), "A"),
+            (&b, (80, 300), "B"),
+            (&a, (650, 930), "A"),
+        ] {
+            workflow
+                .capture(
+                    molecule,
+                    document.into(),
+                    format!("{document}-event"),
+                    Some(interval),
+                    false,
+                )
+                .unwrap();
+            let id = workflow.components.last().unwrap().id.clone();
+            workflow.place_component(&id).unwrap();
+        }
+        workflow.components[2].parent_input = Some("component-1".into());
+        let builder = workflow.builder.as_mut().unwrap();
+        builder.circular = false;
+        let mut settings = super::super::overlap::Settings::new(
+            crate::cloning::overlap::profiles::OverlapMethod::Gibson,
+            20,
+        );
+        settings.backbone = Some("component-1".into());
+        builder.method = Some(super::super::BuilderMethod::Overlap(settings));
+        workflow.refresh_builder().unwrap();
+        workflow
+    }
+    #[test]
+    fn repeated_vector_pcr_uses_its_own_occurrence_for_tm_and_protocols() {
+        use crate::output::{bench_protocol::BenchProtocol, workflow_protocol};
+        use crate::verification::{engine, output::CheckedProtocol};
+        let workflow = repeated_source_workflow();
+        let (index, template, binding, forward, reverse) = workflow
+            .plan
+            .steps
+            .iter()
+            .enumerate()
+            .find_map(|(index, operation)| {
+                let Operation::Pcr {
+                    template,
+                    binding: Some(binding),
+                    forward,
+                    reverse,
+                    ..
+                } = operation
+                else {
+                    return None;
+                };
+                (binding.component.as_deref() == Some("component-3"))
+                    .then_some((index, template, binding, forward, reverse))
+            })
+            .unwrap();
+        assert_eq!(template, &Source::Input("component-1".into()));
+        assert_eq!((binding.start, binding.end), (650, 930));
+        let request = Request {
+            workflow: workflow.clone(),
+            source: template.clone(),
+            binding: Some(binding.clone()),
+            forward: OrderedPrimer::from_primer(forward).unwrap(),
+            reverse: OrderedPrimer::from_primer(reverse).unwrap(),
+            conditions: workflow.lab_settings.primer_conditions.clone(),
+            binding_options: Default::default(),
+        };
+        take_workflow_admissions();
+        let report = request.execute().unwrap();
+        assert_eq!(
+            take_workflow_admissions(),
+            1,
+            "The native request admits/hashes the immutable workflow once."
+        );
+        let source = &workflow.plan.inputs[0].molecule;
+        for (evidence, primer) in report.primers.iter().zip([
+            request
+                .forward
+                .bind_at(source, binding.start, false)
+                .unwrap(),
+            request.reverse.bind_at(source, binding.end, true).unwrap(),
+        ]) {
+            let expected = primers::analyze_primer(&primer, &request.conditions).unwrap();
+            assert_eq!(evidence.analysis.annealing, expected.annealing);
+            assert_eq!(
+                evidence.analysis.tm.as_ref().unwrap().tm_c,
+                expected.tm.as_ref().unwrap().tm_c
+            );
+        }
+        take_workflow_admissions();
+        report.validate_for(&request).unwrap();
+        assert_eq!(
+            take_workflow_admissions(),
+            1,
+            "An externally received report retains independent request validation."
+        );
+        let mut stale = request.clone();
+        stale.binding.as_mut().unwrap().start += 1;
+        assert!(report.validate_for(&stale).is_err());
+        assert!(stale.execute().is_err());
+        let (plan, target) = workflow.request().unwrap();
+        let target = target.unwrap();
+        let checked = CheckedProtocol::new(&plan, &target);
+        assert!(
+            checked.report().product(index).is_some(),
+            "{:?}",
+            checked.report().findings
+        );
+        take_workflow_admissions();
+        let protocol = BenchProtocol::new(&checked, &workflow).unwrap();
+        assert_eq!(
+            take_workflow_admissions(),
+            1,
+            "All PCR stages share one workflow analysis frame."
+        );
+        let pcr = protocol
+            .lab
+            .stages
+            .iter()
+            .find(|stage| stage.step_index == index)
+            .unwrap();
+        assert!(pcr.title.contains("651–930"), "{}", pcr.title);
+        assert!(pcr.unsupported.is_none(), "{:?}", pcr.unsupported);
+        assert!(!pcr.program.is_empty());
+        let revision = workflow.fingerprint().unwrap();
+        for format in [
+            workflow_protocol::Format::Html,
+            workflow_protocol::Format::Pdf,
+        ] {
+            let artifact = workflow_protocol::export(&workflow, format, &revision).unwrap();
+            if format == workflow_protocol::Format::Html {
+                let html = String::from_utf8(artifact.bytes).unwrap();
+                assert!(html.contains("651–930"));
+                assert!(html.contains("PCR of Vector A"));
+            } else {
+                assert!(artifact.bytes.starts_with(b"%PDF-"));
+            }
+        }
+        let mut changed_plan = plan.clone();
+        if let Operation::Pcr {
+            binding: Some(binding),
+            ..
+        } = &mut changed_plan.steps[index]
+        {
+            binding.start += 1;
+        }
+        let refused = engine::verify(&changed_plan, &target);
+        assert!(
+            refused.product(index).is_none(),
+            "A coordinate declaration cannot bypass native primer/copy-boundary verification."
+        );
+        let mut refreshed = workflow.clone();
+        refreshed.components[2].start += 1;
+        refreshed.refresh_builder().unwrap();
+        assert!(
+            refreshed
+                .plan
+                .steps
+                .iter()
+                .filter_map(Operation::pcr_binding)
+                .any(
+                    |binding| binding.component.as_deref() == Some("component-3")
+                        && binding.start == 651
+                )
+        );
+        let mut obsolete = request;
+        obsolete.workflow = refreshed;
+        assert!(report.validate_for(&obsolete).is_err());
+    }
+    #[test]
+    fn declared_bottom_template_keeps_its_component_coordinate_frame_in_protocols() {
+        let source = repeated_source_workflow().plan.inputs[0].molecule.clone();
+        let mut workflow = Workflow::new("Reverse component".into());
+        workflow
+            .capture(
+                &source,
+                "reverse".into(),
+                "reverse-event".into(),
+                Some((100, 320)),
+                true,
+            )
+            .unwrap();
+        workflow.place_component("component-1").unwrap();
+        let builder = workflow.builder.as_mut().unwrap();
+        builder.circular = false;
+        builder.method = Some(super::super::BuilderMethod::Overlap(
+            super::super::overlap::Settings::new(
+                crate::cloning::overlap::profiles::OverlapMethod::HiFi,
+                20,
+            ),
+        ));
+        workflow.refresh_builder().unwrap();
+        assert!(workflow.plan.steps.iter().any(|operation| matches!(
+            operation,
+            Operation::Pcr {
+                template: Source::Step(_),
+                template_strand: crate::chemistry::Strand::Bottom,
+                binding: Some(_),
+                ..
+            }
+        )));
+        let revision = workflow.fingerprint().unwrap();
+        let artifact = crate::output::workflow_protocol::export(
+            &workflow,
+            crate::output::workflow_protocol::Format::Html,
+            &revision,
+        )
+        .unwrap();
+        let html = String::from_utf8(artifact.bytes).unwrap();
+        assert!(html.contains("101–320"));
+        assert!(!html.contains("another template sequence"));
+        let (plan, target) = workflow.request().unwrap();
+        let target = target.unwrap();
+        let checked = crate::verification::output::CheckedProtocol::new(&plan, &target);
+        let protocol =
+            crate::output::bench_protocol::BenchProtocol::new(&checked, &workflow).unwrap();
+        let stage = protocol
+            .lab
+            .stages
+            .iter()
+            .find(|stage| stage.title.starts_with("PCR of"))
+            .unwrap();
+        assert!(stage.unsupported.is_none(), "{:?}", stage.unsupported);
+        assert!(!stage.program.is_empty());
+    }
+    #[test]
+    fn declared_interval_does_not_disambiguate_multiple_native_pcr_products() {
+        let source = Molecule::dna(
+            "Repeated template",
+            &"AAAACCCCGGGGTTTT".repeat(3),
+            Topology::Linear,
+        )
+        .unwrap();
+        let mut workflow = Workflow::new("Ambiguous PCR".into());
+        workflow
+            .capture(&source, "repeat".into(), "repeat-event".into(), None, false)
+            .unwrap();
+        workflow.builder.as_mut().unwrap().enabled = false;
+        workflow.plan.target_revision = source.revision();
+        workflow.plan.steps = vec![Operation::Pcr {
+            template: Source::Input("component-1".into()),
+            binding: Some(PcrBinding {
+                component: None,
+                start: 0,
+                end: 16,
+            }),
+            forward: crate::sequence::analysis::Primer::new("F", "AAAACCCC", "").unwrap(),
+            reverse: crate::sequence::analysis::Primer::new("R", "AAAACCCC", "").unwrap(),
+            template_strand: crate::chemistry::Strand::Top,
+            parental_template_treatment: None,
+        }];
+        let report = crate::verification::engine::verify(&workflow.plan, &source);
+        assert!(report.product(0).is_none());
+        assert!(
+            report.findings.iter().any(|finding| finding.rule
+                == crate::verification::checks::RuleId::PcrSelection
+                && finding.message.contains("require disambiguation")),
+            "{:?}",
+            report.findings
+        );
+    }
+    #[test]
+    fn shared_workflow_admission_keeps_the_complete_analysis_json_limit() {
+        let request = composite();
+        let mut frame = Frame::new(&request.workflow).unwrap();
+        let analysis = request.analysis();
+        let arguments =
+            crate::encoding::bounded_json::size(&analysis.arguments(), MAX_ANALYSIS_JSON_BYTES)
+                .unwrap();
+        let whole = serde_json::to_vec(&analysis).unwrap().len();
+        assert_eq!(
+            frame.workflow_json_bytes + arguments + b"\"workflow\":,".len(),
+            whole
+        );
+        // Exercise the enclosing edge without allocating another 16 MiB copy:
+        // exactly enough frame space for these actual serialized arguments.
+        frame.workflow_json_bytes = MAX_ANALYSIS_JSON_BYTES - arguments - b"\"workflow\":,".len();
+        assert!(frame.admit(request.analysis()).is_ok());
+        let mut forward = request.forward.clone();
+        forward.name.push('X');
+        let mut grown = request.analysis();
+        grown.forward = &forward;
+        assert!(frame.admit(grown).is_err());
     }
     #[test]
     fn both_primers_use_the_actual_composite_template_once_not_a_guessed_input() {
@@ -522,15 +930,17 @@ mod tests {
         );
         let checked =
             super::super::native_sources::PrefixReplay::new(&request.workflow, 1).unwrap();
-        let borrowed = analyze_template(
-            &request.workflow,
-            &request.source,
-            &request.forward,
-            &request.reverse,
-            checked.reference(&request.source).unwrap(),
-            &request.binding_options,
-        )
-        .unwrap();
+        let borrowed = Frame::new(&request.workflow)
+            .unwrap()
+            .analyze_template(
+                &request.source,
+                &request.binding,
+                &request.forward,
+                &request.reverse,
+                checked.reference(&request.source).unwrap(),
+                &request.binding_options,
+            )
+            .unwrap();
         let standalone = request.execute().unwrap();
         assert_eq!(
             serde_json::to_value(&borrowed).unwrap(),

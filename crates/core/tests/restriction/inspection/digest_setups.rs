@@ -864,6 +864,7 @@ fn saved_material_recipe(derived: bool) -> (Workspace, digest_setups::Recipe) {
                 molecule: source.clone(),
             }],
             steps: vec![Operation::Pcr {
+                binding: None,
                 template: Source::Input("template".into()),
                 forward,
                 reverse,

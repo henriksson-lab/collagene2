@@ -26,6 +26,7 @@ fn event(workspace: &Workspace, index: usize) -> EventBinding {
 }
 fn pcr(template: Source) -> Operation {
     Operation::Pcr {
+        binding: None,
         template,
         template_strand: Strand::Top,
         forward: Primer::new("F", "ACGACCCC", "").unwrap(),

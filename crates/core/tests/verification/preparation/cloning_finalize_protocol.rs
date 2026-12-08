@@ -26,6 +26,7 @@ fn request() -> Request {
             molecule: source.clone(),
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("source".into()),
             forward: Primer::new("forward", "ACGACCCC", "").unwrap(),
             reverse: Primer::new("reverse", "GTTACCCC", "").unwrap(),

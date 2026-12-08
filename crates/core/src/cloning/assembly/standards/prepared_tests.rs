@@ -34,6 +34,7 @@ fn fixture() -> (DesignPlan, Molecule) {
             molecule: source,
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("original-body".into()),
             forward: Primer::new("Actual forward", "AGTC", PREFIX).unwrap(),
             reverse: Primer::new("Actual reverse", "ATGC", reverse_tail.as_str()).unwrap(),

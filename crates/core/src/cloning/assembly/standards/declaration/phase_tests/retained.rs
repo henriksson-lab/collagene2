@@ -1084,6 +1084,7 @@ fn genuine_saved_event_wrapper_does_not_turn_full_length_pcr_synthesis_into_iden
             molecule: original.clone(),
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("raw".into()),
             forward: Primer::new("F", "AGTC", "").unwrap(),
             reverse: Primer::new("R", "ATGC", "").unwrap(),

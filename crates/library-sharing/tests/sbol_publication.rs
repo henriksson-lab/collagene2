@@ -70,6 +70,7 @@ fn binding(w: &Workspace, index: usize) -> EventBinding {
 }
 fn pcr(template: Source) -> Operation {
     Operation::Pcr {
+        binding: None,
         template,
         forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
         reverse: Primer::new("R", "TGACGATC", "").unwrap(),

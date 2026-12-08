@@ -61,6 +61,7 @@ pub fn fixture() -> (Workspace, q::Request) {
             molecule: source,
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("template".into()),
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TACGTAGC", "").unwrap(),

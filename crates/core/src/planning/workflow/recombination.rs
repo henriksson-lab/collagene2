@@ -975,6 +975,7 @@ impl Context {
         )
         .map_err(|error| error.to_string())?;
         preparation.push(Operation::Pcr {
+            binding: None,
             template,
             forward,
             reverse: reverse_primer,

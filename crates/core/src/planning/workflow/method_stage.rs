@@ -360,6 +360,15 @@ impl Request {
                         .ok_or("Stage dependency must precede its consumer.")?,
                 };
             }
+            // The interval remains exact after source remapping. Local draft
+            // component IDs do not belong to the enclosing manual workflow.
+            if let Operation::Pcr {
+                binding: Some(binding),
+                ..
+            } = &mut operation
+            {
+                binding.component = None;
+            }
             let assertion = match &operation {
                 Operation::DeclareSourceModifications {
                     template: Source::Step(index),
@@ -784,6 +793,54 @@ mod tests {
             assessment.status,
             crate::planning::workflow::AssessmentStatus::ProductCalculated
         );
+        let crate::planning::plan::Operation::Pcr {
+            template,
+            binding: Some(binding),
+            forward,
+            reverse,
+            ..
+        } = &workflow.plan.steps[1]
+        else {
+            panic!("An appended PCR retains its exact interval.");
+        };
+        assert!(
+            binding.component.is_none(),
+            "Local draft component IDs cannot be reinterpreted in the parent workflow."
+        );
+        let analysis = super::super::primer_analysis::Request {
+            workflow: workflow.clone(),
+            source: template.clone(),
+            binding: Some(binding.clone()),
+            forward: super::super::preparation::OrderedPrimer::from_primer(forward).unwrap(),
+            reverse: super::super::preparation::OrderedPrimer::from_primer(reverse).unwrap(),
+            conditions: workflow.lab_settings.primer_conditions.clone(),
+            binding_options: Default::default(),
+        }
+        .execute()
+        .unwrap();
+        assert!(
+            analysis
+                .primers
+                .iter()
+                .all(|primer| primer.analysis.tm.is_some())
+        );
+        let revision = workflow.fingerprint().unwrap();
+        for format in [
+            crate::output::workflow_protocol::Format::Html,
+            crate::output::workflow_protocol::Format::Pdf,
+        ] {
+            let artifact =
+                crate::output::workflow_protocol::export(&workflow, format, &revision).unwrap();
+            if format == crate::output::workflow_protocol::Format::Html {
+                let html = String::from_utf8(artifact.bytes).unwrap();
+                assert!(
+                    html.contains("PCR of PCR 1 (step 1)"),
+                    "The appended PCR names its actual prior producer."
+                );
+            } else {
+                assert!(artifact.bytes.starts_with(b"%PDF-"));
+            }
+        }
     }
     #[test]
     fn stage_reagents_are_shared_and_checked_against_existing_steps() {
@@ -996,6 +1053,7 @@ mod tests {
         let input = &parent.plan.inputs[0].molecule;
         let bases = input.sequence.as_str();
         parent.plan.steps = vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("component-1".into()),
             forward: Primer::new("F", &bases[..20], "").unwrap(),
             reverse: Primer::new(

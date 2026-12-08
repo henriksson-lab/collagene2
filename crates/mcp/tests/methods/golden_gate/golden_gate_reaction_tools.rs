@@ -264,6 +264,7 @@ async fn saved_circular_whole_source_requires_exact_retained_workspace_and_canno
         }],
         steps: vec![
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("stock".into()),
                 forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
                 reverse: Primer::new("R", "TGACGATC", "").unwrap(),

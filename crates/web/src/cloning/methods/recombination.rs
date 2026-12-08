@@ -477,7 +477,7 @@ pub fn RecombinationPanel(
         <div class="inspector-content recombination-panel">
             <h2>"BP/LR recombination"</h2>
             <ExecutionControls value=Memo::new(move |_|execution.get())
-                on_change=Callback::new(move |value|execution.set(value))
+                on_change=Callback::new(move |value|{execution.set(value);Ok(())})
                 locked=Memo::new(move |_|locked.get()||busy.get())/>
             <Show when=move ||execution.get().physical()>
                 <PhysicalParents sources=Memo::new(move |_| {

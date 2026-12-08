@@ -162,6 +162,7 @@ pub(crate) fn compile(
         reverse.name = round_name(input, round, index, true);
         let pcr = steps.len();
         steps.push(Operation::Pcr {
+            binding: None,
             parental_template_treatment: None,
             template: template.clone(),
             forward: forward.clone(),
@@ -264,6 +265,7 @@ pub(crate) fn validate_receipt(
         actual.reverse_location.validate(n)?;
         let pcr = steps.len();
         steps.push(Operation::Pcr {
+            binding: None,
             parental_template_treatment: None,
             template: template.clone(),
             forward: actual.forward.clone(),

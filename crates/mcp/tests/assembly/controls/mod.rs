@@ -100,6 +100,7 @@ async fn requested_control_sdk_retains_actual_intermediate_and_exports_only_sele
         json!({"id":row["id"],"revision":row["revision"]})
     };
     let pcr = |template, annealing: &str, tail: &str| Operation::Pcr {
+        binding: None,
         template,
         forward: Primer::new("forward", annealing, tail).unwrap(),
         reverse: Primer::new("reverse", "TCAGGTACGATC", "").unwrap(),

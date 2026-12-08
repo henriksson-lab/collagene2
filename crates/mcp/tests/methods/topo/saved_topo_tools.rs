@@ -90,6 +90,7 @@ fn saved() -> Commit {
             molecule: source.clone(),
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("original".into()),
             forward: Primer::new("F", "CACCA", "").unwrap(),
             reverse: Primer::new("R", "CGTCA", "").unwrap(),

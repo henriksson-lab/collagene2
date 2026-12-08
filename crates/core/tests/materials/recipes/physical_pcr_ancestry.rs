@@ -50,6 +50,7 @@ fn pcr(template: Source, mismatches: bool, mutate: bool) -> Operation {
     } else {
         assert!(!mutate);
         Operation::Pcr {
+            binding: None,
             template,
             forward,
             reverse,

@@ -81,9 +81,9 @@ pub(crate) fn SourceOrderControls(
                         <For each = move || draft.with(|draft|(0..draft.slots.len()).collect::<Vec<_>>()) key = |index| *index children = move |index| view! {
                             <tr class:active = move || draft.with(|draft| draft.active_slot == index)>
                                 <td><button class = "text-tool" aria - pressed = move || draft.with(|draft| draft.active_slot == index)
-                                    on:click = move |_| draft.edit(|draft| if index<draft.slots.len() {
+                                    on:click = move |_| { let _ = draft.edit(|draft| if index<draft.slots.len() {
                                         draft.active_slot = index;
-                                    })>
+                                    }); }>
                                     {move || draft.with(|draft| format!("{}. {}", index + 1, draft.slots.get(index).map(|slot| slot.label.as_str()).unwrap_or("Removed row")))}
                                 </button><small> {move || roles.with(|roles| roles.as_ref().and_then(|roles| roles.get(index)).map(|role| role.role.clone()).unwrap_or_default())}</small></td>
                                 <td> {move || draft.with(|draft| {

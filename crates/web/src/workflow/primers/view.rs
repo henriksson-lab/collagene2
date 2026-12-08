@@ -3,7 +3,7 @@ use super::super::view::Handle;
 use super::{generated_pairs, original_input, pairs};
 use collagene_core::{
     planning::{
-        plan::{Operation, Source},
+        plan::{Operation, PcrBinding, Source},
         workflow::{
             preparation::{OrderedPrimer, Preparation, PrimerPair},
             primer_analysis,
@@ -48,7 +48,13 @@ pub(in crate::workflow) fn ComponentPrimers(handle: Handle, id: String) -> impl 
             generated_pairs(&workflow)
                 .into_iter()
                 .filter(|(index, source, _)| {
-                    original_input(&workflow, source, *index).as_deref() == Some(component.as_str())
+                    workflow.plan.steps[*index]
+                        .pcr_binding()
+                        .and_then(|binding| binding.component.as_deref())
+                        == Some(component.as_str())
+                        || workflow.plan.steps[*index].pcr_binding().is_none()
+                            && original_input(&workflow, source, *index).as_deref()
+                                == Some(component.as_str())
                 })
                 .map(|(index, _, _)| index)
                 .collect::<Vec<_>>()
@@ -72,8 +78,24 @@ fn PairControls(handle: Handle, id: String) -> impl IntoView {
             .find(|(component, _)| component == &id.get_value())
             .map(|(_, pair)| pair)
     };
-    let selection =
-        Signal::derive(move || current().map(|pair| (Source::Input(id.get_value()), pair)));
+    let selection = Signal::derive(move || {
+        current().and_then(|pair| {
+            handle.with(|workflow| {
+                let id = id.get_value();
+                let component = workflow.component(&id).ok()?;
+                let source = workflow.source_input(&id).ok()?;
+                Some((
+                    Source::Input(source.into()),
+                    Some(PcrBinding {
+                        component: Some(id),
+                        start: component.start,
+                        end: component.end,
+                    }),
+                    pair,
+                ))
+            })
+        })
+    });
     let analysis = analyze_pair(handle, selection);
     let edit_error = RwSignal::new(String::new());
     let update = move |forward: bool, name_field: bool, text: String| {
@@ -208,12 +230,22 @@ fn GeneratedPair(handle: Handle, index: usize) -> impl IntoView {
             .with(generated_pairs)
             .into_iter()
             .find(|(step, _, _)| *step == index)
-            .map(|(_, source, pair)| (source, pair))
+            .map(|(index, source, pair)| {
+                let binding = handle.with(|workflow| {
+                    workflow
+                        .plan
+                        .steps
+                        .get(index)
+                        .and_then(Operation::pcr_binding)
+                        .cloned()
+                });
+                (source, binding, pair)
+            })
     });
     let analysis = analyze_pair(handle, selection);
     view! {<section class="wf-primer-pair">
         {[true,false].into_iter().map(move |forward| view! {<div class="wf-primer-card">
-            {move ||selection.get().map(|(_,pair)| {
+            {move ||selection.get().map(|(_,_,pair)| {
                 let primer=if forward {pair.forward} else {pair.reverse};
                 let sequence=primer.sequence;
                 view! {<strong class="wf-primer-name">{primer.name}</strong><code class="wf-primer-sequence"><PrimerSequenceContent analysis index=if forward {0} else {1} sequence=Signal::derive(move ||sequence.clone())/></code>}
@@ -367,7 +399,7 @@ pub(in crate::workflow) struct PairAnalysis {
 
 pub(in crate::workflow) fn analyze_pair(
     handle: Handle,
-    selection: Signal<Option<(Source, PrimerPair)>>,
+    selection: Signal<Option<(Source, Option<PcrBinding>, PrimerPair)>>,
 ) -> PairAnalysis {
     let evidence = RwSignal::new(None::<(PrimerAnalysisIdentity, primer_analysis::Report)>);
     let error = RwSignal::new(None::<(PrimerAnalysisIdentity, String)>);
@@ -384,7 +416,7 @@ pub(in crate::workflow) fn analyze_pair(
                     .map(|entry| entry.data.clone())
             })
             .flatten()?;
-        let (source, pair) = selection.try_get().flatten()?;
+        let (source, binding, pair) = selection.try_get().flatten()?;
         let binding_options = workflow
             .plan
             .steps
@@ -409,6 +441,7 @@ pub(in crate::workflow) fn analyze_pair(
         Some(primer_analysis::Request {
             workflow,
             source,
+            binding,
             forward: pair.forward,
             reverse: pair.reverse,
             conditions,

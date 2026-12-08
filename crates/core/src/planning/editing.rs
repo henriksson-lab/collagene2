@@ -74,6 +74,13 @@ fn validate_operation(
     index: usize,
 ) -> Result<(), Error> {
     operation.validate_backbone()?;
+    if let Operation::Pcr {
+        binding: Some(binding),
+        ..
+    } = operation
+    {
+        binding.validate()?;
+    }
     for source in references(operation)? {
         match source {
             Source::Input(id) => {

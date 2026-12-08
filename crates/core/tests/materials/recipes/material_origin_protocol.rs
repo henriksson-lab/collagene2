@@ -49,6 +49,7 @@ fn digest_fixture() -> (Workspace, native::Capsule, EventBinding) {
         target_revision: target.revision(),
         inputs: vec![input("stock", source)],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("stock".into()),
             forward: Primer::new("Original F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("Original R", "TGACGATC", "").unwrap(),
@@ -136,6 +137,7 @@ fn prepared_plan(
                 origin: cap.clone(),
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Step(0),
                 forward: Primer::new("New F", "CCGTAGGA", "").unwrap(),
                 reverse: Primer::new("New R", "TGACGATC", "").unwrap(),

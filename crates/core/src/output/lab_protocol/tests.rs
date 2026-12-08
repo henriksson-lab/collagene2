@@ -50,6 +50,7 @@ fn pcr(molecule: &Molecule) -> Operation {
         .map(|base| complement(*base, Alphabet::Dna) as char)
         .collect::<String>();
     Operation::Pcr {
+        binding: None,
         template: operand(),
         forward: Primer::new("Templatef", &bases[..20], "").unwrap(),
         reverse: Primer::new("Templater", &reverse, "").unwrap(),

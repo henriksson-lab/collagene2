@@ -143,6 +143,7 @@ impl Request {
             return Err(Error::TooLarge);
         }
         steps.push(Operation::Pcr {
+            binding: None,
             template: source.clone(),
             forward: self.left.forward.clone(),
             reverse: self.left.reverse.clone(),
@@ -151,6 +152,7 @@ impl Request {
             parental_template_treatment: None,
         });
         steps.push(Operation::Pcr {
+            binding: None,
             template: source,
             forward: self.right.forward.clone(),
             reverse: self.right.reverse.clone(),
@@ -170,6 +172,7 @@ impl Request {
             options: self.extension.clone(),
         });
         steps.push(Operation::Pcr {
+            binding: None,
             template: Source::Step(extension),
             forward: self.outer.forward.clone(),
             reverse: self.outer.reverse.clone(),

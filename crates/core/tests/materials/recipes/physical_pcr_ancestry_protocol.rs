@@ -40,6 +40,7 @@ fn current_encoding_roundtrips_scientific_and_documentary_receipts() {
             molecule: original,
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("original".into()),
             forward: Primer::new("Forward", "ACGATTCG", "").unwrap(),
             reverse: Primer::new("Reverse", "TAGCAGTT", "").unwrap(),

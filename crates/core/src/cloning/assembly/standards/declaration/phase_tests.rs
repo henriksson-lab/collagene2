@@ -171,6 +171,7 @@ fn fixture() -> (DesignPlan, Molecule, Definition) {
             }],
             steps: vec![
                 Operation::Pcr {
+                    binding: None,
                     template: Source::Input("parent".into()),
                     forward: Primer::new("Inner F", "AGTC", "").unwrap(),
                     reverse: Primer::new("Inner R", "ATGC", "").unwrap(),
@@ -178,6 +179,7 @@ fn fixture() -> (DesignPlan, Molecule, Definition) {
                     parental_template_treatment: None,
                 },
                 Operation::Pcr {
+                    binding: None,
                     template: Source::Step(0),
                     forward: Primer::new("Outer F", "AGTC", "AAA").unwrap(),
                     reverse: Primer::new("Outer R", "ATGC", "CCC").unwrap(),

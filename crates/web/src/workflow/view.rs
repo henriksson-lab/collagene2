@@ -327,6 +327,23 @@ impl Controller {
                 .update_value(|imports| imports.retain_scope(epoch, connection));
         });
     }
+    /// Only persisted workflow data invalidates autosave and workspace admission.
+    pub(crate) fn authored_changes(
+        self,
+        epoch: RwSignal<u64>,
+    ) -> Memo<(u64, Vec<(u64, u64, u64)>)> {
+        Memo::new(move |_| {
+            (
+                epoch.get(),
+                self.entries.with(|entries| {
+                    entries
+                        .iter()
+                        .map(|entry| (entry.id, entry.revision, entry.data_generation))
+                        .collect()
+                }),
+            )
+        })
+    }
     pub fn snapshot(self) -> collagene_core::documents::workflow_session::Session {
         collagene_core::documents::workflow_session::Session {
             documents: self.entries.with(|entries| {

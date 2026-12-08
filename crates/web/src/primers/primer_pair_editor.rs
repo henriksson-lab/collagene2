@@ -119,7 +119,10 @@ fn PrimerSlotEditor(
         })();
         match result {
             Ok(value) => {
-                draft.edit(|pair| *slot_mut(pair, reverse_slot) = value);
+                if let Err(error) = draft.edit(|pair| *slot_mut(pair, reverse_slot) = value) {
+                    status.set(error);
+                    return;
+                }
                 status.set("Copied the selected DNA in the requested direction. Name and 5′ tail were preserved; review before applying.".into());
             }
             Err(error) => status.set(error),
@@ -132,13 +135,17 @@ fn PrimerSlotEditor(
             tail: primer.tail,
             anchor: None,
         };
-        draft.edit(|pair| *slot_mut(pair, reverse_slot) = value);
+        if let Err(error) = draft.edit(|pair| *slot_mut(pair, reverse_slot) = value) {
+            status.set(error.clone());
+            return Err(error);
+        }
         status.set("Copied the saved primer's name, annealing domain and tail. It has no current sequence-selection anchor.".into());
+        Ok(())
     });
     view! {<fieldset class="primer-pair-slot"><legend>{format!("{label} primer")}</legend>
-        <label>"Name"<input aria-label=format!("{label} primer name") maxlength="256" prop:value=move||oligo.with(|o|o.name.clone()) on:input=move|e|draft.edit(|pair|slot_mut(pair,reverse_slot).name=event_target_value(&e))/></label>
-        <label>"Annealing domain (5′→3′)"<textarea aria-label=format!("{label} primer annealing domain") rows="3" maxlength="1600" spellcheck="false" prop:value=move||oligo.with(|o|o.annealing.clone()) on:input=move|e|draft.edit(|pair|slot_mut(pair,reverse_slot).annealing=event_target_value(&e))></textarea></label>
-        <label>"5′ tail"<textarea aria-label=format!("{label} primer 5 prime tail") rows="2" maxlength="1600" spellcheck="false" prop:value=move||oligo.with(|o|o.tail.clone()) on:input=move|e|draft.edit(|pair|slot_mut(pair,reverse_slot).tail=event_target_value(&e))></textarea></label>
+        <label>"Name"<input aria-label=format!("{label} primer name") maxlength="256" prop:value=move||oligo.with(|o|o.name.clone()) on:input=move|e|draft.input(&e, leptos::prelude::untrack(|| oligo.with(|o|o.name.clone())), |pair|slot_mut(pair,reverse_slot).name=event_target_value(&e))/></label>
+        <label>"Annealing domain (5′→3′)"<textarea aria-label=format!("{label} primer annealing domain") rows="3" maxlength="1600" spellcheck="false" prop:value=move||oligo.with(|o|o.annealing.clone()) on:input=move|e|draft.input(&e, leptos::prelude::untrack(|| oligo.with(|o|o.annealing.clone())), |pair|slot_mut(pair,reverse_slot).annealing=event_target_value(&e))></textarea></label>
+        <label>"5′ tail"<textarea aria-label=format!("{label} primer 5 prime tail") rows="2" maxlength="1600" spellcheck="false" prop:value=move||oligo.with(|o|o.tail.clone()) on:input=move|e|draft.input(&e, leptos::prelude::untrack(|| oligo.with(|o|o.tail.clone())), |pair|slot_mut(pair,reverse_slot).tail=event_target_value(&e))></textarea></label>
         <div class="primer-selection-actions"><button class="button secondary" on:click=move|_|use_selection.run(false)>"Use selection forward"</button><button class="button secondary" on:click=move|_|use_selection.run(true)>"Use selection reverse complement"</button></div>
         <crate::primers::primer_reference_capture_view::PrimerReferenceCaptureView draft reverse_slot selection resolve_source epoch/>
         <PrimerPicker label=format!("{label} pair editor") sources=primer_sources list_primers resolve_primer epoch on_copy/>
@@ -155,7 +162,7 @@ fn PrimerSlotEditor(
                 Ok(None) => view!{<p class="helper">"No captured selection comparison."</p>}.into_any(),
                 Err(error) => view!{<p class="primer-anchor-warning">{format!("Selection comparison unresolved: {error}")}</p>}.into_any(),
             }}}
-            <button class="text-tool" on:click=move|_|draft.edit(|pair|slot_mut(pair,reverse_slot).anchor=None)>"Detach selection comparison"</button>
+            <button class="text-tool" on:click=move|_|{let _=draft.edit(|pair|slot_mut(pair,reverse_slot).anchor=None);}>"Detach selection comparison"</button>
         </section>})}
         <crate::primers::primer_domain_edit_view::PrimerDomainEditView draft reverse_slot resolve_source epoch/>
         <p role="status">{move||status.get()}</p>

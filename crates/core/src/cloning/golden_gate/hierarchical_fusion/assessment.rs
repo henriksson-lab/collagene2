@@ -436,6 +436,7 @@ fn assignment(
                 parental_template_treatment,
                 ..
             } => Operation::Pcr {
+                binding: None,
                 template: template.clone(),
                 forward: write.forward.clone(),
                 reverse: write.reverse.clone(),

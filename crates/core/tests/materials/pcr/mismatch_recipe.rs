@@ -226,6 +226,7 @@ fn mismatch_preparation_reuses_a_fresh_saved_origin_and_preserves_the_replay_dep
         target_revision: origin_target.revision(),
         inputs: vec![input(source.clone())],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("source".into()),
             forward: Primer::new("OriginF", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("OriginR", "TACAGGTC", "").unwrap(),

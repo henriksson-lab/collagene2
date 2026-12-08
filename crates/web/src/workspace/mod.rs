@@ -37,3 +37,6 @@ pub(crate) mod component_transfer;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub(crate) mod admission;
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod form;

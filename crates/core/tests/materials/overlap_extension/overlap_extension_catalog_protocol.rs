@@ -239,6 +239,7 @@ fn saved() -> (
         target_revision: target.revision(),
         inputs: vec![input(source.clone())],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("source".into()),
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),

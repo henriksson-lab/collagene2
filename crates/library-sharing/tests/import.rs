@@ -108,6 +108,7 @@ fn advance(w: &mut Workspace, id: &str, text: &str) -> Selection {
 }
 fn pcr(template: Source) -> Operation {
     Operation::Pcr {
+        binding: None,
         template,
         forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
         reverse: Primer::new("R", "TGACGATC", "").unwrap(),

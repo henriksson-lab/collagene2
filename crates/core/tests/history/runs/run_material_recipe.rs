@@ -75,6 +75,7 @@ fn pcr_saved() -> (Molecule, Capsule) {
         Molecule::dna("Original6bp", "AAACCC", Topology::Linear).unwrap(),
         Molecule::dna("Independent6bp", "AAACCC", Topology::Linear).unwrap(),
         vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("original".into()),
             forward: Primer::new("F", "AAA", "").unwrap(),
             reverse: Primer::new("R", "GGG", "").unwrap(),

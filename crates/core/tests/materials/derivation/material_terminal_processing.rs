@@ -595,6 +595,7 @@ fn tailing_keeps_a_real_internal_nick_and_treatment_refuses_to_seal_it() {
         inputs: vec![input("a", a), input("b", b)],
         steps: vec![
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("a".into()),
                 forward: Primer::new("AF", "AGT", "").unwrap(),
                 reverse: Primer::new("AR", "CGG", "").unwrap(),
@@ -603,6 +604,7 @@ fn tailing_keeps_a_real_internal_nick_and_treatment_refuses_to_seal_it() {
                 parental_template_treatment: None,
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("b".into()),
                 forward: Primer::new("BF", "GAC", "").unwrap(),
                 reverse: Primer::new("BR", "TCA", "").unwrap(),

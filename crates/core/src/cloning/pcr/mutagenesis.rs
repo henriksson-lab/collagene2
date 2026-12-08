@@ -570,6 +570,7 @@ impl InverseParts {
     ) -> Vec<Operation> {
         vec![
             Operation::Pcr {
+                binding: None,
                 template,
                 forward: self.forward.clone(),
                 reverse: self.reverse.clone(),
@@ -884,6 +885,7 @@ fn validate_inverse_fields(
     };
     match &plan.steps[i] {
         Operation::Pcr {
+            binding: None,
             template,
             forward: f,
             reverse: r,

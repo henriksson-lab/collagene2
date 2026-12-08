@@ -36,12 +36,102 @@ pub struct TopoSource {
     pub source: Source,
 }
 
+/// Explicit occurrence of one component's copied PCR interval. These coordinates
+/// address the original top reference, even when native PCR uses the bottom strand.
+/// The declaration never substitutes for native primer/physical reconstruction.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct PcrBinding {
+    /// A current builder occurrence, absent for an appended or manual interval.
+    #[serde(deserialize_with = "crate::encoding::required_option")]
+    #[cfg_attr(feature = "json-schema", schemars(required))]
+    pub component: Option<String>,
+    pub start: usize,
+    pub end: usize,
+}
+impl PcrBinding {
+    pub fn validate(&self) -> Result<(), collagene_model::Error> {
+        if self.component.as_ref().is_some_and(|component| {
+            component.is_empty() || component.len() > 256 || component.chars().any(char::is_control)
+        }) || self.start >= self.end
+            || self.end > collagene_model::MAX_SEQUENCE_LEN.saturating_mul(2)
+        {
+            return Err(collagene_model::Error::Format(
+                "Invalid PCR component binding.".into(),
+            ));
+        }
+        Ok(())
+    }
+    pub fn validate_source(&self, source: &Molecule) -> Result<(), collagene_model::Error> {
+        self.validate()?;
+        let length = source.sequence.len();
+        if self.start >= length
+            || self.end - self.start > length
+            || (self.end > length && source.topology != collagene_model::Topology::Circular)
+        {
+            return Err(collagene_model::Error::Format(
+                "PCR component interval is outside its template.".into(),
+            ));
+        }
+        Ok(())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn validate_primers(
+        &self,
+        source: &Molecule,
+        forward: &Primer,
+        reverse: &Primer,
+        strand: chemistry::Strand,
+    ) -> Result<(), collagene_model::Error> {
+        self.validate_source(source)?;
+        let (forward, reverse) = match strand {
+            chemistry::Strand::Top => (forward, reverse),
+            chemistry::Strand::Bottom => (reverse, forward),
+        };
+        let bases = source.sequence.as_str().as_bytes();
+        let copied = self.end - self.start;
+        let f = forward.annealing.as_str().as_bytes();
+        let r = reverse.annealing.as_str().as_bytes();
+        if f.is_empty()
+            || r.is_empty()
+            || f.len() > copied
+            || r.len() > copied
+            || f.len() > crate::cloning::pcr::primers::MAX_OLIGO
+            || r.len() > crate::cloning::pcr::primers::MAX_OLIGO
+        {
+            return Err(collagene_model::Error::Format(
+                "PCR primer domains exceed their copied interval.".into(),
+            ));
+        }
+        let reverse_domain = (self.end - r.len()..self.end)
+            .map(|index| bases[index % bases.len()] as char)
+            .collect::<String>();
+        let reverse_domain =
+            collagene_model::Sequence::dna(&reverse_domain)?.reverse_complement()?;
+        if !f
+            .iter()
+            .enumerate()
+            .all(|(offset, base)| *base == bases[(self.start + offset) % bases.len()])
+            || r != reverse_domain.as_str().as_bytes()
+        {
+            return Err(collagene_model::Error::Format(
+                "PCR primer copy domains differ from their component interval.".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub enum Operation {
     Pcr {
         template: Source,
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        #[cfg_attr(feature = "json-schema", schemars(required))]
+        binding: Option<PcrBinding>,
         forward: Primer,
         reverse: Primer,
         template_strand: chemistry::Strand,
@@ -302,6 +392,13 @@ pub struct DesignPlan {
 }
 
 impl Operation {
+    pub fn pcr_binding(&self) -> Option<&PcrBinding> {
+        match self {
+            Self::Pcr { binding, .. } => binding.as_ref(),
+            _ => None,
+        }
+    }
+
     /// Concise human method name; details remain in the typed operation.
     pub fn label(&self) -> &'static str {
         match self {
@@ -599,6 +696,7 @@ mod producer_tests {
         .unwrap();
         let bases = source.sequence.as_str();
         let operation = Operation::Pcr {
+            binding: None,
             template: Source::Input("template".into()),
             forward: Primer::new("F", &bases[..16], "").unwrap(),
             reverse: Primer::new(

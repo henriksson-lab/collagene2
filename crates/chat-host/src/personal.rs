@@ -109,61 +109,75 @@ impl Credentials {
     {
         self.current()?;
         let name = Rotations::name(&self.owner, &id);
-        let rotation = self.rotations.gate(&name)?;
-        let _rotation = rotation.lock().await;
-        let _rotation_file = self.store.lock_wait(name).await?;
-        let before = {
-            let _edit = self.gate.lock().await;
-            let _file = self
-                .store
-                .lock_wait(format!("{}.lock", Saved::filename(&self.owner)?))
-                .await?;
-            self.current()?;
-            let saved = Saved::load(&self.store, &self.owner)?;
-            if !saved.config.enabled {
-                return Err("Personal AI connections are disabled.".into());
-            }
-            saved
-                .accounts
-                .iter()
-                .find(|account| account.id == id && account.connected())
-                .cloned()
-                .ok_or("Sign in to ChatGPT again.")?
-        };
+        let rotation = self.rotations.gate(&name)?.lock_owned().await;
+        let _rotation = self
+            .store
+            .access(move |store| {
+                // Release the file lock before admitting the next in-process rotation.
+                Ok((store.wait_lock(&name)?, rotation))
+            })
+            .await?;
+        let profile = Profile::open(
+            self.store.clone(),
+            self.gate.clone(),
+            self.owner.clone(),
+            true,
+        )
+        .await?;
+        let credentials = self.clone();
+        let before = profile
+            .access(move |profile| {
+                credentials.current()?;
+                if !profile.saved.config.enabled {
+                    return Err("Personal AI connections are disabled.".into());
+                }
+                profile
+                    .saved
+                    .accounts
+                    .iter()
+                    .find(|account| account.id == id && account.connected())
+                    .cloned()
+                    .ok_or_else(|| "Sign in to ChatGPT again.".into())
+            })
+            .await?;
         if before.expires_at > oauth::now()?.saturating_add(90) {
             return Ok(before.connection());
         }
         // Only this registration's rotation ownership spans the network request.
         let (candidate, renewed) = renew(before.clone()).await;
-        let connection = {
-            let _edit = self.gate.lock().await;
-            let _file = self
-                .store
-                .lock_wait(format!("{}.lock", Saved::filename(&self.owner)?))
-                .await?;
-            let mut saved = Saved::load(&self.store, &self.owner)?;
-            match saved
-                .accounts
-                .iter()
-                .position(|account| account.same_session(&before))
-            {
-                None => None,
-                Some(index) => {
-                    if renewed {
-                        saved.accounts[index].renew_tokens_from(&candidate);
-                        saved.save(&self.store)?;
-                    }
-                    self.current()?;
-                    if !saved.config.enabled {
-                        return Err("Personal AI connections are disabled.".into());
-                    }
-                    if saved.accounts[index].expires_at <= oauth::now()? {
-                        return Err("ChatGPT access could not be renewed. Sign in again.".into());
-                    }
-                    Some(saved.accounts[index].connection())
+        let profile = Profile::open(
+            self.store.clone(),
+            self.gate.clone(),
+            self.owner.clone(),
+            true,
+        )
+        .await?;
+        let credentials = self.clone();
+        let refreshed = candidate.clone();
+        let connection = profile
+            .access(move |profile| {
+                let mut saved = profile.saved;
+                let Some(index) = saved
+                    .accounts
+                    .iter()
+                    .position(|account| account.same_session(&before))
+                else {
+                    return Ok(None);
+                };
+                if renewed {
+                    saved.accounts[index].renew_tokens_from(&refreshed);
+                    saved.save(&profile.store)?;
                 }
-            }
-        };
+                credentials.current()?;
+                if !saved.config.enabled {
+                    return Err("Personal AI connections are disabled.".into());
+                }
+                if saved.accounts[index].expires_at <= oauth::now()? {
+                    return Err("ChatGPT access could not be renewed. Sign in again.".into());
+                }
+                Ok(Some(saved.accounts[index].connection()))
+            })
+            .await?;
         if let Some(connection) = connection {
             return Ok(connection);
         }
@@ -272,6 +286,49 @@ impl Saved {
         Ok(())
     }
 }
+/// One owned profile transaction. Its locks stay with actual native I/O even
+/// when the HTTP/model future stops awaiting its result.
+struct Profile {
+    saved: Saved,
+    store: Arc<ConfigStore>,
+    // Fields drop in declaration order: release the file before the edit gate.
+    _file: std::fs::File,
+    _edit: tokio::sync::OwnedMutexGuard<()>,
+}
+impl Profile {
+    async fn open(
+        store: Arc<ConfigStore>,
+        gate: Arc<tokio::sync::Mutex<()>>,
+        owner: String,
+        wait: bool,
+    ) -> Result<Self, String> {
+        let filename = format!("{}.lock", Saved::filename(&owner)?);
+        let edit = gate.lock_owned().await;
+        store
+            .clone()
+            .access(move |io| {
+                let file = if wait {
+                    io.wait_lock(&filename)?
+                } else {
+                    io.lock(&filename)?
+                };
+                let saved = Saved::load(io, &owner)?;
+                Ok(Self {
+                    saved,
+                    store,
+                    _edit: edit,
+                    _file: file,
+                })
+            })
+            .await
+    }
+    async fn access<T: Send + 'static>(
+        self,
+        action: impl FnOnce(Self) -> Result<T, String> + Send + 'static,
+    ) -> Result<T, String> {
+        self.store.clone().access(move |_| action(self)).await
+    }
+}
 impl Personal {
     pub fn new(store: Arc<ConfigStore>) -> Self {
         Self {
@@ -310,80 +367,87 @@ impl Personal {
         custom_endpoints: bool,
     ) -> Result<Host, String> {
         let gate = self.owner_gate(owner)?;
-        let _edit = gate.lock().await;
-        let _file = self
-            .inner
-            .store
-            .lock(&format!("{}.lock", Saved::filename(owner)?))?;
-        let saved = Saved::load(&self.inner.store, owner)?;
-        if saved.config.connections.is_empty() && saved.accounts.is_empty() {
-            return Ok(base.clone());
-        }
-        let (mut config, shared_revision) = base.configuration_snapshot()?;
-        let mut owned = std::collections::BTreeSet::new();
-        if saved.config.enabled {
-            if let Some(id) = &saved.config.default_connection {
-                config.default_connection = wire::personal_connection_id(id);
-            }
-            for mut connection in saved.config.connections {
-                if !custom_endpoints
-                    && !config.permits_personal_connection(connection.kind, &connection.endpoint)
-                {
-                    connection.enabled = false;
+        let profile =
+            Profile::open(self.inner.store.clone(), gate.clone(), owner.into(), false).await?;
+        let personal = self.clone();
+        let base = base.clone();
+        let owner = owner.to_owned();
+        profile
+            .access(move |profile| {
+                let owner = owner.as_str();
+                let saved = profile.saved;
+                if saved.config.connections.is_empty() && saved.accounts.is_empty() {
+                    return Ok(base.clone());
                 }
-                connection.id = wire::personal_connection_id(&connection.id)
-                    .ok_or("Invalid personal connection ID.")?;
-                owned.insert(connection.id.clone());
-                config.connections.push(connection);
-            }
-            for account in saved.accounts.iter().filter(|account| account.connected()) {
-                let connection = account.connection();
-                owned.insert(connection.id.clone());
-                config.connections.push(connection);
-            }
-        }
-        config.validate_effective()?;
-        let fingerprint = blake3::hash(
-            &serde_json::to_vec(&config).map_err(|_| "Could not identify AI settings.")?,
-        );
-        let revision = self.revision(owner)?;
-        let personal_revision = revision.load(std::sync::atomic::Ordering::SeqCst);
-        let mut runtimes = self
-            .inner
-            .runtimes
-            .lock()
-            .map_err(|_| "AI runtimes are unavailable.")?;
-        if let Some(cached) = runtimes.get(owner).filter(|cached| {
-            cached.fingerprint == fingerprint
-                && cached.shared_revision == shared_revision
-                && cached.personal_revision == personal_revision
-                && Arc::ptr_eq(&cached.host.permits, &base.permits)
-        }) {
-            return Ok(cached.host.clone());
-        }
-        let credentials = Credentials {
-            store: self.inner.store.clone(),
-            owner: owner.into(),
-            gate: gate.clone(),
-            revision: revision.clone(),
-            expected_revision: personal_revision,
-            rotations: self.inner.rotations.clone(),
-        };
-        let validity = base
-            .validity_for(shared_revision)?
-            .with_revision(revision, personal_revision);
-        let host = base.with_configuration(config, owned, credentials, validity)?;
-        runtimes.insert(
-            owner.into(),
-            CachedRuntime {
-                fingerprint,
-                shared_revision,
-                personal_revision,
-                host: host.clone(),
-            },
-        );
-        Ok(host)
+                let (mut config, shared_revision) = base.configuration_snapshot()?;
+                let mut owned = std::collections::BTreeSet::new();
+                if saved.config.enabled {
+                    if let Some(id) = &saved.config.default_connection {
+                        config.default_connection = wire::personal_connection_id(id);
+                    }
+                    for mut connection in saved.config.connections {
+                        if !custom_endpoints
+                            && !config
+                                .permits_personal_connection(connection.kind, &connection.endpoint)
+                        {
+                            connection.enabled = false;
+                        }
+                        connection.id = wire::personal_connection_id(&connection.id)
+                            .ok_or("Invalid personal connection ID.")?;
+                        owned.insert(connection.id.clone());
+                        config.connections.push(connection);
+                    }
+                    for account in saved.accounts.iter().filter(|account| account.connected()) {
+                        let connection = account.connection();
+                        owned.insert(connection.id.clone());
+                        config.connections.push(connection);
+                    }
+                }
+                config.validate_effective()?;
+                let fingerprint = blake3::hash(
+                    &serde_json::to_vec(&config).map_err(|_| "Could not identify AI settings.")?,
+                );
+                let revision = personal.revision(owner)?;
+                let personal_revision = revision.load(std::sync::atomic::Ordering::SeqCst);
+                let mut runtimes = personal
+                    .inner
+                    .runtimes
+                    .lock()
+                    .map_err(|_| "AI runtimes are unavailable.")?;
+                if let Some(cached) = runtimes.get(owner).filter(|cached| {
+                    cached.fingerprint == fingerprint
+                        && cached.shared_revision == shared_revision
+                        && cached.personal_revision == personal_revision
+                        && Arc::ptr_eq(&cached.host.permits, &base.permits)
+                }) {
+                    return Ok(cached.host.clone());
+                }
+                let credentials = Credentials {
+                    store: personal.inner.store.clone(),
+                    owner: owner.into(),
+                    gate: gate.clone(),
+                    revision: revision.clone(),
+                    expected_revision: personal_revision,
+                    rotations: personal.inner.rotations.clone(),
+                };
+                let validity = base
+                    .validity_for(shared_revision)?
+                    .with_revision(revision, personal_revision);
+                let host = base.with_configuration(config, owned, credentials, validity)?;
+                runtimes.insert(
+                    owner.into(),
+                    CachedRuntime {
+                        fingerprint,
+                        shared_revision,
+                        personal_revision,
+                        host: host.clone(),
+                    },
+                );
+                Ok(host)
+            })
+            .await
     }
+
     pub async fn request(
         &self,
         request: &wire::Request,
@@ -414,137 +478,178 @@ impl Personal {
         if let wire::Request::DisconnectChatGpt { account }
         | wire::Request::RemoveChatGpt { account } = request
         {
-            return self
-                .disconnect(
-                    owner,
-                    account,
-                    local,
-                    matches!(request, wire::Request::RemoveChatGpt { .. }),
-                    |mut registration| async move {
-                        // Finish revocation even if its HTTP/UI caller disconnects.
-                        tokio::spawn(async move { registration.disconnect().await })
-                            .await
-                            .unwrap_or(false)
-                    },
-                )
-                .await;
+            let personal = self.clone();
+            let owner = owner.to_owned();
+            let account = account.clone();
+            let remove = matches!(request, wire::Request::RemoveChatGpt { .. });
+            // The complete local commit plus remote revocation owns its lifecycle,
+            // including cancellation while the storage worker is committing.
+            return tokio::spawn(async move {
+                personal
+                    .disconnect(
+                        &owner,
+                        &account,
+                        local,
+                        remove,
+                        |mut registration| async move { registration.disconnect().await },
+                    )
+                    .await
+            })
+            .await
+            .map_err(|_| "ChatGPT sign-out stopped.".to_owned())?;
         }
-        let gate = self.owner_gate(owner)?;
-        let _edit = gate.lock().await;
-        let _file = self
-            .inner
-            .store
-            .lock(&format!("{}.lock", Saved::filename(owner)?))?;
-        let mut saved = Saved::load(&self.inner.store, owner)?;
-        match request {
-            wire::Request::PersonalSettings => {}
-            wire::Request::ConfigurePersonal {
-                connections,
-                default_connection,
-                enabled,
-            } => {
-                if connections
-                    .iter()
-                    .any(|connection| wire::personal_connection_id(&connection.id).is_none())
-                {
-                    return Err("Personal connection name is too long.".into());
+        if let wire::Request::StartChatGpt { account } = request {
+            return self.start_sign_in(owner, account.clone(), local).await;
+        }
+        let profile = Profile::open(
+            self.inner.store.clone(),
+            self.owner_gate(owner)?,
+            owner.into(),
+            false,
+        )
+        .await?;
+        let personal = self.clone();
+        let owner = owner.to_owned();
+        let request = request.clone();
+        profile
+            .access(move |profile| {
+                let owner = owner.as_str();
+                let mut saved = profile.saved;
+                match &request {
+                    wire::Request::PersonalSettings => {}
+                    wire::Request::ConfigurePersonal {
+                        connections,
+                        default_connection,
+                        enabled,
+                    } => {
+                        if connections.iter().any(|connection| {
+                            wire::personal_connection_id(&connection.id).is_none()
+                        }) {
+                            return Err("Personal connection name is too long.".into());
+                        }
+                        saved.config = saved.config.updated(
+                            connections.clone(),
+                            default_connection.clone(),
+                            *enabled,
+                        )?;
+                        saved.save(&personal.inner.store)?;
+                        personal.changed(owner)?;
+                    }
+                    wire::Request::PollChatGpt { attempt } => {
+                        let result = {
+                            let mut flows = personal
+                                .inner
+                                .pending
+                                .lock()
+                                .map_err(|_| "Sign-in registry is unavailable.")?;
+                            let flow = flows
+                                .get(attempt)
+                                .filter(|flow| flow.owner == owner)
+                                .ok_or("Sign-in attempt is unavailable.")?;
+                            if flow.started.elapsed() >= Duration::from_secs(600) {
+                                flows.remove(attempt);
+                                return Err("Sign-in timed out. Try again.".into());
+                            }
+                            let result = flow
+                                .result
+                                .lock()
+                                .map_err(|_| "Sign-in result is unavailable.")?
+                                .take();
+                            if result.is_none() && flow.started.elapsed() < Duration::from_secs(600)
+                            {
+                                return Ok(wire::Response::ChatGptPending);
+                            }
+                            flows.remove(attempt);
+                            result.ok_or("Sign-in timed out. Try again.")??
+                        };
+                        saved.install(result)?;
+                        saved.save(&personal.inner.store)?;
+                        personal.changed(owner)?;
+                    }
+                    wire::Request::CancelChatGpt { attempt } => {
+                        let mut flows = personal
+                            .inner
+                            .pending
+                            .lock()
+                            .map_err(|_| "Sign-in registry is unavailable.")?;
+                        if flows.get(attempt).is_some_and(|flow| flow.owner == owner) {
+                            if let Some(flow) = flows.remove(attempt) {
+                                let _ = flow.cancellation.send(true);
+                            }
+                        }
+                    }
+                    _ => return Err("Unsupported personal AI request.".into()),
                 }
-                saved.config = saved.config.updated(
-                    connections.clone(),
-                    default_connection.clone(),
-                    *enabled,
-                )?;
-                saved.save(&self.inner.store)?;
-                self.changed(owner)?;
-            }
-            wire::Request::StartChatGpt { account } => {
-                if !local {
-                    return Err("Connect ChatGPT in Collagene desktop or a local installation. API keys work on this server.".into());
-                }
+                Ok(Self::settings(&saved, local, None))
+            })
+            .await
+    }
+    async fn start_sign_in(
+        &self,
+        owner: &str,
+        account: Option<String>,
+        local: bool,
+    ) -> Result<wire::Response, String> {
+        if !local {
+            return Err("Connect ChatGPT in Collagene desktop or a local installation. API keys work on this server.".into());
+        }
+        let profile = Profile::open(
+            self.inner.store.clone(),
+            self.owner_gate(owner)?,
+            owner.into(),
+            false,
+        )
+        .await?;
+        let personal = self.clone();
+        let (profile, host_id, selected) = profile
+            .access(move |profile| {
                 let selected = account
                     .as_ref()
                     .map(|id| {
-                        saved
+                        profile
+                            .saved
                             .accounts
                             .iter()
-                            .find(|account| &account.id == id)
+                            .find(|saved| &saved.id == id)
+                            .cloned()
                             .ok_or("ChatGPT account is unavailable.")
                     })
                     .transpose()?;
-                if selected.is_none() && saved.accounts.len() >= wire::MAX_CHATGPT_ACCOUNTS {
+                if selected.is_none() && profile.saved.accounts.len() >= wire::MAX_CHATGPT_ACCOUNTS
+                {
                     return Err("Remove a saved ChatGPT account first.".into());
                 }
-                let host_id = self.host_id()?;
-                let flow = oauth::begin(&host_id, selected).await?;
-                let id = oauth::random_id()?;
-                let mut pending = self
-                    .inner
-                    .pending
-                    .lock()
-                    .map_err(|_| "Sign-in registry is unavailable.")?;
-                pending.retain(|_, flow| flow.started.elapsed() < Duration::from_secs(600));
-                if pending.len() >= 16 {
-                    return Err("Too many sign-in attempts. Cancel an earlier attempt.".into());
-                }
-                pending.insert(
-                    id.clone(),
-                    Pending {
-                        owner: owner.into(),
-                        started: Instant::now(),
-                        result: flow.result,
-                        cancellation: flow.cancellation,
-                    },
-                );
-                return Ok(wire::Response::ChatGptSignIn {
-                    attempt: id,
-                    url: flow.url,
-                });
-            }
-            wire::Request::PollChatGpt { attempt } => {
-                let result = {
-                    let mut flows = self
-                        .inner
-                        .pending
-                        .lock()
-                        .map_err(|_| "Sign-in registry is unavailable.")?;
-                    let flow = flows
-                        .get(attempt)
-                        .filter(|flow| flow.owner == owner)
-                        .ok_or("Sign-in attempt is unavailable.")?;
-                    if flow.started.elapsed() >= Duration::from_secs(600) {
-                        flows.remove(attempt);
-                        return Err("Sign-in timed out. Try again.".into());
-                    }
-                    let result = flow
-                        .result
-                        .lock()
-                        .map_err(|_| "Sign-in result is unavailable.")?
-                        .take();
-                    if result.is_none() && flow.started.elapsed() < Duration::from_secs(600) {
-                        return Ok(wire::Response::ChatGptPending);
-                    }
-                    flows.remove(attempt);
-                    result.ok_or("Sign-in timed out. Try again.")??
-                };
-                saved.install(result)?;
-                saved.save(&self.inner.store)?;
-                self.changed(owner)?;
-            }
-            wire::Request::CancelChatGpt { attempt } => {
-                let mut flows = self
-                    .inner
-                    .pending
-                    .lock()
-                    .map_err(|_| "Sign-in registry is unavailable.")?;
-                if flows.get(attempt).is_some_and(|flow| flow.owner == owner) {
-                    if let Some(flow) = flows.remove(attempt) {
-                        let _ = flow.cancellation.send(true);
-                    }
-                }
-            }
-            _ => return Err("Unsupported personal AI request.".into()),
+                let host_id = personal.host_id()?;
+                Ok((profile, host_id, selected))
+            })
+            .await?;
+        // Retain the same profile ownership as before while registration begins.
+        // All filesystem work has finished on the storage worker.
+        let _profile = profile;
+        let flow = oauth::begin(&host_id, selected.as_ref()).await?;
+        let id = oauth::random_id()?;
+        let mut pending = self
+            .inner
+            .pending
+            .lock()
+            .map_err(|_| "Sign-in registry is unavailable.")?;
+        pending.retain(|_, flow| flow.started.elapsed() < Duration::from_secs(600));
+        if pending.len() >= 16 {
+            return Err("Too many sign-in attempts. Cancel an earlier attempt.".into());
         }
-        Ok(Self::settings(&saved, local, None))
+        pending.insert(
+            id.clone(),
+            Pending {
+                owner: owner.into(),
+                started: Instant::now(),
+                result: flow.result,
+                cancellation: flow.cancellation,
+            },
+        );
+        Ok(wire::Response::ChatGptSignIn {
+            attempt: id,
+            url: flow.url,
+        })
     }
     async fn disconnect<F, R>(
         &self,
@@ -558,59 +663,66 @@ impl Personal {
         F: FnOnce(Registration) -> R,
         R: std::future::Future<Output = bool>,
     {
-        let gate = self.owner_gate(owner)?;
-        let registration = {
-            let _edit = gate.lock().await;
-            let _file = self
-                .inner
-                .store
-                .lock_wait(format!("{}.lock", Saved::filename(owner)?))
-                .await?;
-            let mut saved = Saved::load(&self.inner.store, owner)?;
-            let index = saved
-                .accounts
-                .iter()
-                .position(|saved| saved.id == account)
-                .ok_or("ChatGPT account is unavailable.")?;
-            let registration = saved.accounts[index].clone();
-            {
-                let mut pending = self
-                    .inner
-                    .pending
-                    .lock()
-                    .map_err(|_| "Sign-in registry is unavailable.")?;
-                pending.retain(|_, flow| {
-                    if flow.owner == owner {
-                        let _ = flow.cancellation.send(true);
-                        false
-                    } else {
-                        true
-                    }
-                });
-            }
-            // Commit the user's local decision before any revocation request.
-            // A concurrent renewal will compare against this disconnected state.
-            self.changed(owner)?;
-            if remove {
-                saved.accounts.remove(index);
-            } else {
-                saved.accounts[index].clear_tokens();
-            }
-            saved.save(&self.inner.store)?;
-            registration
-        };
+        let profile = Profile::open(
+            self.inner.store.clone(),
+            self.owner_gate(owner)?,
+            owner.into(),
+            true,
+        )
+        .await?;
+        let personal = self.clone();
+        let account = account.to_owned();
+        let owner_snapshot = owner.to_owned();
+        let registration = profile
+            .access(move |profile| {
+                let owner = owner_snapshot.as_str();
+                let mut saved = profile.saved;
+                let index = saved
+                    .accounts
+                    .iter()
+                    .position(|saved| saved.id == account)
+                    .ok_or("ChatGPT account is unavailable.")?;
+                let registration = saved.accounts[index].clone();
+                {
+                    let mut pending = personal
+                        .inner
+                        .pending
+                        .lock()
+                        .map_err(|_| "Sign-in registry is unavailable.")?;
+                    pending.retain(|_, flow| {
+                        if flow.owner == owner {
+                            let _ = flow.cancellation.send(true);
+                            false
+                        } else {
+                            true
+                        }
+                    });
+                }
+                // Commit the user's local decision before any revocation request.
+                // A concurrent renewal compares against this disconnected state.
+                personal.changed(owner)?;
+                if remove {
+                    saved.accounts.remove(index);
+                } else {
+                    saved.accounts[index].clear_tokens();
+                }
+                saved.save(&profile.store)?;
+                Ok(registration)
+            })
+            .await?;
         let confirmed = revoke(registration).await;
         let notice = (!confirmed).then(|| "Signed out locally. Remote revocation was not confirmed; disconnect Collagene in ChatGPT settings.".into());
-        let _edit = gate.lock().await;
-        let _file = self
-            .inner
-            .store
-            .lock_wait(format!("{}.lock", Saved::filename(owner)?))
-            .await?;
-        // A different settings edit may have completed while remote revocation
-        // was in flight. Return that current profile, never an old snapshot.
-        let saved = Saved::load(&self.inner.store, owner)?;
-        Ok(Self::settings(&saved, local, notice))
+        let profile = Profile::open(
+            self.inner.store.clone(),
+            self.owner_gate(owner)?,
+            owner.into(),
+            true,
+        )
+        .await?;
+        // Return a concurrent settings edit's current profile, never an old snapshot.
+        profile
+            .access(move |profile| Ok(Self::settings(&profile.saved, local, notice)))
+            .await
     }
     fn owner_gate(&self, owner: &str) -> Result<Arc<tokio::sync::Mutex<()>>, String> {
         Saved::filename(owner)?;
@@ -699,6 +811,50 @@ mod tests {
         builder.create(&root.0).unwrap();
         let personal = Personal::new(Arc::new(ConfigStore::open(&root.0).unwrap()));
         (root, personal)
+    }
+    #[tokio::test(flavor = "current_thread")]
+    async fn cancelled_profile_io_retains_its_gate_until_the_file_operation_finishes() {
+        let (_root, personal) = personal();
+        let gate = personal.owner_gate("alice").unwrap();
+        let filename = format!("{}.lock", Saved::filename("alice").unwrap());
+        let file = personal.inner.store.lock(&filename).unwrap();
+        let (release, blocked) = std::sync::mpsc::channel();
+        let file_owner = std::thread::spawn(move || {
+            // Bounded watchdog also lets the test fail cleanly if I/O blocks
+            // the runtime thread instead of entering a storage worker.
+            let _ = blocked.recv_timeout(Duration::from_secs(5));
+            drop(file);
+        });
+        let store = personal.inner.store.clone();
+        let edit_gate = gate.clone();
+        let (started, waiting) = tokio::sync::oneshot::channel();
+        let beginning = Instant::now();
+        let task = tokio::spawn(async move {
+            let _ = started.send(());
+            Profile::open(store, edit_gate, "alice".into(), true).await
+        });
+        tokio::time::timeout(Duration::from_secs(2), waiting)
+            .await
+            .unwrap()
+            .unwrap();
+        tokio::time::sleep(Duration::from_millis(1)).await;
+        assert!(
+            beginning.elapsed() < Duration::from_secs(2),
+            "profile I/O blocked the runtime heartbeat"
+        );
+        task.abort();
+        assert!(matches!(task.await, Err(error) if error.is_cancelled()));
+        assert!(
+            gate.clone().try_lock_owned().is_err(),
+            "cancelled I/O released its profile gate early"
+        );
+        release.send(()).unwrap();
+        let guard = tokio::time::timeout(Duration::from_secs(2), gate.lock_owned())
+            .await
+            .unwrap();
+        assert!(personal.inner.store.lock(&filename).is_ok());
+        drop(guard);
+        file_owner.join().unwrap();
     }
     #[tokio::test]
     async fn personal_keys_are_account_scoped_and_never_replace_lab_configuration() {

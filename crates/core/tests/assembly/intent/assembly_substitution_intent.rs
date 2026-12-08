@@ -255,6 +255,7 @@ fn physical_reconstruction_is_checked_against_predeclared_internal_changes() {
         target_revision: target.revision(),
         inputs: inputs.clone(),
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("original".into()),
             forward: Primer::new("OriginalF", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("OriginalR", "TACAGGTC", "").unwrap(),

@@ -121,7 +121,7 @@ pub(super) fn stage(
     template: &Source,
     forward: &Primer,
     reverse: &Primer,
-    workflow: &Workflow,
+    analyses: &crate::planning::workflow::primer_analysis::Frame<'_>,
 ) -> Result<Stage, Error> {
     let Some(product) = report.product(index) else {
         return Ok(Stage::unsupported(
@@ -131,7 +131,7 @@ pub(super) fn stage(
         ));
     };
     stage_for_product(
-        plan, report, index, template, forward, reverse, workflow, product,
+        plan, report, index, template, forward, reverse, analyses, product,
     )
 }
 
@@ -144,31 +144,34 @@ pub(super) fn stage_for_product(
     template: &Source,
     forward: &Primer,
     reverse: &Primer,
-    workflow: &Workflow,
+    analyses: &crate::planning::workflow::primer_analysis::Frame<'_>,
     product: &Molecule,
 ) -> Result<Stage, Error> {
+    let workflow = analyses.workflow();
     let settings = &workflow.lab_settings;
+    let binding = match plan.steps.get(index) {
+        Some(Operation::Pcr { binding, .. }) => binding.clone(),
+        _ => None,
+    };
     let polymerase = settings.pcr_polymerase;
     let profile = profile(polymerase);
     let target = source_name(plan, report, template, index);
-    let target = match template {
-        Source::Input(id) => workflow
-            .component(id)
-            .ok()
-            .filter(|component| {
-                source(plan, report, template, index)
-                    .is_some_and(|m| component.start != 0 || component.end != m.sequence.len())
-            })
-            .map(|component| {
-                let length = source(plan, report, template, index)
-                    .map(|m| m.sequence.len())
-                    .unwrap_or(component.end)
-                    .max(1);
-                let end = component.end.saturating_sub(1) % length + 1;
-                format!("{target} ({}–{end})", component.start + 1)
-            })
-            .unwrap_or(target),
-        _ => target,
+    let target = if let Some(binding) = &binding {
+        let source_length = source(plan, report, template, index)
+            .map(|molecule| molecule.sequence.len())
+            .unwrap_or(0);
+        if source_length > 0 && (binding.start != 0 || binding.end != source_length) {
+            let end = binding.end.saturating_sub(1) % source_length + 1;
+            format!(
+                "{} ({}–{end})",
+                source_name(plan, report, template, index),
+                binding.start + 1
+            )
+        } else {
+            target
+        }
+    } else {
+        target
     };
     let title = format!("PCR of {target}");
     let (a, b) = if matches!(
@@ -197,9 +200,9 @@ pub(super) fn stage_for_product(
         .map_err(Error::Format)?;
     let reverse_analysis = crate::planning::workflow::preparation::OrderedPrimer::from_primer(b)
         .map_err(Error::Format)?;
-    let analysis = match crate::planning::workflow::primer_analysis::analyze_template(
-        workflow,
+    let analysis = match analyses.analyze_template(
         template,
+        &binding,
         &forward_analysis,
         &reverse_analysis,
         template_sequence,

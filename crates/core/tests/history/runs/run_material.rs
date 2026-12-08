@@ -53,6 +53,7 @@ fn pcr() -> Commit {
             molecule: source.clone(),
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("original".into()),
             forward: Primer::new("Forward", "ACGACCCC", "").unwrap(),
             reverse: Primer::new("Reverse", "GTTACCCC", "").unwrap(),
@@ -181,6 +182,7 @@ fn named_circular_pcr_ligation_retains_both_unsealed_origin_nicks() {
         ],
         steps: vec![
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("left".into()),
                 forward: Primer::new("Left forward", "TTGCAATC", "").unwrap(),
                 reverse: Primer::new("Left reverse", "GCTAGCAT", "").unwrap(),
@@ -193,6 +195,7 @@ fn named_circular_pcr_ligation_retains_both_unsealed_origin_nicks() {
                 treatment: EndTreatment::Phosphorylate,
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("right".into()),
                 forward: Primer::new("Right forward", "ATCGTCGA", "").unwrap(),
                 reverse: Primer::new("Right reverse", "GTACCGCT", "").unwrap(),

@@ -135,7 +135,7 @@ pub fn ContributionEditEditor(
                     match result {Ok(nav)=>on_navigate.run(nav),Err(error)=>status.set(error)}
                 }>"View original interval"</button>
                 <button class="text-tool" on:click=move|_|{
-                    draft.edit(|d|if let Some(i)=d.edits.iter().position(|e|e==&remove){d.edits.remove(i);});
+                    if let Err(error)=draft.edit(|d|if let Some(i)=d.edits.iter().position(|e|e==&remove){d.edits.remove(i);}){status.set(error);return;}
                     page.set(0);
                     status.set("Edit removed. Review the intended construct again.".into());
                 }>"Remove"</button>

@@ -971,6 +971,7 @@ mod overlap_extension_tests {
                 molecule: original,
             }],
             steps: vec![Operation::Pcr {
+                binding: None,
                 template_strand: collagene_core::chemistry::Strand::Top,
                 template: Source::Input("stock".into()),
                 forward: Primer::new("F", "AGTCCGAT", "").unwrap(),

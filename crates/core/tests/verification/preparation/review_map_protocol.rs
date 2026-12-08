@@ -47,6 +47,7 @@ fn saved() -> (Workspace, String) {
             molecule: source,
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("stock".into()),
             forward: Primer::new("F", "AGTCC", "").unwrap(),
             reverse: Primer::new("R", "TACGT", "").unwrap(),

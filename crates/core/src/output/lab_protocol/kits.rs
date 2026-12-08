@@ -27,8 +27,9 @@ pub(super) fn topo(
     index: usize,
     sources: &[TopoSource],
     request: &topo::Request,
-    workflow: &Workflow,
+    analyses: &crate::planning::workflow::primer_analysis::Frame<'_>,
 ) -> Result<Vec<Stage>, Error> {
+    let workflow = analyses.workflow();
     let directional=request.steps.iter().any(|step|matches!(step,Step::Transfer(transfer) if transfer.geometry==Geometry::DirectionalCacc));
     let ta = request.steps.iter().any(
         |step| matches!(step,Step::Transfer(transfer) if transfer.geometry==Geometry::ThreePrimeTA),
@@ -135,7 +136,7 @@ pub(super) fn topo(
                     &binding.source,
                     forward,
                     reverse,
-                    workflow,
+                    analyses,
                     &product,
                 )?);
                 let mut label = format!(

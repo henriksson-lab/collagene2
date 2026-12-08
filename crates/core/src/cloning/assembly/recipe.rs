@@ -1641,6 +1641,7 @@ pub(crate) fn preparation_steps(
                 template_strand,
                 ..
             } => Some(Operation::Pcr {
+                binding: None,
                 template: input.clone(),
                 forward: forward.clone(),
                 reverse: reverse.clone(),

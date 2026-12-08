@@ -353,6 +353,7 @@ fn prepared_correspondence_unused_roles_and_nicked_or_staggered_templates_cannot
         Status::ConsistentUnderAssumptions
     );
     let pcr = Operation::Pcr {
+        binding: None,
         template: Source::Input("template".into()),
         forward: Primer::new("Fresh F", "CACCA", "").unwrap(),
         reverse: Primer::new("Fresh R", "CGTCA", "").unwrap(),

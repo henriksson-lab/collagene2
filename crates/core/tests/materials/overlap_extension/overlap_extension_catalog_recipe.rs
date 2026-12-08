@@ -232,6 +232,7 @@ fn exact_saved_origin_precedes_all_seven_preparation_steps_without_retargeting()
         target_revision: target.revision(),
         inputs: vec![input(stock.clone())],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("original".into()),
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),

@@ -5,6 +5,7 @@ const TEMPLATE: &str = "ACGTTGCAAGTCGATCGTACCTGA";
 fn fixture() -> (Candidate, Molecule) {
     let input = Molecule::dna("<script>parent</script>", TEMPLATE, Topology::Linear).unwrap();
     let pcr = |template, annealing: &str, tail: &str| Operation::Pcr {
+        binding: None,
         template,
         forward: Primer::new("forward", annealing, tail).unwrap(),
         reverse: Primer::new("reverse", "TCAGGTACGATC", "").unwrap(),
@@ -108,6 +109,7 @@ fn unavailable_sources_failed_routes_and_literal_equivalence_do_not_invent_contr
     });
     // A deliberately failed later operation leaves the real first PCR product.
     candidate.plan.steps[1] = Operation::Pcr {
+        binding: None,
         template: Source::Step(0),
         forward: Primer::new("missing", "AAAAAAAAAAAA", "").unwrap(),
         reverse: Primer::new("reverse", "TCAGGTACGATC", "").unwrap(),

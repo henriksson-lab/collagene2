@@ -868,18 +868,17 @@ pub fn AssemblyWorkspace(
             apply_attachments=apply_saved_attachments replace_draft=load_saved/>
         <Show when=move||!strategy_chosen.get()>
             <crate::assembly::draft::assembly_strategy_view::AssemblyStrategyPicker group="assembly-strategy" action_label="Start design" initial=draft.with_untracked(|d|d.methods.mode) on_start=Callback::new(move|mode|{
-                draft.edit(|d|{
+                if draft.edit(|d|{
                     d.methods.mode=mode;
                     d.sync_rows();
                     if mode==Mode::Recombination && d.methods.multisite.is_none(){d.methods.multisite=Some(crate::cloning::methods::multisite_form::Form::default());}
-                });
-                strategy_chosen.set(true);
+                }).is_ok() { strategy_chosen.set(true); }
             })/>
         </Show>
         <Show when=move||strategy_chosen.get()>
         <details class="assembly-design-settings"><summary>{move||draft.with(|d|format!("{} · {} · {}",d.name,method_overview(&d.methods),if d.circular{"circular"}else{"linear"}))}</summary>
-        <div class="assembly-draft-settings"><label>"Assembly name"<input maxlength="256" aria-label="Assembly draft name" prop:value=move||draft.with(|d|d.name.clone()) on:input=move|e|draft.edit(|d|d.name=event_target_value(&e))/></label><label class="checkbox-label"><input type="checkbox" aria-label="Intended assembly circular" prop:checked=move||draft.with(|d|d.circular) on:change=move|e|draft.edit(|d|{d.circular=event_target_checked(&e);d.junction_edits.clear();d.sync_rows();})/>"Circular intended construct"</label></div>
-        <label>"Cloning method"<select aria-label="Ordinary assembly cloning method" disabled=move||workspace_busy.get() prop:value=move||draft.with(|d|match d.methods.mode{Mode::Overlap=>"overlap",Mode::Ligation=>"ligation",Mode::GoldenGate=>"golden_gate",Mode::Recombination=>"multisite",Mode::Tailing=>"tailing"}) on:change=move|e|draft.edit(|d|{
+        <div class="assembly-draft-settings"><label>"Assembly name"<input maxlength="256" aria-label="Assembly draft name" prop:value=move||draft.with(|d|d.name.clone()) on:input=move|e|draft.input(&e, leptos::prelude::untrack(|| draft.with(|d|d.name.clone())), |d|d.name=event_target_value(&e))/></label><label class="checkbox-label"><input type="checkbox" aria-label="Intended assembly circular" prop:checked=move||draft.with(|d|d.circular) on:change=move|e|draft.input(&e, leptos::prelude::untrack(|| draft.with(|d|d.circular)), |d|{d.circular=event_target_checked(&e);d.junction_edits.clear();d.sync_rows();})/>"Circular intended construct"</label></div>
+        <label>"Cloning method"<select aria-label="Ordinary assembly cloning method" disabled=move||workspace_busy.get() prop:value=move||draft.with(|d|match d.methods.mode{Mode::Overlap=>"overlap",Mode::Ligation=>"ligation",Mode::GoldenGate=>"golden_gate",Mode::Recombination=>"multisite",Mode::Tailing=>"tailing"}) on:change=move|e|draft.input(&e, leptos::prelude::untrack(|| draft.with(|d|match d.methods.mode{Mode::Overlap=>"overlap",Mode::Ligation=>"ligation",Mode::GoldenGate=>"golden_gate",Mode::Recombination=>"multisite",Mode::Tailing=>"tailing"})), |d|{
             d.methods.mode=match event_target_value(&e).as_str(){"ligation"=>Mode::Ligation,"golden_gate"=>Mode::GoldenGate,"multisite"=>Mode::Recombination,"tailing"=>Mode::Tailing,_=>Mode::Overlap};
             if d.methods.mode==Mode::Recombination && d.methods.multisite.is_none(){d.methods.multisite=Some(crate::cloning::methods::multisite_form::Form::default());}
             d.sync_rows();
@@ -902,14 +901,14 @@ pub fn AssemblyWorkspace(
                         <label>"Slot label"
                             <input maxlength="80" aria-label=format!("Assembly slot {} label",i+1)
                                 prop:value=move || draft.with(|draft|draft.slots.get(i).map(|slot|slot.label.clone()).unwrap_or_default())
-                                on:input=move |event|draft.edit(|draft| {
+                                on:input=move |event|draft.input(&event, leptos::prelude::untrack(|| draft.with(|draft|draft.slots.get(i).map(|slot|slot.label.clone()).unwrap_or_default())), |draft| {
                                     if let Some(slot)=draft.slots.get_mut(i) {slot.label=event_target_value(&event);}
                                 })/>
                         </label>
                         <div class="method-row-actions">
                             <button class="text-tool" disabled=move ||draft.with(|draft|draft.alternatives.is_some()
                                 ||draft.slots.len()<=if draft.methods.mode==Mode::Tailing {2}else {1})
-                                on:click=move |_|draft.edit(|draft| {
+                                on:click=move |_|{ let _ = draft.edit(|draft| {
                                     if draft.alternatives.is_none()&&i<draft.slots.len()
                                         &&draft.slots.len()>if draft.methods.mode==Mode::Tailing {2}else {1} {
                                         if let Err(error)=draft.clear_slot_substitutions(i) {status.set(error);return;}
@@ -919,7 +918,7 @@ pub fn AssemblyWorkspace(
                                         draft.active_slot=draft.active_slot.min(draft.slots.len()-1);
                                         draft.sync_rows();
                                     }
-                                })>"Remove slot"</button>
+                                }); }>"Remove slot"</button>
                         </div>
                     </details>
             <p>{move||draft.with(|d|d.slots.get(i).map(|s|match s.captured.as_deref(){Some(c)=>format!("{} · {}",c.source.name,crate::assembly::draft::model::selector_label(&s.selector)),None=>"No source fragment set".into()}).unwrap_or_default())}</p>
@@ -932,7 +931,7 @@ pub fn AssemblyWorkspace(
                 let next=draft.with_untracked(|d|d.swap_oligo_roles(i));
                 match next.and_then(|next|draft.replace(next)){Ok(())=>{status.set("Oligo roles and chemistry swapped; neighboring junction declarations reset. Review the full new top contribution and reconstruct annealing and ligation again.".into());},Err(error)=>status.set(error)}
             }>"Swap ordered oligo roles"</button></Show>
-            <Show when=move||draft.with(|d|d.slots.get(i).is_some_and(|slot|matches!(&slot.selector,assembly_intent::Selector::MaterialStrandRange{..})))><label class="checkbox-label"><input type="checkbox" aria-label=format!("Reverse prepared fragment {}",i+1) prop:checked=move||draft.with(|d|d.methods.rows.get(i).is_some_and(|row|row.reverse)) on:change=move|event|draft.edit(|d|{if let Some(row)=d.methods.rows.get_mut(i){row.reverse=event_target_checked(&event);}})/>"Reverse prepared fragment"</label><p class="helper">"Preparation orientation is separate from the selected source strand. Primer proposals declare their own source frame."</p></Show>
+            <Show when=move||draft.with(|d|d.slots.get(i).is_some_and(|slot|matches!(&slot.selector,assembly_intent::Selector::MaterialStrandRange{..})))><label class="checkbox-label"><input type="checkbox" aria-label=format!("Reverse prepared fragment {}",i+1) prop:checked=move||draft.with(|d|d.methods.rows.get(i).is_some_and(|row|row.reverse)) on:change=move|event|draft.input(&event, leptos::prelude::untrack(|| draft.with(|d|d.methods.rows.get(i).is_some_and(|row|row.reverse))), |d|{if let Some(row)=d.methods.rows.get_mut(i){row.reverse=event_target_checked(&event);}})/>"Reverse prepared fragment"</label><p class="helper">"Preparation orientation is separate from the selected source strand. Primer proposals declare their own source frame."</p></Show>
             <div class="method-row-actions"><button class="text-tool" on:click=move|_|{let current=draft.get_untracked();let result=(||->Result<_,String>{let slot=current.slots.get(i).ok_or("Choose a source first")?;let capture=slot.captured.as_ref().ok_or("Pin a source first")?;let review=source_review.get_untracked();let length=slot.selector.length().map_err(|e|e.to_string())?;let regions=crate::assembly::edit::assembly_edit_model::top_regions(&current,i,0,length,review.as_deref())?;Ok(SelectionNavigation{source:capture.source.binding.clone(),regions,description:crate::assembly::draft::model::selector_label(&slot.selector)})})();match result{Ok(nav)=>on_navigate.run(nav),Err(error)=>status.set(error)}}>"View source region"</button></div>
         </article></Show>}/></div>
         <details class="assembly-library-options"><summary>"Source alternatives / library"</summary><crate::assembly::draft::assembly_alternatives_view::AssemblyAlternativesView draft epoch/></details>
@@ -1015,7 +1014,7 @@ fn FrozenWorkspace(
     let junction = RwSignal::new(0usize);
     let active_preparation = Memo::new(move |_| draft.with(|d| d.active_slot));
     let edit_preparation = Callback::new(move |row: usize| {
-        draft.edit(|d| {
+        let _ = draft.edit(|d| {
             if row < d.slots.len() {
                 d.active_slot = row;
             }
@@ -1123,8 +1122,9 @@ fn FrozenWorkspace(
                 })
             })
         }) {
-            draft.edit(|d| d.active_slot = i);
-            on_navigate.run(nav);
+            if draft.edit(|d| d.active_slot = i).is_ok() {
+                on_navigate.run(nav);
+            }
         }
     });
     let diagnostic_source = Callback::new(move |(document, row): (usize, usize)| {
@@ -1157,7 +1157,7 @@ fn FrozenWorkspace(
                 description: crate::assembly::draft::model::selector_label(&region.selector),
             })
         })?;
-        draft.edit(|d| d.active_slot = row);
+        draft.edit(|d| d.active_slot = row)?;
         on_navigate.run(nav);
         Ok(())
     });
@@ -1906,11 +1906,11 @@ fn JunctionEditor(
         </Show>
         <Show when=move||draft.with(|d|d.methods.mode==Mode::GoldenGate)>
             <h4>"Golden Gate junction preparation"</h4><p class="helper">"Checked rows receive PCR-added Type IIS sites and the literal junction insert. Internal outgoing fusion bases come from the next adjusted source core; no overlap Tm or homology-length setting is used. Retained rows keep their exact digest/primer/end-treatment choices."</p>
-            <div class="primer-grid"><label>"Type IIS enzyme"<select aria-label="Junction Type IIS enzyme" prop:value=move||format!("{:?}",draft.with(|d|d.methods.golden_gate.enzyme)) on:change=move|e|draft.edit(|d|d.methods.golden_gate.enzyme=match event_target_value(&e).as_str(){"BsmBI"=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::BsmBI,"BbsI"=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::BbsI,"SapI"=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::SapI,_=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::BsaI})><option value="BsaI">"BsaI · 4-base fusion"</option><option value="BsmBI">"BsmBI · 4-base fusion"</option><option value="BbsI">"BbsI · 4-base fusion"</option><option value="SapI">"SapI · 3-base fusion"</option></select></label>
-            <label>"Pre-recognition clamp"<input maxlength="12" aria-label="Junction Golden Gate clamp" prop:value=move||draft.with(|d|d.methods.golden_gate.clamp.clone()) on:input=move|e|draft.edit(|d|d.methods.golden_gate.clamp=event_target_value(&e))/></label><label>"Cleavage spacer"<input maxlength="2" aria-label="Junction Golden Gate spacer" prop:value=move||draft.with(|d|d.methods.golden_gate.spacer.clone()) on:input=move|e|draft.edit(|d|d.methods.golden_gate.spacer=event_target_value(&e))/></label>
-            <label>"Forward annealing length"<input type="number" min="1" max="200" aria-label="Junction Golden Gate forward length" prop:value=move||draft.with(|d|d.methods.golden_gate.forward_length.clone()) on:input=move|e|draft.edit(|d|d.methods.golden_gate.forward_length=event_target_value(&e))/></label><label>"Reverse annealing length"<input type="number" min="1" max="200" aria-label="Junction Golden Gate reverse length" prop:value=move||draft.with(|d|d.methods.golden_gate.reverse_length.clone()) on:input=move|e|draft.edit(|d|d.methods.golden_gate.reverse_length=event_target_value(&e))/></label></div>
-            <Show when=move||draft.with(|d|!d.circular)&&regenerate.with(|selected|selected.last()==Some(&true))><label>"Terminal right fusion (assembly direction, 5′→3′)"<input maxlength="4" aria-label="Junction Golden Gate terminal fusion" prop:value=move||draft.with(|d|d.methods.rows.last().map(|row|row.right_fusion.clone()).unwrap_or_default()) on:input=move|e|draft.edit(|d|if let Some(row)=d.methods.rows.last_mut(){row.right_fusion=event_target_value(&e)})/></label><p class="helper">"A selected terminal linear fragment requires this explicit fusion DNA (3 bases for SapI; 4 for the other listed enzymes). It is not filled from the intended target."</p></Show>
-            <label class="checkbox-label"><input type="checkbox" aria-label="Junction Golden Gate allow retained nicks" prop:checked=move||draft.with(|d|d.methods.allow_nicked) on:change=move|e|draft.edit(|d|d.methods.allow_nicked=event_target_checked(&e))/>"Allow explicitly retained nicks"</label><p class="helper">"Set the clamp, spacer and terminal fusion before previewing."</p>
+            <div class="primer-grid"><label>"Type IIS enzyme"<select aria-label="Junction Type IIS enzyme" prop:value=move||format!("{:?}",draft.with(|d|d.methods.golden_gate.enzyme)) on:change=move|e|draft.input(&e, leptos::prelude::untrack(|| format!("{:?}",draft.with(|d|d.methods.golden_gate.enzyme))), |d|d.methods.golden_gate.enzyme=match event_target_value(&e).as_str(){"BsmBI"=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::BsmBI,"BbsI"=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::BbsI,"SapI"=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::SapI,_=>collagene_core::cloning::golden_gate::GoldenGateEnzyme::BsaI})><option value="BsaI">"BsaI · 4-base fusion"</option><option value="BsmBI">"BsmBI · 4-base fusion"</option><option value="BbsI">"BbsI · 4-base fusion"</option><option value="SapI">"SapI · 3-base fusion"</option></select></label>
+            <label>"Pre-recognition clamp"<input maxlength="12" aria-label="Junction Golden Gate clamp" prop:value=move||draft.with(|d|d.methods.golden_gate.clamp.clone()) on:input=move|e|draft.input(&e, leptos::prelude::untrack(|| draft.with(|d|d.methods.golden_gate.clamp.clone())), |d|d.methods.golden_gate.clamp=event_target_value(&e))/></label><label>"Cleavage spacer"<input maxlength="2" aria-label="Junction Golden Gate spacer" prop:value=move||draft.with(|d|d.methods.golden_gate.spacer.clone()) on:input=move|e|draft.input(&e, leptos::prelude::untrack(|| draft.with(|d|d.methods.golden_gate.spacer.clone())), |d|d.methods.golden_gate.spacer=event_target_value(&e))/></label>
+            <label>"Forward annealing length"<input type="number" min="1" max="200" aria-label="Junction Golden Gate forward length" prop:value=move||draft.with(|d|d.methods.golden_gate.forward_length.clone()) on:input=move|e|draft.input(&e, leptos::prelude::untrack(|| draft.with(|d|d.methods.golden_gate.forward_length.clone())), |d|d.methods.golden_gate.forward_length=event_target_value(&e))/></label><label>"Reverse annealing length"<input type="number" min="1" max="200" aria-label="Junction Golden Gate reverse length" prop:value=move||draft.with(|d|d.methods.golden_gate.reverse_length.clone()) on:input=move|e|draft.input(&e, leptos::prelude::untrack(|| draft.with(|d|d.methods.golden_gate.reverse_length.clone())), |d|d.methods.golden_gate.reverse_length=event_target_value(&e))/></label></div>
+            <Show when=move||draft.with(|d|!d.circular)&&regenerate.with(|selected|selected.last()==Some(&true))><label>"Terminal right fusion (assembly direction, 5′→3′)"<input maxlength="4" aria-label="Junction Golden Gate terminal fusion" prop:value=move||draft.with(|d|d.methods.rows.last().map(|row|row.right_fusion.clone()).unwrap_or_default()) on:input=move|e|draft.input(&e, leptos::prelude::untrack(|| draft.with(|d|d.methods.rows.last().map(|row|row.right_fusion.clone()).unwrap_or_default())), |d|if let Some(row)=d.methods.rows.last_mut(){row.right_fusion=event_target_value(&e)})/></label><p class="helper">"A selected terminal linear fragment requires this explicit fusion DNA (3 bases for SapI; 4 for the other listed enzymes). It is not filled from the intended target."</p></Show>
+            <label class="checkbox-label"><input type="checkbox" aria-label="Junction Golden Gate allow retained nicks" prop:checked=move||draft.with(|d|d.methods.allow_nicked) on:change=move|e|draft.input(&e, leptos::prelude::untrack(|| draft.with(|d|d.methods.allow_nicked)), |d|d.methods.allow_nicked=event_target_checked(&e))/>"Allow explicitly retained nicks"</label><p class="helper">"Set the clamp, spacer and terminal fusion before previewing."</p>
         </Show>
         <Show when=move||unstaged.get()><p class="helper">"Set the proposed junction edit before previewing, so the changed trim and inserted bases are included."</p></Show>
         <button class="button primary" disabled=move||pending.get()||unstaged.get()||draft.with(|d|!matches!(d.methods.mode,Mode::Overlap|Mode::GoldenGate)) on:click=move|_|preview.run(())>"Preview edited construct and PCR primers"</button>

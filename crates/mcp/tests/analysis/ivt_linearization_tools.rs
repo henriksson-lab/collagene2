@@ -350,6 +350,7 @@ async fn linearization_sdk_replays_saved_pcr_and_refuses_original_relabeling_or_
             molecule: original.clone(),
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("original".into()),
             forward: Primer::new("literal first8", "TAATACGA", "").unwrap(),
             reverse: Primer::new("literal reverse last8", "AACCCGGG", "").unwrap(),

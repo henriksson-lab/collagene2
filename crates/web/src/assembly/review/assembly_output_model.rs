@@ -80,6 +80,7 @@ mod tests {
                 molecule: source,
             }],
             steps: vec![Operation::Pcr {
+                binding: None,
                 template_strand: collagene_core::chemistry::Strand::Top,
                 template: Source::Input("original".into()),
                 forward: Primer::new("F", "ACGACCCC", "").unwrap(),
@@ -239,6 +240,7 @@ mod tests {
             unreachable!()
         };
         next.steps.push(Operation::Pcr {
+            binding: None,
             template_strand: collagene_core::chemistry::Strand::Top,
             template: Source::Step(0),
             forward,

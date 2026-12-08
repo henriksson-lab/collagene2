@@ -128,6 +128,7 @@ fn pcr() -> (Molecule, Capsule) {
         )
         .unwrap(),
         vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("input-0".into()),
             forward: Primer::new("F", "AAA", "CCGAATTC").unwrap(),
             reverse: Primer::new("R", "GGG", "GGCTCGAG").unwrap(),
@@ -312,6 +313,7 @@ fn actual_retained_nicks_withhold_products_but_keep_recognition_scan() {
         .unwrap(),
         vec![
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("input-0".into()),
                 forward: Primer::new("LF", "AAA", "").unwrap(),
                 reverse: Primer::new("LR", "GGG", "").unwrap(),
@@ -326,6 +328,7 @@ fn actual_retained_nicks_withhold_products_but_keep_recognition_scan() {
                 treatment: EndTreatment::Phosphorylate,
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("input-1".into()),
                 forward: Primer::new("RF", "GGG", "").unwrap(),
                 reverse: Primer::new("RR", "AAA", "").unwrap(),

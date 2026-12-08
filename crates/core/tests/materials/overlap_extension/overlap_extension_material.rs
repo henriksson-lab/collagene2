@@ -252,6 +252,7 @@ fn saved_run(incomplete: bool) -> (Workspace, EventBinding, MaterialOrigin) {
         p.extension.max_comparisons = 18;
         steps = vec![
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("source".into()),
                 forward: p.left.forward,
                 reverse: p.left.reverse,
@@ -260,6 +261,7 @@ fn saved_run(incomplete: bool) -> (Workspace, EventBinding, MaterialOrigin) {
                 parental_template_treatment: None,
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("source".into()),
                 forward: p.right.forward,
                 reverse: p.right.reverse,
@@ -279,6 +281,7 @@ fn saved_run(incomplete: bool) -> (Workspace, EventBinding, MaterialOrigin) {
                 options: p.extension,
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Step(2),
                 forward: p.outer.forward,
                 reverse: p.outer.reverse,
@@ -290,6 +293,7 @@ fn saved_run(incomplete: bool) -> (Workspace, EventBinding, MaterialOrigin) {
         Molecule::dna("Independent source-run target", EDITED, Topology::Linear).unwrap()
     } else {
         steps.push(Operation::Pcr {
+            binding: None,
             template: Source::Input("source".into()),
             forward: Primer::new("Old F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("Old R", "TGACGATC", "").unwrap(),

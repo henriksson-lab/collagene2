@@ -55,6 +55,7 @@ pub(crate) fn ParentalTemplateControls(
     let condition_draft = Signal::derive(move || draft.get().conditions);
     let change_conditions = Callback::new(move |conditions| {
         draft.update(|draft| draft.conditions = conditions);
+        Ok(())
     });
     view! {
         <details class="assembly-source-details">

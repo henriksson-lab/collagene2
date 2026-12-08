@@ -47,13 +47,26 @@ impl Editor {
             }
         }
     }
-    pub(crate) fn edit(self, change: impl FnOnce(&mut MethodsState)) {
+    pub(crate) fn edit(self, change: impl FnOnce(&mut MethodsState)) -> Result<(), String> {
         match self {
-            Self::Analysis(value) => value.update(change),
+            Self::Analysis(value) => {
+                value.update(change);
+                Ok(())
+            }
             Self::Assembly(draft) => draft.edit(|draft| {
                 change(&mut draft.methods);
                 draft.sync_rows();
             }),
         }
+    }
+    pub(crate) fn input(
+        self,
+        event: &web_sys::Event,
+        accepted: impl ToString,
+        change: impl FnOnce(&mut MethodsState),
+    ) {
+        crate::workspace::form::control_result(self.edit(change), || {
+            crate::workspace::form::restore_control(event, accepted)
+        });
     }
 }

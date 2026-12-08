@@ -42,6 +42,7 @@ fn fixture() -> (Workspace, DesignPlan, Request) {
             molecule: stock,
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("stock".into()),
             forward: Primer::new("F", "AGTCC", "").unwrap(),
             reverse: Primer::new("R", "TACGT", "").unwrap(),

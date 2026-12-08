@@ -80,6 +80,7 @@ fn finalize_original(
 }
 fn pcr_step(template: Source) -> Operation {
     Operation::Pcr {
+        binding: None,
         template,
         forward: Primer::new("Forward", "ACGACCCC", "").unwrap(),
         reverse: Primer::new("Reverse", "GTTACCCC", "").unwrap(),
@@ -136,6 +137,7 @@ fn nicked_circle() -> Commit {
         Molecule::dna("Independent nicked target", NICKED, Topology::Circular).unwrap(),
         vec![
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("src0".into()),
                 forward: Primer::new("Left forward", "TTGCAATC", "").unwrap(),
                 reverse: Primer::new("Left reverse", "GCTAGCAT", "").unwrap(),
@@ -148,6 +150,7 @@ fn nicked_circle() -> Commit {
                 treatment: EndTreatment::Phosphorylate,
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Input("src1".into()),
                 forward: Primer::new("Right forward", "ATCGTCGA", "").unwrap(),
                 reverse: Primer::new("Right reverse", "GTACCGCT", "").unwrap(),
@@ -533,6 +536,7 @@ fn saved_nicked_circle_cannot_become_an_intact_pcr_template_or_lose_nicks() {
             .contains("digest propagation of existing nicks")
     }));
     plan.steps[1] = Operation::Pcr {
+        binding: None,
         template: Source::Step(0),
         forward: Primer::new("Forward", "TTGCAATC", "").unwrap(),
         reverse: Primer::new("Reverse", "GTACCGCT", "").unwrap(),
@@ -951,6 +955,7 @@ fn context_pinned_processed_topo_origin_replays_before_pcr_instead_of_trusting_i
         )
         .unwrap(),
         Operation::Pcr {
+            binding: None,
             template: Source::Step(0),
             forward: Primer::new("TOPO forward", "AGGGGCAT", "").unwrap(),
             reverse: Primer::new("TOPO reverse", "TCATTCGA", "").unwrap(),
@@ -983,6 +988,7 @@ fn context_pinned_processed_topo_origin_replays_before_pcr_instead_of_trusting_i
     // still a restricted projection and cannot silently become a PCR template.
     let mut detached = plan.clone();
     detached.steps = vec![Operation::Pcr {
+        binding: None,
         template: Source::Input("saved".into()),
         forward: Primer::new("TOPO forward", "AGGGGCAT", "").unwrap(),
         reverse: Primer::new("TOPO reverse", "TCATTCGA", "").unwrap(),

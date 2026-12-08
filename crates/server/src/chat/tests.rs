@@ -28,6 +28,64 @@ impl Drop for PrivateRoot {
 }
 
 #[test]
+fn cancelled_configuration_commits_saved_and_live_state_under_owned_admission() {
+    let root = PrivateRoot::new();
+    let store = Arc::new(ConfigStore::open(&root.0).unwrap());
+    let config = Config::default();
+    store.save(&config).unwrap();
+    let mut chat = Chat::disabled();
+    chat.host = Host::new(config).unwrap();
+    chat.store = Some(store.clone());
+    let chat = Arc::new(chat);
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .max_blocking_threads(1)
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        // Keep the actual storage job queued until its HTTP caller is cancelled.
+        let (started, waiting) = tokio::sync::oneshot::channel();
+        let (release, blocked) = std::sync::mpsc::channel();
+        let occupying = tokio::task::spawn_blocking(move || {
+            let _ = started.send(());
+            blocked.recv_timeout(Duration::from_secs(5)).unwrap();
+        });
+        tokio::time::timeout(Duration::from_secs(2), waiting)
+            .await
+            .unwrap()
+            .unwrap();
+        let configuring = chat.clone();
+        let task =
+            tokio::spawn(async move { configuring.configure(vec![], None, false, || true).await });
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while chat.configuration.clone().try_lock_owned().is_ok() {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+        task.abort();
+        assert!(matches!(task.await, Err(error) if error.is_cancelled()));
+        assert!(chat.configuration.clone().try_lock_owned().is_err());
+        release.send(()).unwrap();
+        occupying.await.unwrap();
+        let committed = tokio::time::timeout(
+            Duration::from_secs(2),
+            chat.configuration.clone().lock_owned(),
+        )
+        .await
+        .unwrap();
+        let current = chat.host.configuration();
+        assert!(!current.enabled);
+        assert!(current.connections.is_empty());
+        drop(committed);
+        let saved = store.access(|store| store.load()).await.unwrap().unwrap();
+        assert!(!saved.enabled);
+        assert!(saved.connections.is_empty());
+    });
+}
+
+#[test]
 fn saved_ai_credentials_are_private_and_internal_versions_are_checked() {
     let root = PrivateRoot::new();
     let store = ConfigStore::open(&root.0).unwrap();
@@ -478,6 +536,7 @@ async fn changing_a_connection_never_reuses_another_endpoint_credential() {
             }],
             Some("scilifelab".into()),
             true,
+            || true,
         )
         .await;
     assert!(

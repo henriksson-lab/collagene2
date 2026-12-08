@@ -621,9 +621,10 @@ pub(super) async fn sso_callback(
     let Ok(permit) = state.0.account_permits.clone().try_acquire_owned() else {
         return rejection(StatusCode::SERVICE_UNAVAILABLE);
     };
+    let permit = Arc::new(permit);
     let identity = match provider
         .provider
-        .complete(state_value, proof, &binding)
+        .complete(state_value, proof, &binding, permit.clone())
         .await
     {
         Ok(identity) => identity,

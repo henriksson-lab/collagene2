@@ -276,6 +276,7 @@ fn actual_pcr_literal_additions_and_stored_bottom_axis_leave_cloning_unchanged()
             molecule: source,
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("body".into()),
             forward: Primer::new("Literal AC addition", "GCT", "AC").unwrap(),
             reverse: Primer::new("Reverse binding", "GT", "").unwrap(),

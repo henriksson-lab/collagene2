@@ -27,6 +27,7 @@ fn fixture(options: Options, nicked: bool) -> (DesignPlan, Molecule) {
         molecule: m,
     };
     let pcr = |id: &str, f: &str, r: &str| Operation::Pcr {
+        binding: None,
         template: Source::Input(id.into()),
         forward: Primer::new("F", f, "").unwrap(),
         reverse: Primer::new("R", r, "").unwrap(),

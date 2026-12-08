@@ -195,6 +195,7 @@ fn saved_origin_chain_replays_before_mismatch_digest_and_explicit_repair() {
         inputs: vec![input(original.clone())],
         target_revision: original_target.revision(),
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("source".into()),
             forward: Primer::new("OriginF", "AAA", "").unwrap(),
             reverse: Primer::new("OriginR", "GGG", "").unwrap(),

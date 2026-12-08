@@ -148,6 +148,7 @@ fn saved_pcr_digest() -> Workflow {
             molecule: original.clone(),
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("template".into()),
             forward: Primer::new("F", &original.sequence.as_str()[..20], "").unwrap(),
             reverse: Primer::new(
@@ -857,6 +858,7 @@ fn failed_native_pcr_explains_the_actual_binding_failure() {
         .unwrap();
     workflow.builder = None;
     workflow.plan.steps.push(Operation::Pcr {
+        binding: None,
         template: Source::Input(workflow.components[0].id.clone()),
         forward: crate::sequence::analysis::Primer::new("Forward", &"A".repeat(20), "").unwrap(),
         reverse: crate::sequence::analysis::Primer::new("Reverse", &"T".repeat(20), "").unwrap(),

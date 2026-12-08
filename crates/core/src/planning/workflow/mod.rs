@@ -30,7 +30,7 @@ use serde::{Deserialize, Serialize};
 
 pub const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_BASES: usize = 500_000;
-const MAGIC: &[u8] = b"CG2WORKFLOW\x0d";
+const MAGIC: &[u8] = b"CG2WORKFLOW\x0e";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -701,6 +701,11 @@ impl Workflow {
         }
         let [forward_name, reverse_name] = self.generated_primer_names(id)?;
         Ok(Operation::Pcr {
+            binding: Some(crate::planning::plan::PcrBinding {
+                component: Some(id.into()),
+                start: self.component(id)?.start,
+                end: self.component(id)?.end,
+            }),
             template: Source::Input(id.into()),
             forward: Primer::new(forward_name, &bases[..n], &forward_tail)
                 .map_err(|e| e.to_string())?,
@@ -922,6 +927,10 @@ impl Workflow {
                 op.sources()
                     .iter()
                     .any(|s| matches!(s,Source::Input(input) if input == id))
+                    || op
+                        .pcr_binding()
+                        .and_then(|binding| binding.component.as_deref())
+                        == Some(id)
             })
         {
             return Err(
@@ -1248,6 +1257,20 @@ impl Workflow {
             }
         }
         for operation in &self.plan.steps {
+            // Enabled builders may still contain their previous derivation
+            // while authoring changes are being refreshed. Native validation
+            // compares regenerated operations; a manual workflow has no such
+            // generation phase, so its retained component links must be current.
+            if !self.builder_enabled() {
+                if let Operation::Pcr {
+                    template,
+                    binding: Some(binding),
+                    ..
+                } = operation
+                {
+                    self.validate_pcr_binding(template, binding)?;
+                }
+            }
             operation
                 .validate_backbone()
                 .map_err(|error| error.to_string())?;
@@ -1262,6 +1285,38 @@ impl Workflow {
             &self.plan.steps,
         )
         .map_err(|error| error.to_string())?;
+        Ok(())
+    }
+    /// Bind an explicit PCR occurrence to its immutable captured component.
+    pub(crate) fn validate_pcr_binding(
+        &self,
+        source: &Source,
+        binding: &crate::planning::plan::PcrBinding,
+    ) -> Result<(), String> {
+        binding.validate().map_err(|error| error.to_string())?;
+        if let Source::Input(input) = source {
+            let template = self
+                .plan
+                .inputs
+                .iter()
+                .find(|template| &template.id == input)
+                .ok_or("PCR template is unavailable.")?;
+            binding
+                .validate_source(&template.molecule)
+                .map_err(|error| error.to_string())?;
+        }
+        let Some(component_id) = &binding.component else {
+            return Ok(());
+        };
+        let component = self.component(component_id)?;
+        if (binding.start, binding.end) != (component.start, component.end) {
+            return Err("PCR interval differs from its captured component.".into());
+        }
+        if let Source::Input(input) = source {
+            if self.source_input(input)? != self.source_input(component_id)? {
+                return Err("PCR component names another source template.".into());
+            }
+        }
         Ok(())
     }
     #[cfg(not(target_arch = "wasm32"))]

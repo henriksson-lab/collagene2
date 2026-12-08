@@ -639,6 +639,7 @@ mod tests {
             .inputs
             .iter()
             .map(|input| Operation::Pcr {
+                binding: None,
                 template: Source::Input(input.id.clone()),
                 forward: Primer::new("demo_f", &bases[..20], "").unwrap(),
                 reverse: Primer::new("demo_r", reverse.as_str(), "").unwrap(),

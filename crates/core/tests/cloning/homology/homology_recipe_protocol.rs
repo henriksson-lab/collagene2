@@ -418,6 +418,7 @@ fn saved_homology_replays_actual_material_for_pcr_and_digest_and_retains_histori
     let linear = Molecule::dna("Independent linear PCR", CIRCLE, Topology::Linear).unwrap();
     plan.target_revision = linear.revision();
     plan.steps.push(Operation::Pcr {
+        binding: None,
         template: Source::Step(2),
         forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
         reverse: Primer::new("R", "GAATTCGA", "").unwrap(),

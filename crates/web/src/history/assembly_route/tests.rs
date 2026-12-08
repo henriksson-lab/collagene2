@@ -40,6 +40,7 @@ fn fixture() -> (Workspace, MaterialSelection, EventBinding) {
             molecule: stock,
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("stock".into()),
             template_strand: collagene_core::chemistry::Strand::Top,
             forward: Primer::new("Forward", "ACGACCCC", "").unwrap(),

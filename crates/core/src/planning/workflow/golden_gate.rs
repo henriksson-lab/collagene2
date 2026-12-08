@@ -415,6 +415,11 @@ impl Settings {
                     let template = native_sources.template(&row.input_id, &mut steps)?;
                     let mut source = Source::Step(steps.len());
                     steps.push(Operation::Pcr {
+                        binding: Some(crate::planning::plan::PcrBinding {
+                            component: Some(row.input_id.clone()),
+                            start: workflow.component(&row.input_id)?.start,
+                            end: workflow.component(&row.input_id)?.end,
+                        }),
                         template,
                         forward,
                         reverse,

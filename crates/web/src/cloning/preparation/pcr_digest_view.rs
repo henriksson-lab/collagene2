@@ -99,23 +99,21 @@ pub fn PcrDigestPicker(
         } else if !checked {
             ids.retain(|selected| selected != &id);
         }
-        if ids.is_empty() {
-            config.edit(|c| {
-                if let Some(row) = c.rows.get_mut(index) {
-                    row.catalog_selection = None;
-                }
-            });
-            return;
-        }
-        let selection=catalog.with_value(|catalog|catalog.as_ref().ok_or("The built-in enzyme catalog is unavailable.").and_then(|catalog|catalog_digest::select(catalog,&ids).map_err(|_|"The selected enzyme set exceeds the catalog bounds or contains an unsupported entry.")));
-        match selection {
-            Ok(selection) => config.edit(|c| {
-                if let Some(row) = c.rows.get_mut(index) {
-                    row.catalog_selection = Some(selection);
-                }
-            }),
-            Err(error) => status.set(error.into()),
-        }
+        let selection = if ids.is_empty() {
+            None
+        } else {
+            Some(catalog.with_value(|catalog| {
+                let catalog = catalog
+                    .as_ref()
+                    .map_err(|_| "The built-in enzyme catalog is unavailable.".to_owned())?;
+                catalog_digest::select(catalog, &ids).map_err(|error| error.to_string())
+            })?)
+        };
+        config.edit(|c| {
+            if let Some(row) = c.rows.get_mut(index) {
+                row.catalog_selection = selection;
+            }
+        })
     });
     let compute = Callback::new(move |()| {
         let request = match config
@@ -319,10 +317,10 @@ pub fn PcrDigestPicker(
             catalog.with_value(|catalog|catalog.as_ref().map(|catalog|{
                 let all=catalog.edition().enzymes.iter().filter(|e|needle.is_empty()&&selected.contains(&e.id)||!needle.is_empty()&&e.name.to_ascii_lowercase().contains(&needle)).take(61).collect::<Vec<_>>();
                 let capped=all.len()>60;
-                view!{<div class="pcr-digest-enzyme-choices">{all.into_iter().take(60).map(|entry|{let id=entry.id.clone();let checked=selected.contains(&id);view!{<label class="checkbox-label"><input type="checkbox" prop:checked=checked on:change=move|e|toggle.run((id.clone(),event_target_checked(&e)))/>{entry.name.clone()}</label>}}).collect_view()}<Show when=move||capped><p class="helper">"First60 matching enzymes shown. Refine the name search."</p></Show></div>}
+                view!{<div class="pcr-digest-enzyme-choices">{all.into_iter().take(60).map(|entry|{let id=entry.id.clone();let checked=selected.contains(&id);view!{<label class="checkbox-label"><input type="checkbox" prop:checked=checked on:change=move|e|{if let Err(error)=toggle.run((id.clone(),event_target_checked(&e))){crate::workspace::form::restore_control(&e,checked);status.set(error);}}/>{entry.name.clone()}</label>}}).collect_view()}<Show when=move||capped><p class="helper">"First60 matching enzymes shown. Refine the name search."</p></Show></div>}
             }))
         }}
-        <button class="text-tool" disabled=move||row().catalog_selection.is_none() on:click=move|_|config.edit(|c|if let Some(row)=c.rows.get_mut(index){row.catalog_selection=None;})>"Clear enzyme selection"</button>
+        <button class="text-tool" disabled=move||row().catalog_selection.is_none() on:click=move|_|{let _=config.edit(|c|if let Some(row)=c.rows.get_mut(index){row.catalog_selection=None;});}>"Clear enzyme selection"</button>
         <p class="helper">"Search by name and select each enzyme needed for the digest. The exact catalog identities and cleavage geometries are pinned together."</p></details>
         <p>{move||row().catalog_selection.map(|selection|selection.enzymes.iter().map(|e|e.enzyme.name.clone()).collect::<Vec<_>>().join(" + ")).unwrap_or_else(||"Choose the PCR-product digest enzymes.".into())}</p>
         <button class="button secondary" disabled=move||busy.get() on:click=move|_|compute.run(())>"Inspect PCR digest fragments"</button>
@@ -373,6 +371,6 @@ pub fn PcrDigestPicker(
                 })}
             </section>}
         })}
-        <details><summary>"Advanced declared fragment index"</summary><label>"Fragment number · 1-based"<input type="number" min="1" aria-label=format!("PCR catalog fragment {}",index+1) prop:value=move||row().fragment on:input=move|e|config.edit(|c|if let Some(row)=c.rows.get_mut(index){row.fragment=event_target_value(&e)})/></label><p class="helper">"This is a request for fresh reconstruction, including fragments pinned by applied Type IIS primer proposals."</p></details>
+        <details><summary>"Advanced declared fragment index"</summary><label>"Fragment number · 1-based"<input type="number" min="1" aria-label=format!("PCR catalog fragment {}",index+1) prop:value=move||row().fragment on:input=move|e|config.input(&e, leptos::prelude::untrack(|| row().fragment), |c|if let Some(row)=c.rows.get_mut(index){row.fragment=event_target_value(&e)})/></label><p class="helper">"This is a request for fresh reconstruction, including fragments pinned by applied Type IIS primer proposals."</p></details>
     </section>}.into_any()
 }

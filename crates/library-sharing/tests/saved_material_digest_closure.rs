@@ -55,6 +55,7 @@ fn fixture() -> (Workspace, EventBinding, String, String, String) {
             molecule: stock,
         }],
         steps: vec![Operation::Pcr {
+            binding: None,
             template: Source::Input("stock".into()),
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),
@@ -458,6 +459,7 @@ fn later_pcr_run_closes_nested_saved_digest_recipe_and_replays_after_publication
                 origin,
             },
             Operation::Pcr {
+                binding: None,
                 template: Source::Step(0),
                 forward,
                 reverse,

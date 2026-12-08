@@ -37,6 +37,7 @@ fn fixture(target: &str) -> (Vec<Molecule>, DesignPlan) {
         .collect();
     let steps = vec![
         Operation::Pcr {
+            binding: None,
             template: collagene_core::planning::plan::Source::Input("a".into()),
             forward: Primer::new("Vector F", "AGT", "").unwrap(),
             reverse: Primer::new("Vector R", "CGG", "").unwrap(),
@@ -49,6 +50,7 @@ fn fixture(target: &str) -> (Vec<Molecule>, DesignPlan) {
             treatment: EndTreatment::Phosphorylate,
         },
         Operation::Pcr {
+            binding: None,
             template: collagene_core::planning::plan::Source::Input("b".into()),
             forward: Primer::new("Insert F", "GAC", "").unwrap(),
             reverse: Primer::new("Insert R", "TCA", "").unwrap(),

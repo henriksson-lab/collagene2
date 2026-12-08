@@ -48,21 +48,23 @@ impl ConfigStore {
         )?;
         Ok(file)
     }
-    /// Wait off the async runtime for durable credential rotation/commit ownership.
-    pub(crate) async fn lock_wait(
+    pub(crate) fn wait_lock(&self, name: &str) -> Result<std::fs::File, String> {
+        use fs2::FileExt;
+        let file = self.open_lock(name)?;
+        file.lock_exclusive()
+            .map_err(|_| "Cannot lock personal AI settings.".to_owned())?;
+        Ok(file)
+    }
+    /// Complete an owned storage operation off the async runtime. Capture any
+    /// transaction guards in the action so cancellation cannot unlock its I/O.
+    pub async fn access<T: Send + 'static>(
         self: &std::sync::Arc<Self>,
-        name: String,
-    ) -> Result<std::fs::File, String> {
+        action: impl FnOnce(&Self) -> Result<T, String> + Send + 'static,
+    ) -> Result<T, String> {
         let store = self.clone();
-        tokio::task::spawn_blocking(move || {
-            use fs2::FileExt;
-            let file = store.open_lock(&name)?;
-            file.lock_exclusive()
-                .map_err(|_| "Cannot lock personal AI settings.".to_owned())?;
-            Ok(file)
-        })
-        .await
-        .map_err(|_| "Personal AI settings lock stopped.".to_owned())?
+        tokio::task::spawn_blocking(move || action(&store))
+            .await
+            .map_err(|_| "Private AI settings operation stopped.".to_owned())?
     }
     pub fn open(root: &Path) -> Result<Self, String> {
         let metadata = std::fs::symlink_metadata(root)

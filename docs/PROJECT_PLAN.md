@@ -16,6 +16,43 @@ The foundation comprises shared `collagene-model` document/location types, a nat
 This is the single current implementation plan. Product scope, current work and
 validation evidence are kept separate; dated execution histories are not pending tasks.
 
+## Pending technical-debt work (fifth review, 8 December 2026)
+
+The [fifth parallel review](audits/technical-debt-2026-12-08-fifth-review.md)
+records ten concrete findings against `5b8609f` (runtime `58ea459`). These are the
+current implementation queue; completed batches below remain complete. The
+review traces distinct remaining callers and ownership consequences explicitly.
+
+| Priority | Findings | Work |
+| --- | --- | --- |
+| First, science | H1 | Bind primer analysis and PCR protocol naming to the actual component/PCR occurrence when several contributions share one source vector. |
+| First, forms | H2 | Keep displayed controls and subsequent actions consistent with admitted drafts after rejection; handle incomplete text explicitly. |
+| First, identity | H3 | Retain existing SAML processing admission until native verification actually ends after cancellation. |
+| First, chat | H4 | Keep terminal proposal admission in its backing response bytes and offload large frame encoding. |
+| With H1 | H7 | Share one admitted immutable primer-analysis frame within execution and across native PCR protocol stages; retain external report checks. |
+| With H2 | H6 | Stage actual draft-asset deltas against an admitted immutable workspace footprint instead of reconstructing/revalidating all retained data per keystroke. |
+| Parallel persistence | H5 | Subscribe autosave to authored workflow changes, not transient focus/progress/error signals. |
+| Parallel protocol | H8 | Reuse the exact fresh intended TOPO product; still evaluate distinct alternatives. |
+| Parallel settings | H9 | Offload complete owned private-settings read/edit/commit sections, preserving saved/runtime consistency and locking through cancellation. |
+| Small cleanup | H10 | Remove the identity lineage DTO wrapper and format its source declarations; retain useful macros and existing source-size rules. |
+
+H2 preserves G3's atomic model/asset admission; H6 must preserve its complete
+workspace bound. H5 concerns autosave, separately from G7's removed attachment
+mirror. H8 concerns the selected physical projection, separately from S6's fixed
+prefix replay. H3/H4 restore existing resource ownership; production login rate
+limiting/fairness remains out of scope. Use current owners rather than new generic
+cache/persistence frameworks, and batch edits and verification across callers.
+
+The preceding preview update completed at port 8082 with runtime `58ea459`, chat
+protocol 10, development no-auth and database schema 2 preserved. Ubuntu, Windows
+and web CI passed for that source. An arriving macOS failure exposed a mock-model
+socket that was not explicitly switched to blocking mode. Its test-only fix
+retains existing deadlines/bounds; native harness compilation and both affected
+regressions passed. Platform CI continues in the background. The fifth review
+itself used no builds, browser or application HTTP checks. Layout inventory remains
+2,036 Rust files, 375 directories, zero violations; the existing App warning is
+tracked without inventing an additional file-splitting project.
+
 ## Implemented technical-debt work (fourth review, 8 December 2026)
 
 G1–G7 from the [fourth parallel review](audits/technical-debt-2026-12-08-fourth-review.md)

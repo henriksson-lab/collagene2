@@ -235,9 +235,9 @@ CI follow-up status is recorded in the plan.
 
 ## Implementation batch
 
-All seven findings are implemented together. Native/WASM compilation and
-focused regressions are running against the completed, formatted source batch;
-no individual parallel patch triggered its own build.
+All seven findings are implemented together. Native/WASM compilation and all
+203 focused regression cases passed against the completed, formatted source
+batch; no individual parallel patch triggered its own build.
 
 - **G1:** a typed native-proposal response preserves completed native work when
   the final model summary fails. Provider generation and authorization checks
@@ -260,7 +260,7 @@ no individual parallel patch triggered its own build.
   bands per step and 100,000 per evaluation; these observations are ephemeral,
   not serialized verification authority.
 
-Verification and delivery results will be recorded after the batch is complete.
+Final verification and delivery status are recorded below.
 
 The preceding Windows rerun (job `147056222183`, run `47941588919`) succeeded:
 58 chat-host tests passed, zero failed, in 2.80 seconds. Both shared-provider
@@ -278,3 +278,40 @@ same synchronized draft and explicit checked-digest preparation as production
 callers. Production source binding, resource and methylation guards are unchanged.
 The changed tests are rechecked after the remaining WASM diagnostics are collected;
 unchanged passing cases are retained rather than repeated.
+
+The first WASM pass found two remaining raw/fallible draft callers. They now
+stage the primer or multisite draft and propagate admission errors before
+advancing the action. The correction batch is `58ea459`; it also removes unused
+preparation imports and includes the fixture corrections. The backend runtime
+source is unchanged from the successful `98e0271` build: later changes are confined
+to the WASM frontend and excluded native unit-test fixtures. Its frozen build
+metadata records both identities. No second backend build is required.
+
+The corrected WASM check passed for `58ea459`. The final native harness rebuild
+uses the same package/features/targets as the initial build; its focused rerun is
+limited to the three corrected draft tests and the checked-digest test. Earlier
+passing cases are not rerun without a code change affecting them.
+
+## Final verification
+
+Runtime source: `58ea459`. All **203 unique focused cases** passed. The first
+native/WASM passes collected failures together; the correction batch then passed
+native harness compilation and WASM checking, rerunning only the three affected
+draft cases and one checked-digest case. Unchanged passing cases were retained.
+The focused groups cover AI host/wire, workspace admission, migration disposal,
+workflow capture/reconstruction, gel/protocol output, digest-band bounds, native
+sources, source gateway cancellation/admission, MCP and server chat.
+
+The native backend build passed at `98e0271`. Subsequent changes are WASM-only
+frontend callers and excluded unit-test fixtures; no backend runtime source
+changed. The frozen manifest records that built identity and effective source
+`58ea459`. Layout passes for 2,036 Rust files in 375 directories, zero violations;
+App's existing 4,543-line ownership warning remains tracked. Its edits only update
+owner bindings/callers and remove effects; no new responsibility was added.
+No browser or screenshot checks were run.
+
+Evidence: `/big/temp/collagene2-fourth-fixes-20261208-verification.json`, with the
+initial and correction build/test logs under the same prefix. The full CI matrix
+and guarded matching preview delivery continue in the background. Development
+no-auth and existing databases/configuration are preserved; the previous preview
+remains active until the verified matching bundle is ready.

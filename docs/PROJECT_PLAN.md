@@ -19,10 +19,13 @@ validation evidence are kept separate; dated execution histories are not pending
 ## Implemented technical-debt work (fourth review, 8 December 2026)
 
 G1–G7 from the [fourth parallel review](audits/technical-debt-2026-12-08-fourth-review.md)
-are implemented in one coordinated batch. Focused native verification, the WASM
-check and the backend build are running in the background. Completed batches
-below remain complete; the remaining draft paths identified after F1 are now
-owned explicitly.
+are implemented in one coordinated batch. All **203 unique focused regression
+cases**, native harness compilation, the WASM check and the backend build passed.
+The runtime source is `58ea459`. The verified backend was built at `98e0271`;
+subsequent edits affect only the WASM frontend and excluded unit-test fixtures,
+so its frozen manifest records both identities without rebuilding unchanged
+backend code. Completed batches below remain complete; the remaining draft paths
+identified after F1 are now owned explicitly.
 
 | Workstream | Findings | Implementation |
 | --- | --- | --- |
@@ -36,7 +39,7 @@ owned explicitly.
 Chat messages advance from 9 to 10 for the typed native-only result; unsupported
 version 9 is rejected. Other internal encodings remain unchanged. No database or
 configuration replacement is required. The layout audit passes (2,036 Rust files
-in 375 directories); App's existing 4,541-line ownership warning remains tracked.
+in 375 directories); App's existing 4,543-line ownership warning remains tracked.
 Development no-auth and existing scope exclusions remain unchanged.
 
 Independent preceding CI follow-up corrected a stale pooled-source repository
@@ -44,7 +47,8 @@ fixture; its three affected regressions pass locally. The Windows diagnostic
 rerun passed all 58 chat-host tests and all eight marked provider cases. The
 earlier abort did not reproduce; its cause is unconfirmed. Desktop/web checks
 passed for the preceding source, whose preview remains in service until matching
-new artifacts are ready. CI does not block feature work.
+new artifacts are ready. Matching preview delivery and CI continue in the
+background; CI does not block feature work.
 
 ## Implemented technical-debt work (third review, 7 December 2026)
 

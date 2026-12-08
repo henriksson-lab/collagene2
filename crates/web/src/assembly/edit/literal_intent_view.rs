@@ -33,70 +33,63 @@ pub fn LiteralIntentEditor(draft: crate::workspace::drafts::State<Draft>) -> imp
             })
     };
     let change = Callback::new(move |(field, value): (u8, String)| {
-        let mut next = draft.get_untracked();
-        let i = selected.get_untracked().min(count().saturating_sub(1));
-        if next.slots.is_empty()
-            || i >= count()
-            || (!matches!(next.methods.mode, Mode::Ligation | Mode::Tailing)
-                && next.substitutions.is_empty()
-                && next.edits.is_empty())
-        {
-            status.set("Choose a declared junction in the current construct.".into());
-            return;
-        }
-        let mut edit = next
-            .junction_edits
-            .iter()
-            .find(|e| e.junction == i)
-            .cloned()
-            .unwrap_or(Edit {
-                junction: i,
-                remove_left: 0,
-                remove_right: 0,
-                inserted: String::new(),
-            });
-        if field == 2 {
-            if value.len() > 200 {
-                status.set("Each literal insertion is limited to200 DNA characters.".into());
-                return;
+        let result = (|| -> Result<(), String> {
+            let mut next = draft.get_untracked();
+            let i = selected.get_untracked().min(count().saturating_sub(1));
+            if next.slots.is_empty()
+                || i >= count()
+                || (!matches!(next.methods.mode, Mode::Ligation | Mode::Tailing)
+                    && next.substitutions.is_empty()
+                    && next.edits.is_empty())
+            {
+                return Err("Choose a declared junction in the current construct.".into());
             }
-            edit.inserted = value.to_ascii_uppercase();
-        } else {
-            let amount = if value.trim().is_empty() {
-                0
-            } else {
-                match value.parse::<usize>() {
-                    Ok(n) => n,
-                    Err(_) => {
-                        status.set("Enter a nonnegative whole number of bases.".into());
-                        return;
-                    }
+            let mut edit = next
+                .junction_edits
+                .iter()
+                .find(|edit| edit.junction == i)
+                .cloned()
+                .unwrap_or(Edit {
+                    junction: i,
+                    remove_left: 0,
+                    remove_right: 0,
+                    inserted: String::new(),
+                });
+            if field == 2 {
+                if value.len() > 200 {
+                    return Err("Each literal insertion is limited to200 DNA characters.".into());
                 }
-            };
-            if field == 0 {
-                edit.remove_left = amount;
+                edit.inserted = value.to_ascii_uppercase();
             } else {
-                edit.remove_right = amount;
-            }
-        }
-        if !next.circular && i + 1 == next.slots.len() {
-            edit.remove_right = 0;
-        }
-        next.junction_edits.retain(|e| e.junction != i);
-        if edit.remove_left != 0 || edit.remove_right != 0 || !edit.inserted.is_empty() {
-            next.junction_edits.push(edit);
-            next.junction_edits.sort_by_key(|e| e.junction);
-        }
-        match next.validate() {
-            Ok(()) => {
-                if let Err(error) = draft.replace(next) {
-                    status.set(error);
-                    return;
+                let amount = if value.trim().is_empty() {
+                    0
+                } else {
+                    value
+                        .parse::<usize>()
+                        .map_err(|_| "Enter a nonnegative whole number of bases.".to_owned())?
+                };
+                if field == 0 {
+                    edit.remove_left = amount;
+                } else {
+                    edit.remove_right = amount;
                 }
-                status.set("Intended DNA declaration updated. Review it again, then reconstruct the preparation and verify the physical product.".into());
             }
-            Err(error) => status.set(error),
+            if !next.circular && i + 1 == next.slots.len() {
+                edit.remove_right = 0;
+            }
+            next.junction_edits.retain(|edit| edit.junction != i);
+            if edit.remove_left != 0 || edit.remove_right != 0 || !edit.inserted.is_empty() {
+                next.junction_edits.push(edit);
+                next.junction_edits.sort_by_key(|edit| edit.junction);
+            }
+            next.validate()?;
+            draft.replace(next)
+        })();
+        match &result {
+            Ok(()) => status.set("Intended DNA declaration updated. Review it again, then reconstruct the preparation and verify the physical product.".into()),
+            Err(error) => status.set(error.clone()),
         }
+        result
     });
     view!{<details class="assembly-junction-options"><summary>"Declare intended junction DNA"</summary>
         <p class="helper">"Declare the desired reference DNA, then prepare fragments that produce it. These declarations retain your primers, digest choices, strand chemistry and selected annealing geometry. Verification compares the reconstructed physical product with this independently reviewed reference."</p>
@@ -105,9 +98,9 @@ pub fn LiteralIntentEditor(draft: crate::workspace::drafts::State<Draft>) -> imp
             let label=if !d.circular&&i+1==d.slots.len(){format!("{} · final outer 3′ suffix",slot.label)}else{format!("{} → {}{}",slot.label,d.slots[(i+1)%d.slots.len()].label,if i+1==d.slots.len(){" · circle closure"}else{""})};
             view!{<option value=i.to_string()>{label}</option>}
         }).collect_view())}</select></label>
-        <label>"Trim upstream intended contribution (bases)"<input type="number" min="0" aria-label="Intended upstream trim" prop:value=move||current().remove_left on:input=move|e|change.run((0,event_target_value(&e)))/></label>
-        <Show when=move||!terminal()><label>"Trim downstream intended contribution (bases)"<input type="number" min="0" aria-label="Intended downstream trim" prop:value=move||current().remove_right on:input=move|e|change.run((1,event_target_value(&e)))/></label></Show>
-        <label>{move||if terminal(){"Intended final top-strand suffix 5′→3′"}else{"Intended inserted DNA at this junction 5′→3′"}}<textarea maxlength="200" aria-label="Intended literal junction DNA" prop:value=move||current().inserted on:input=move|e|change.run((2,event_target_value(&e)))></textarea></label>
+        <label>"Trim upstream intended contribution (bases)"<input type="number" min="0" aria-label="Intended upstream trim" prop:value=move||current().remove_left on:input=move|e|crate::workspace::form::change_control(&e, current().remove_left, change.run((0,event_target_value(&e))))/></label>
+        <Show when=move||!terminal()><label>"Trim downstream intended contribution (bases)"<input type="number" min="0" aria-label="Intended downstream trim" prop:value=move||current().remove_right on:input=move|e|crate::workspace::form::change_control(&e, current().remove_right, change.run((1,event_target_value(&e))))/></label></Show>
+        <label>{move||if terminal(){"Intended final top-strand suffix 5′→3′"}else{"Intended inserted DNA at this junction 5′→3′"}}<textarea maxlength="200" aria-label="Intended literal junction DNA" prop:value=move||current().inserted on:input=move|e|crate::workspace::form::change_control(&e, current().inserted, change.run((2,event_target_value(&e))))></textarea></label>
         </Show>
         <p class="helper">"Trims apply to the selected source contributions in construct orientation. Review intended construct checks that each region retains at least one source base. A final linear suffix has no downstream contribution to trim."</p>
         <Show when=move||!draft.with(|d|d.junction_edits.is_empty())><details><summary>"Review all declared edits"</summary>{move||draft.with(|d|d.junction_edits.iter().map(|e|view!{<p>{format!("Boundary {} · trim {} upstream / {} downstream · insert {}",e.junction+1,e.remove_left,e.remove_right,if e.inserted.is_empty(){"(none)"}else{&e.inserted})}</p>}).collect_view())}</details></Show>

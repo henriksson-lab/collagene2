@@ -110,7 +110,7 @@ impl AdmittedFrame {
             return Err("Unsupported editable draft kind.".into());
         }
         let replacement = asset
-            .map(|asset| {
+            .map(|asset| -> Result<_, String> {
                 if asset.kind != kind
                     || asset.name != "Editable draft"
                     || asset.media_type != "application/json"

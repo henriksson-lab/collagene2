@@ -273,3 +273,50 @@ shared-provider regressions passed with the established shared Cargo selection
 (two passed, zero failed). Evidence: `/big/temp/collagene2-fifth-ci-fixture-native.log`
 and `/big/temp/collagene2-fifth-ci-fixture-test.log`. Audit workers ran no builds or
 tests. No preview rebuild is required; platform CI reruns in the background.
+
+## Implementation batch
+
+H1–H10 are implemented in a coordinated batch (`0e1e470` plus the focused
+compiler corrections). Native and WASM verification are in progress. Parallel
+workers did not run independent builds.
+
+- **H1/H7:** explicit current PCR interval/occurrence bindings survive shared
+  input normalization, bottom-strand templates and appended stages. Native product
+  uniqueness and geometry are verified independently. Primer analysis reuses one
+  immutable admitted workflow frame and preserves its complete 16 MiB analysis
+  JSON bound with an exact small-argument delta. External reports still validate
+  independently.
+- **H2/H5/H6:** fallible controls restore actual accepted DOM values after refusal;
+  copy/page/action follow-ups run only after acceptance. Bounded unfinished names
+  remain editable. One existing admission owner retains an immutable validated
+  frame, exact footprint and pinned source checks, invalidated synchronously by
+  relevant persisted changes. Only the changed draft asset is hashed/replaced.
+  Autosave uses equal-valued domain-context/authored projections and immutable
+  workflow record snapshots, so transient changes and excluded draft context do
+  not fingerprint unchanged workflow DNA.
+- **H3/H4:** existing admission leases follow SAML blocking verification and
+  terminal chat encoding through actual completion after cancellation. Chat leases
+  belong to the emitted backing bytes, including clones/slices after body drop;
+  authorization is checked again after encoding.
+- **H8:** the intended TOPO appendix row consumes its exact fresh selected
+  product. Distinct alternatives remain independently calculated.
+- **H9:** private store access runs complete owned operations off async workers.
+  Profile/file guards remain alive through actual reads/commits; files unlock
+  before the in-process edit gate. Shared configuration saves and runtime
+  publication share one native operation, with a current administrator check.
+  Credential rotation remains account-scoped and sign-out owns local commit plus
+  remote revocation across cancellation.
+- **H10:** removed only the identity lineage DTO wrapper and formatted the
+  ordinary declarations. Useful derive/logic macros remain.
+
+Current affected versions are worker 174, candidate 49, workspace plan 47,
+scientific engine `science-57`, workflow 14, workflow session 9 and library-service
+wire 6. Standalone native documents remain 2; file-service context 3, chat wire 10,
+source gateway 4 and publication closure 7 do not change shape. Unsupported old
+internal versions are rejected without decoders, adapters or migrations.
+
+The initial WASM check collected three distinct issues: an Option/Result catalog
+conversion, ambiguous error inference in asset admission, and one remaining
+nested setup callback. Those are corrected as a batch; the native and corrected
+WASM checks continue in the background. No browser/application HTTP checks were
+used for implementation acceptance. Final verification/delivery evidence follows.

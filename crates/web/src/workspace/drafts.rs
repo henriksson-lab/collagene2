@@ -1,4 +1,5 @@
 //! Typed editor drafts publish their state and retained asset as one admitted change.
+#[cfg(test)]
 use super::admission::AdmittedFrame;
 use crate::{
     assembly::draft::model::Draft as AssemblyDraft, primers::primer_pair_model::PairDraft,

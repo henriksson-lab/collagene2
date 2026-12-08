@@ -204,6 +204,7 @@ fn ConditionsFields(
                             let mut next = value.get_untracked();
     next.setup = setup;
     change.run(next);
+    Ok(())
                         })
                         conditions = value selection catalog = catalogue/>
                 </Show>

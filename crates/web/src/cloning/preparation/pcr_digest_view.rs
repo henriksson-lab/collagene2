@@ -105,7 +105,7 @@ pub fn PcrDigestPicker(
             Some(catalog.with_value(|catalog| {
                 let catalog = catalog
                     .as_ref()
-                    .map_err(|_| "The built-in enzyme catalog is unavailable.".to_owned())?;
+                    .ok_or_else(|| "The built-in enzyme catalog is unavailable.".to_owned())?;
                 catalog_digest::select(catalog, &ids).map_err(|error| error.to_string())
             })?)
         };

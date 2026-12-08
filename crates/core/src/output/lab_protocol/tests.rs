@@ -151,20 +151,16 @@ fn pcr_extension_is_length_derived_and_uses_selected_kit() {
         unreachable!()
     };
     let mut settings = LabSettings::default();
-    let q5 = pcr::stage(
-        &plan,
-        &report,
-        0,
-        template,
-        forward,
-        reverse,
-        &workflow(&plan, &settings),
-    )
-    .unwrap();
+    let q5_workflow = workflow(&plan, &settings);
+    let q5_analyses = crate::planning::workflow::primer_analysis::Frame::new(&q5_workflow).unwrap();
+    let q5 = pcr::stage(&plan, &report, 0, template, forward, reverse, &q5_analyses).unwrap();
     assert_eq!(q5.program[1].steps[2].seconds_min, 51);
     assert_eq!(q5.program[1].steps[2].seconds_max, 76);
     assert_eq!(q5.reaction.unwrap().water.available, ul(20).unwrap());
     settings.pcr_polymerase = PcrPolymerase::KapaHiFiHotStartReadyMix;
+    let kapa_workflow = workflow(&plan, &settings);
+    let kapa_analyses =
+        crate::planning::workflow::primer_analysis::Frame::new(&kapa_workflow).unwrap();
     let kapa = pcr::stage(
         &plan,
         &report,
@@ -172,7 +168,7 @@ fn pcr_extension_is_length_derived_and_uses_selected_kit() {
         template,
         forward,
         reverse,
-        &workflow(&plan, &settings),
+        &kapa_analyses,
     )
     .unwrap();
     assert_eq!(kapa.program[1].repeat, 25);
@@ -187,6 +183,9 @@ fn pcr_extension_is_length_derived_and_uses_selected_kit() {
         Rational::new(3, 4).unwrap()
     );
     settings.pcr_polymerase = PcrPolymerase::ThermoPlatinumSuperFiIIMasterMix;
+    let superfi_workflow = workflow(&plan, &settings);
+    let superfi_analyses =
+        crate::planning::workflow::primer_analysis::Frame::new(&superfi_workflow).unwrap();
     let superfi = pcr::stage(
         &plan,
         &report,
@@ -194,7 +193,7 @@ fn pcr_extension_is_length_derived_and_uses_selected_kit() {
         template,
         forward,
         reverse,
-        &workflow(&plan, &settings),
+        &superfi_analyses,
     )
     .unwrap();
     assert_eq!(superfi.program[1].steps[1].temperature, "60 °C");
@@ -638,7 +637,6 @@ fn overlap_backbone_role_survives_fragment_rotation_and_ties_require_choice() {
             reverse: false,
         },
     ];
-    let explicit = workflow(&plan, &LabSettings::default());
     let first = assembly::overlap(&plan, &report, 0, &fragments, OverlapMethod::HiFi, Some(0))
         .unwrap()
         .reaction

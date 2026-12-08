@@ -16,6 +16,29 @@ The foundation comprises shared `collagene-model` document/location types, a nat
 This is the single current implementation plan. Product scope, current work and
 validation evidence are kept separate; dated execution histories are not pending tasks.
 
+## Technical-debt work queued (sixth review, 8 December 2026)
+
+The [sixth parallel review](audits/technical-debt-2026-12-08-sixth-review.md)
+checked version 0.0.6 (`1aa592c`). Three concrete findings remain to implement;
+previous completed batches remain complete. No new scientific defect was
+confirmed in the inspected PCR/TOPO/primer/protocol paths.
+
+| ID | Priority | Work |
+| --- | --- | --- |
+| I1 | P2 | Resolve genuinely rejected autosaves explicitly: preserve the newest capture, offer save-as-copy/discard, retire the exact queue row, and keep the competing head protected. |
+| I2 | P2 | Distinguish private-settings precommit failure from post-rename durability failure; publish/invalidate the committed settings under the existing owner. |
+| I3 | P2 | Retain existing bounded server admission through preference-file transactions, including actual native completion after caller cancellation. |
+
+I1 can proceed in parallel with a shared services/storage owner for I2/I3. Use
+current queue/store owners and one coherent verification batch; preserve atomicity,
+account isolation and current-format validation. No compatibility layers or new
+production login fairness/rate-limiting policy are proposed.
+
+The requested [0.0.6 release](https://github.com/henriksson-lab/collagene2/releases/tag/v0.0.6)
+is published; its required native/web checks and desktop package workflows passed.
+The sixth review was read-only apart from this report/plan; layout inventory has
+zero violations. It performed no compilation, tests or browser acceptance checks.
+
 ## Implemented technical-debt work (fifth review, 8 December 2026)
 
 H1–H10 from the [fifth parallel review](audits/technical-debt-2026-12-08-fifth-review.md)

@@ -16,13 +16,13 @@ The foundation comprises shared `collagene-model` document/location types, a nat
 This is the single current implementation plan. Product scope, current work and
 validation evidence are kept separate; dated execution histories are not pending tasks.
 
-## Technical-debt work in progress (fifth review, 8 December 2026)
+## Implemented technical-debt work (fifth review, 8 December 2026)
 
-The [fifth parallel review](audits/technical-debt-2026-12-08-fifth-review.md)
-records ten concrete findings against `5b8609f` (runtime `58ea459`). These are the
-current implementation batch; all ten are being fixed across scientific,
-frontend and service owners. Completed batches below remain complete. The review
-traces distinct remaining callers and ownership consequences explicitly.
+H1–H10 from the [fifth parallel review](audits/technical-debt-2026-12-08-fifth-review.md)
+are implemented. All **281 focused regression cases**, coordinated native harness
+compilation, the final WASM check and the backend build passed. Runtime source is
+`30a6bc1`; `56583bf` adds only two CI fixture corrections. No finding from this
+review remains queued.
 
 | Priority | Findings | Work |
 | --- | --- | --- |
@@ -37,22 +37,25 @@ traces distinct remaining callers and ownership consequences explicitly.
 | Parallel settings | H9 | Offload complete owned private-settings read/edit/commit sections, preserving saved/runtime consistency and locking through cancellation. |
 | Small cleanup | H10 | Remove the identity lineage DTO wrapper and format its source declarations; retain useful macros and existing source-size rules. |
 
-H2 preserves G3's atomic model/asset admission; H6 must preserve its complete
-workspace bound. H5 concerns autosave, separately from G7's removed attachment
-mirror. H8 concerns the selected physical projection, separately from S6's fixed
-prefix replay. H3/H4 restore existing resource ownership; production login rate
-limiting/fairness remains out of scope. Use current owners rather than new generic
-cache/persistence frameworks, and batch edits and verification across callers.
 
-The preceding preview update completed at port 8082 with runtime `58ea459`, chat
-protocol 10, development no-auth and database schema 2 preserved. Ubuntu, Windows
-and web CI passed for that source. An arriving macOS failure exposed a mock-model
-socket that was not explicitly switched to blocking mode. Its test-only fix
-retains existing deadlines/bounds; native harness compilation and both affected
-regressions passed. Platform CI continues in the background. The fifth review
-itself used no builds, browser or application HTTP checks. Layout inventory remains
-2,036 Rust files, 375 directories, zero violations; the existing App warning is
-tracked without inventing an additional file-splitting project.
+The existing owners retain atomic draft admission, complete workspace bounds,
+independent native PCR verification and separately checked external reports.
+No compatibility layers or generic persistence frameworks were added. Production
+login fairness/rate limiting remains out of scope.
+
+Windows CI found a stale workflow-header assertion and a timestamp-only temporary
+directory collision. Both test fixtures are corrected in `56583bf`; the three
+receipt tests passed locally in parallel. Platform CI continues in the background.
+The verified runtime/artifact identity remains `30a6bc1`; delivery admits only the
+exact reviewed test-only descendant changes, preserving its actual source identity.
+Port 8082 now runs the matching verified `30a6bc1` bundle with development no-auth,
+configuration and the schema-2 database preserved. The review records delivery
+and background CI evidence.
+
+Layout inventory: 2,037 Rust files in 375 directories, zero violations. App's
+existing 4,557-line warning received an ownership review; its small additions
+wire existing owners and do not justify splitting the application solely for size.
+No browser or screenshot acceptance checks were used.
 
 ## Implemented technical-debt work (fourth review, 8 December 2026)
 

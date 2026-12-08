@@ -320,3 +320,53 @@ conversion, ambiguous error inference in asset admission, and one remaining
 nested setup callback. Those are corrected as a batch; the native and corrected
 WASM checks continue in the background. No browser/application HTTP checks were
 used for implementation acceptance. Final verification/delivery evidence follows.
+
+## Final verification
+
+All H1–H10 implementations are complete in runtime `30a6bc1`. Coordinated native
+harness compilation, the final WASM check and the production backend build passed.
+**281 focused cases passed**: 278 scientific/protocol/editor/service regressions
+across 25 harness groups, plus three receipt-boundary tests run in parallel.
+No cases were ignored and no focused group failed. The complete result record is
+`/big/temp/collagene2-fifth-fixes-20261208-verification.json`.
+
+Coverage includes repeated-source PCR interval/Tm/protocol identity, bottom-strand
+coordinates and independently ambiguous native products; complete primer-analysis
+JSON bounds; stale stage/source refusal; selected TOPO projection reuse; exact
+workspace footprint and atomic rejection; unchanged-Memo display restoration;
+SAML and terminal-frame leases through cancellation; and private-profile/shared
+configuration ownership through native I/O completion.
+
+Windows CI exposed two test-only issues outside the selected groups: a workflow
+header assertion still expected 13 instead of current 14, and simultaneous
+receipt fixtures shared PID/timestamp directory names on a coarse clock. Commit
+`56583bf` updates that assertion and adds a process-local atomic directory suffix.
+The three receipt tests passed locally; full platform CI is rerunning in the
+background. This does not change scientific behavior or weaken assertions/bounds.
+The production prefix of the core file is byte-identical; its test suffix permits
+only the exact assertion correction, and the complete receipt fixture is pinned
+by its reviewed Git blob in the guarded delivery. The actual verified runtime,
+backend and frontend artifact remain identified as `30a6bc1`, never relabelled.
+
+Final layout inventory: 2,037 Rust files, 375 directories, zero violations; the
+existing 4,557-line App warning is reviewed as dependency/callback wiring only.
+Formatting targeted changed Rust files. No browser/screenshot acceptance checks
+were performed. Matching preview delivery runs under the existing listener,
+immutable-asset, configuration, schema-2, development no-auth and rollback guards.
+
+### Preview delivery
+
+Guarded delivery completed: port 8082 runs `30a6bc1`, PID 1336062, chat protocol 10,
+worker 174 and `0.0.5/science-57`. All 14 immutable frontend assets (90,319,534
+uncompressed bytes) came from its exact matching CI artifact and passed digest
+and native-payload checks. Backend SHA-256 is
+`2f7ac9a23976b6876bbb8594c44e00deee790381815bc5afc76a17bb50cbeadb`.
+The existing configuration/storage identity, development no-auth and database
+schema 2 were preserved; no database reset or migration occurred. The guarded
+postdeployment settings smoke passed. Receipt:
+`/big/temp/collagene2-chat-preview-delivery.json`.
+
+Fixture-only `56583bf` CI remains in the background:
+[platform checks](https://github.com/henriksson-lab/collagene2/actions/runs/48022346080)
+and [desktop builds](https://github.com/henriksson-lab/collagene2/actions/runs/48022346143).
+No new release/tag was requested for this maintenance batch.

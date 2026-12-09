@@ -1,5 +1,5 @@
 use crate::{TraceEvent, catalog::Catalog, document, provider::Provider, session::Session};
-use collagene_chat_protocol::{Message, Response, Role, Source, ToolCall, ToolStage};
+use collagene_chat_protocol::{Message, Progress, Response, Role, Source, ToolCall, ToolStage};
 use collagene_model::Molecule;
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, future::Future, time::Duration};
@@ -7,7 +7,7 @@ use tokio::time::{Instant, timeout_at};
 
 pub const TOTAL_BUDGET: Duration = Duration::from_secs(240);
 pub const FINALIZATION_BUDGET: Duration = Duration::from_secs(30);
-const MAX_PROVIDER_REQUESTS: usize = 12;
+const MAX_PROVIDER_REQUESTS: usize = collagene_chat_protocol::MAX_MODEL_REQUESTS as usize;
 const MAX_WORKING_REQUESTS: usize = MAX_PROVIDER_REQUESTS - 1;
 const MAX_NATIVE_CALLS: usize = 48;
 const MAX_PARALLEL_CALLS: usize = 8;
@@ -81,6 +81,13 @@ impl Budget {
             None
         }
     }
+    fn start_model_request(&mut self, on_progress: &ProgressSink<'_>) {
+        self.provider_requests += 1;
+        on_progress(Progress::ModelRequestStarted {
+            count: self.provider_requests as u32,
+        });
+    }
+
     fn trace(&self, phase: &str, reason: Option<StopReason>, on_trace: &TraceSink<'_>) {
         on_trace(TraceEvent::new(
             "conversation_budget",
@@ -97,7 +104,7 @@ impl Budget {
 }
 
 type TraceSink<'a> = dyn Fn(TraceEvent) + Send + Sync + 'a;
-type ToolSink<'a> = dyn Fn(ToolCall) + Send + Sync + 'a;
+type ProgressSink<'a> = dyn Fn(Progress) + Send + Sync + 'a;
 
 #[derive(Clone, Copy)]
 enum StopReason {
@@ -113,6 +120,21 @@ enum StopReason {
     ProviderError,
 }
 impl StopReason {
+    fn message(self) -> &'static str {
+        match self {
+            Self::Time => "Analysis reached its time limit.",
+            Self::ProviderRequests
+            | Self::ToolRequests
+            | Self::NativeCalls
+            | Self::ToolBatchLimit => "Analysis reached its request limit.",
+            Self::ContextLimit => "Analysis reached its context limit.",
+            Self::ResponseLimit => "The model reached its response limit.",
+            Self::RepeatedToolFailure => "Analysis stopped after a tool repeatedly failed.",
+            Self::InvalidResponse => "The model returned an invalid response.",
+            Self::ProviderError => "The model request failed before analysis finished.",
+        }
+    }
+
     fn name(self) -> &'static str {
         match self {
             Self::ProviderRequests => "provider_request_budget",
@@ -138,7 +160,7 @@ pub(crate) async fn answer(
     history: Vec<Message>,
     planning_instruction: &str,
     admission: tokio::sync::OwnedSemaphorePermit,
-    on_tool: &ToolSink<'_>,
+    on_progress: &ProgressSink<'_>,
     on_trace: &TraceSink<'_>,
 ) -> Result<Response, String> {
     let budget = Budget::new();
@@ -168,7 +190,7 @@ pub(crate) async fn answer(
         &mut catalog,
         messages,
         budget,
-        on_tool,
+        on_progress,
         on_trace,
     )
     .await
@@ -180,7 +202,7 @@ async fn run(
     catalog: &mut Catalog,
     mut messages: Vec<Value>,
     mut budget: Budget,
-    on_tool: &ToolSink<'_>,
+    on_progress: &ProgressSink<'_>,
     on_trace: &TraceSink<'_>,
 ) -> Result<Response, String> {
     let mut tools_used = BTreeSet::new();
@@ -195,7 +217,7 @@ async fn run(
             .iter()
             .filter_map(|tool| tool["name"].as_str().map(str::to_owned))
             .collect();
-        budget.provider_requests += 1;
+        budget.start_model_request(on_progress);
         let response =
             match timeout_at(budget.working_deadline, provider.chat(&messages, &tools)).await {
                 Ok(Ok(response)) => response,
@@ -225,7 +247,12 @@ async fn run(
             match answer_text(message) {
                 Ok(text) => {
                     budget.trace("complete", None, on_trace);
-                    return Ok(completed(provider, session, text, tools_used));
+                    return Ok(completed(
+                        provider,
+                        text,
+                        tools_used,
+                        session.take_proposal(),
+                    ));
                 }
                 Err(reason) => break reason,
             }
@@ -289,7 +316,7 @@ async fn run(
                     "index":index,"tool_call_id":id,"name":name,"arguments":tool["function"]["arguments"],"parsed_arguments":arguments,
                 }),
             ));
-            on_tool(ToolCall {
+            on_progress(Progress::ToolCall(ToolCall {
                 index,
                 name: name.into(),
                 stage: ToolStage::Started,
@@ -297,7 +324,7 @@ async fn run(
                     .as_ref()
                     .map(crate::activity::details)
                     .unwrap_or_default(),
-            });
+            }));
             let mut executed = false;
             let output = if stopping.is_some() {
                 Err("Not run: analysis has ended for this turn.".into())
@@ -347,7 +374,7 @@ async fn run(
                     }),
                 )),
             }
-            on_tool(ToolCall {
+            on_progress(Progress::ToolCall(ToolCall {
                 index,
                 name: name.into(),
                 stage: if output.is_ok() {
@@ -359,7 +386,7 @@ async fn run(
                     Ok(result) => crate::activity::details(result),
                     Err(error) => crate::activity::details(&json!({"error":error})),
                 },
-            });
+            }));
             let result = match output {
                 Ok(result) => {
                     if executed {
@@ -390,6 +417,7 @@ async fn run(
         tools_used,
         &mut budget,
         reason,
+        on_progress,
         on_trace,
     )
     .await
@@ -427,15 +455,15 @@ fn answer_text(message: &Value) -> Result<String, StopReason> {
 
 fn completed(
     provider: &impl ChatProvider,
-    session: &Session,
     message: String,
     tools_used: BTreeSet<String>,
+    proposal: Option<collagene_chat_protocol::WorkflowProposal>,
 ) -> Response {
     Response::Answer {
         message,
         model: provider.model().to_owned(),
         tools_used: tools_used.into_iter().collect(),
-        proposal: session.take_proposal(),
+        proposal,
     }
 }
 
@@ -446,11 +474,17 @@ async fn finalize(
     tools_used: BTreeSet<String>,
     budget: &mut Budget,
     reason: StopReason,
+    on_progress: &ProgressSink<'_>,
     on_trace: &TraceSink<'_>,
 ) -> Result<Response, String> {
+    provider.current()?;
+    let Some(proposal) = session.take_proposal() else {
+        budget.trace("stopped", Some(reason), on_trace);
+        return Err(reason.message().into());
+    };
     budget.trace("finalization", Some(reason), on_trace);
     messages.push(json!({"role":"user","content":FINALIZE}));
-    budget.provider_requests += 1;
+    budget.start_model_request(on_progress);
     let result = final_answer(provider, messages, budget.deadline).await;
     // Provider retirement and authorization failures revoke the whole turn,
     // including native work. Cancellation drops this future before delivery.
@@ -462,9 +496,6 @@ async fn finalize(
                 "conversation_error",
                 json!({"phase":"finalization","message":message}),
             ));
-            let Some(proposal) = session.take_proposal() else {
-                return Err(message);
-            };
             budget.trace("native_proposal", Some(reason), on_trace);
             return Ok(Response::NativeProposal {
                 proposal,
@@ -474,7 +505,7 @@ async fn finalize(
         }
     };
     budget.trace("complete", Some(reason), on_trace);
-    Ok(completed(provider, session, message, tools_used))
+    Ok(completed(provider, message, tools_used, Some(proposal)))
 }
 // Keep failed model prose separate from the exact native proposal. Neither a
 // timeout nor an invalid wrapper changes the workflow's scientific assessment.

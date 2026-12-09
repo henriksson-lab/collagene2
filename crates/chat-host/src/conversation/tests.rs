@@ -217,9 +217,9 @@ async fn normal_answer_finishes_without_an_extra_provider_request() {
 }
 
 #[tokio::test]
-async fn exhaustion_reserves_the_twelfth_request_for_a_tools_free_summary() {
+async fn exhaustion_reports_started_requests_and_returns_no_partial_answer() {
     let (session, mut catalog, messages) = fixture().await;
-    let mut responses = (0..MAX_WORKING_REQUESTS)
+    let responses = (0..MAX_WORKING_REQUESTS)
         .map(|index| {
             calls(vec![call(
                 &format!("inspect-{index}"),
@@ -227,51 +227,43 @@ async fn exhaustion_reserves_the_twelfth_request_for_a_tools_free_summary() {
                 json!({}),
             )])
         })
-        .collect::<Vec<_>>();
-    responses.push(text(
-        "The source was inspected; an exact cloning design remains unresolved.",
-    ));
+        .collect();
     let provider = ScriptedProvider::new(responses);
     let events = Mutex::new(Vec::new());
-    let response = run(
+    let counts = Mutex::new(Vec::new());
+    let error = run(
         &provider,
         &session,
         &mut catalog,
         messages,
         Budget::new(),
-        &|_| {},
+        &|event| {
+            if let Progress::ModelRequestStarted { count } = event {
+                counts.lock().unwrap().push(count);
+            }
+        },
         &|event| events.lock().unwrap().push(event),
     )
     .await
-    .unwrap();
-    assert!(
-        matches!(response,Response::Answer {tools_used,..} if tools_used==vec!["list_documents"])
-    );
-    let requests = provider.requests();
-    assert_eq!(requests.len(), MAX_PROVIDER_REQUESTS);
-    let final_request = requests.last().unwrap();
-    assert!(final_request.tools.is_empty());
+    .unwrap_err();
+    assert_eq!(error, "Analysis reached its request limit.");
+    assert_eq!(provider.requests().len(), MAX_WORKING_REQUESTS);
     assert_eq!(
-        native_tool_messages(final_request).len(),
-        MAX_WORKING_REQUESTS
+        *counts.lock().unwrap(),
+        (1..=MAX_WORKING_REQUESTS as u32).collect::<Vec<_>>()
     );
-    assert_eq!(final_request.messages.last().unwrap()["content"], FINALIZE);
-    assert_paired_calls(final_request);
     let events = events.lock().unwrap();
-    let final_budget = events
+    let stopped = events
         .iter()
-        .find(|event| event.kind == "conversation_budget" && event.payload["phase"] == "complete")
+        .find(|event| event.kind == "conversation_budget" && event.payload["phase"] == "stopped")
         .unwrap();
-    assert_eq!(final_budget.payload["native_calls"], MAX_WORKING_REQUESTS);
-    assert_eq!(
-        final_budget.payload["provider_requests"],
-        MAX_PROVIDER_REQUESTS
-    );
-    assert_eq!(final_budget.payload["discovery_calls"], 0);
+    assert_eq!(stopped.payload["native_calls"], MAX_WORKING_REQUESTS);
+    assert_eq!(stopped.payload["provider_requests"], MAX_WORKING_REQUESTS);
+    assert_eq!(stopped.payload["discovery_calls"], 0);
 }
 
 #[tokio::test]
-async fn failure_loop_preserves_prior_evidence_and_pairs_unexecuted_batch_calls() {
+async fn repeated_failure_stops_without_an_answer_and_marks_unexecuted_calls() {
     let (session, mut catalog, messages) = fixture().await;
     let provider = ScriptedProvider::new(vec![
         calls(vec![call("confirmed", "list_documents", json!({}))]),
@@ -280,37 +272,32 @@ async fn failure_loop_preserves_prior_evidence_and_pairs_unexecuted_batch_calls(
             call("bad-2", "read_sequence_region", json!({})),
             call("declined", "list_documents", json!({})),
         ]),
-        text(
-            "The source is available, but the requested sequence analysis could not be completed.",
-        ),
     ]);
     let tools = Mutex::new(Vec::new());
-    let response = run(
+    let error = run(
         &provider,
         &session,
         &mut catalog,
         messages,
         Budget::new(),
-        &|tool| tools.lock().unwrap().push(tool),
+        &|event| {
+            if let Progress::ToolCall(tool) = event {
+                tools.lock().unwrap().push(tool);
+            }
+        },
         &|_| {},
     )
     .await
-    .unwrap();
-    assert!(
-        matches!(response,Response::Answer {tools_used,..} if tools_used==vec!["list_documents"])
-    );
+    .unwrap_err();
+    assert_eq!(error, "Analysis stopped after a tool repeatedly failed.");
     let requests = provider.requests();
-    assert_eq!(requests.len(), 4);
-    let final_request = requests.last().unwrap();
-    assert!(final_request.tools.is_empty());
-    assert_paired_calls(final_request);
-    let messages = native_tool_messages(final_request);
-    assert_eq!(messages.len(), 4);
+    assert_eq!(requests.len(), 3);
+    let last = requests.last().unwrap();
+    assert_paired_calls(last);
+    let messages = native_tool_messages(last);
+    assert_eq!(messages.len(), 2);
     let confirmed: Value = serde_json::from_str(messages[0]["content"].as_str().unwrap()).unwrap();
     assert!(confirmed.get("error").is_none());
-    let declined: Value = serde_json::from_str(messages[3]["content"].as_str().unwrap()).unwrap();
-    assert_eq!(declined["native_attempted"], false);
-    assert!(declined["error"].as_str().unwrap().contains("Not run"));
     let tools = tools.lock().unwrap();
     assert_eq!(
         tools
@@ -320,42 +307,7 @@ async fn failure_loop_preserves_prior_evidence_and_pairs_unexecuted_batch_calls(
         1
     );
     assert_eq!(tools.last().unwrap().stage, ToolStage::Failed);
-}
-
-#[tokio::test]
-async fn finalizer_rejects_empty_tool_call_and_truncated_answers_without_fake_results() {
-    let (session, mut catalog, messages) = fixture().await;
-    for invalid in [
-        text(""),
-        calls(vec![call(
-            "invented-final-tool",
-            "list_documents",
-            json!({}),
-        )]),
-        json!({"finish_reason":"length","message":{"content":"Unfinished"}}),
-        json!({}),
-    ] {
-        let provider = ScriptedProvider::new(vec![invalid]);
-        let mut budget = Budget::new();
-        budget.provider_requests = MAX_WORKING_REQUESTS;
-        let tools = Mutex::new(Vec::new());
-        let result = run(
-            &provider,
-            &session,
-            &mut catalog,
-            messages.clone(),
-            budget,
-            &|tool| tools.lock().unwrap().push(tool),
-            &|_| {},
-        )
-        .await;
-        assert!(result.is_err());
-        assert!(tools.lock().unwrap().is_empty());
-        let requests = provider.requests();
-        assert_eq!(requests.len(), 1);
-        assert!(requests[0].tools.is_empty());
-        assert!(native_tool_messages(&requests[0]).is_empty());
-    }
+    assert!(tools.last().unwrap().details.contains("Not run"));
 }
 
 #[tokio::test]
@@ -378,7 +330,11 @@ async fn discovery_and_native_work_are_counted_separately_and_wire_indices_stay_
         &mut catalog,
         messages,
         Budget::new(),
-        &|tool| assert!(tool.index as usize <= collagene_chat_protocol::MAX_TOOL_CALLS),
+        &|event| {
+            if let Progress::ToolCall(tool) = event {
+                assert!(tool.index as usize <= collagene_chat_protocol::MAX_TOOL_CALLS);
+            }
+        },
         &|event| events.lock().unwrap().push(event),
     )
     .await
@@ -394,9 +350,9 @@ async fn discovery_and_native_work_are_counted_separately_and_wire_indices_stay_
 }
 
 #[tokio::test]
-async fn native_and_total_tool_budgets_leave_a_final_request_without_invalid_indices() {
+async fn native_and_total_tool_budgets_stop_without_invalid_indices() {
     let (session, mut catalog, messages) = fixture().await;
-    let mut responses = (0..6)
+    let responses = (0..6)
         .map(|round| {
             calls(
                 (0..8)
@@ -404,23 +360,25 @@ async fn native_and_total_tool_budgets_leave_a_final_request_without_invalid_ind
                     .collect(),
             )
         })
-        .collect::<Vec<_>>();
-    responses.push(text(
-        "The bounded inspections completed; the remaining question is unresolved.",
-    ));
+        .collect();
     let provider = ScriptedProvider::new(responses);
     let tools = Mutex::new(Vec::new());
-    run(
+    let error = run(
         &provider,
         &session,
         &mut catalog,
         messages,
         Budget::new(),
-        &|tool| tools.lock().unwrap().push(tool),
+        &|event| {
+            if let Progress::ToolCall(tool) = event {
+                tools.lock().unwrap().push(tool);
+            }
+        },
         &|_| {},
     )
     .await
-    .unwrap();
+    .unwrap_err();
+    assert_eq!(error, "Analysis reached its request limit.");
     let tools = tools.lock().unwrap();
     assert_eq!(
         tools
@@ -435,35 +393,29 @@ async fn native_and_total_tool_budgets_leave_a_final_request_without_invalid_ind
             .all(|tool| tool.index as usize <= collagene_chat_protocol::MAX_TOOL_CALLS)
     );
     let requests = provider.requests();
-    assert_eq!(requests.len(), 7);
-    assert!(requests.last().unwrap().tools.is_empty());
+    assert_eq!(requests.len(), 6);
     assert_paired_calls(requests.last().unwrap());
 }
 
 #[tokio::test]
-async fn expired_work_budget_still_allows_the_reserved_finalizer() {
+async fn expired_work_budget_stops_before_starting_a_request() {
     let (session, mut catalog, messages) = fixture().await;
-    let provider = ScriptedProvider::new(vec![text(
-        "No analysis was completed, so the sequence question remains unresolved.",
-    )]);
+    let provider = ScriptedProvider::new(vec![]);
     let mut budget = Budget::new();
     budget.working_deadline = Instant::now();
-    let tools = Mutex::new(Vec::new());
-    run(
+    let error = run(
         &provider,
         &session,
         &mut catalog,
         messages,
         budget,
-        &|tool| tools.lock().unwrap().push(tool),
+        &|_| panic!("analysis started after its deadline"),
         &|_| {},
     )
     .await
-    .unwrap();
-    assert!(tools.lock().unwrap().is_empty());
-    let requests = provider.requests();
-    assert_eq!(requests.len(), 1);
-    assert!(requests[0].tools.is_empty());
+    .unwrap_err();
+    assert_eq!(error, "Analysis reached its time limit.");
+    assert!(provider.requests().is_empty());
 }
 
 #[test]
@@ -498,6 +450,45 @@ fn personal_preferences_are_user_context_and_blank_disables_them() {
 }
 
 #[tokio::test]
+async fn completed_native_proposal_uses_one_counted_summary_request() {
+    let (_, _, session, _, mut messages) = gap_fixture().await;
+    session.execute("plan_construct", json!({"name":"Gap deletion","product":{"kind":"edit","backbone":"current","region":{"kind":"between_features","upstream":0,"downstream":1},"insert":[]}})).await.unwrap();
+    let provider = ScriptedProvider::new(vec![text("The native proposal is ready.")]);
+    let progress = Mutex::new(Vec::new());
+    let mut budget = Budget::new();
+    budget.provider_requests = MAX_WORKING_REQUESTS;
+    let response = finalize(
+        &provider,
+        &session,
+        &mut messages,
+        BTreeSet::from(["plan_construct".into()]),
+        &mut budget,
+        StopReason::ProviderRequests,
+        &|event| progress.lock().unwrap().push(event),
+        &|_| {},
+    )
+    .await
+    .unwrap();
+    assert!(matches!(
+        response,
+        Response::Answer {
+            proposal: Some(_),
+            ..
+        }
+    ));
+    let requests = provider.requests();
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].tools.is_empty());
+    assert_eq!(requests[0].messages.last().unwrap()["content"], FINALIZE);
+    assert_eq!(
+        *progress.lock().unwrap(),
+        vec![Progress::ModelRequestStarted {
+            count: MAX_PROVIDER_REQUESTS as u32,
+        }]
+    );
+}
+
+#[tokio::test]
 async fn native_proposal_survives_failed_final_summary_without_new_assessment() {
     // These are failures of the final model wrapper, after the native design
     // has already completed. Empty scripts simulate a transport failure.
@@ -519,6 +510,7 @@ async fn native_proposal_survives_failed_final_summary_without_new_assessment() 
             BTreeSet::from(["plan_construct".into()]),
             &mut Budget::new(),
             StopReason::ProviderRequests,
+            &|_| {},
             &|_| {},
         )
         .await
@@ -556,7 +548,8 @@ async fn retired_provider_does_not_deliver_a_completed_native_proposal() {
             BTreeSet::new(),
             &mut Budget::new(),
             StopReason::ProviderRequests,
-            &|_| {}
+            &|_| panic!("retired provider started a request"),
+            &|_| {},
         )
         .await
         .is_err()
@@ -593,6 +586,7 @@ async fn expired_final_summary_preserves_native_workflow() {
         BTreeSet::new(),
         &mut budget,
         StopReason::Time,
+        &|_| {},
         &|_| {},
     )
     .await

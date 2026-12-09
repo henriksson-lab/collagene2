@@ -5,7 +5,7 @@ use tokio::sync::mpsc;
 type Answer = Pin<Box<dyn Future<Output = chat::Response> + Send>>;
 struct Conversation {
     answer: Option<Answer>,
-    events: mpsc::UnboundedReceiver<chat::ToolCall>,
+    events: mpsc::UnboundedReceiver<chat::Progress>,
     terminal: Option<chat::Response>,
     finished: bool,
     authorized: Box<dyn Fn() -> bool + Send>,
@@ -24,8 +24,8 @@ impl Conversation {
                     message: "Reconnect to the lab to use AI chat.".into(),
                 };
             }
-            if let Ok(call) = self.events.try_recv() {
-                break chat::Response::ToolCall(call);
+            if let Ok(event) = self.events.try_recv() {
+                break chat::Response::Progress(event);
             }
             if let Some(terminal) = self.terminal.take() {
                 self.finished = true;
@@ -34,7 +34,7 @@ impl Conversation {
             let answer = self.answer.as_mut()?;
             tokio::select! {
                 biased;
-                Some(call)=self.events.recv()=>break chat::Response::ToolCall(call),
+                Some(event)=self.events.recv()=>break chat::Response::Progress(event),
                 terminal=answer=>{self.answer=None;self.terminal=Some(terminal);}
             }
         };
@@ -117,7 +117,7 @@ pub(super) fn response(
 ) -> Response {
     let (sender, events) = mpsc::unbounded_channel();
     let answer = Box::pin(async move {
-        let observer: collagene_chat_host::ToolObserver = Arc::new(move |event| {
+        let observer: collagene_chat_host::ProgressObserver = Arc::new(move |event| {
             let _ = sender.send(event);
         });
         let trace_state = state.clone();
@@ -220,12 +220,7 @@ mod tests {
             let _probe = probe;
             let _release = release;
             sender
-                .send(chat::ToolCall {
-                    index: 1,
-                    name: "translate_cds".into(),
-                    stage: chat::ToolStage::Started,
-                    details: "Feature: 1".into(),
-                })
+                .send(chat::Progress::ModelRequestStarted { count: 1 })
                 .unwrap();
             std::future::pending::<chat::Response>().await
         });
@@ -245,7 +240,9 @@ mod tests {
         let mut decoder = chat::StreamDecoder::default();
         assert!(matches!(
             decoder.push(&frame.unwrap()).unwrap().as_slice(),
-            [chat::Response::ToolCall(_)]
+            [chat::Response::Progress(
+                chat::Progress::ModelRequestStarted { count: 1 }
+            )]
         ));
         drop(conversation);
         assert!(dropped.load(Ordering::SeqCst));

@@ -16,7 +16,7 @@ pub(super) fn new_conversation_id() -> Result<String, String> {
 pub(super) async fn ask(
     request: wire::Request,
     controller: &web_sys::AbortController,
-    progress: Option<leptos::prelude::Callback<wire::ToolCall>>,
+    progress: Option<leptos::prelude::Callback<wire::Progress>>,
 ) -> Result<wire::Response, String> {
     if crate::platform::desktop_rpc::is_desktop() {
         return super::desktop_client::ask(request, controller, progress).await;
@@ -124,7 +124,7 @@ pub(super) async fn ask(
 
 async fn read_conversation(
     response: &web_sys::Response,
-    progress: Option<leptos::prelude::Callback<wire::ToolCall>>,
+    progress: Option<leptos::prelude::Callback<wire::Progress>>,
     connection: (u64, bool),
 ) -> Result<wire::Response, String> {
     use leptos::prelude::*;
@@ -162,9 +162,9 @@ async fn read_conversation(
                 .map_err(|error| error.to_string())?
             {
                 match event {
-                    wire::Response::ToolCall(call) => {
+                    wire::Response::Progress(event) => {
                         if let Some(progress) = progress {
-                            progress.run(call);
+                            progress.run(event);
                         }
                     }
                     wire::Response::Failed { message } => return Err(message),

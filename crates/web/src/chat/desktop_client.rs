@@ -34,7 +34,7 @@ fn method(object: &JsValue, name: &str) -> Result<js_sys::Function, String> {
 pub(super) async fn ask(
     request: wire::Request,
     controller: &web_sys::AbortController,
-    progress: Option<Callback<wire::ToolCall>>,
+    progress: Option<Callback<wire::Progress>>,
 ) -> Result<wire::Response, String> {
     if controller.signal().aborted() {
         return Err("AI request cancelled.".into());
@@ -98,9 +98,9 @@ pub(super) async fn ask(
                 .map_err(|error| error.to_string())?
             {
                 match event {
-                    wire::Response::ToolCall(call) => {
+                    wire::Response::Progress(event) => {
                         if let Some(progress) = progress {
-                            progress.run(call);
+                            progress.run(event);
                         }
                     }
                     response => return Ok(Some(response)),

@@ -33,6 +33,8 @@ pub(crate) fn ChatPanel(
     let conversation_id = RwSignal::new(None::<String>);
     let draft = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
+    let model_requests = RwSignal::new(0u32);
+    let analysis_cancelled = RwSignal::new(false);
     let error = RwSignal::new(String::new());
     let pending_proposal = RwSignal::new(None::<Arc<wire::WorkflowProposal>>);
     let saved_proposal = RwSignal::new(None::<(String, u64)>);
@@ -151,6 +153,8 @@ pub(crate) fn ChatPanel(
         pending_proposal.set(None);
         saved_proposal.set(None);
         tools.set(Vec::new());
+        model_requests.set(0);
+        analysis_cancelled.set(false);
         draft.set(String::new());
         error.set(String::new());
         reset_conversation.run(());
@@ -397,6 +401,8 @@ pub(crate) fn ChatPanel(
             selection_model,
         };
         tools.set(Vec::new());
+        model_requests.set(0);
+        analysis_cancelled.set(false);
         messages.set(history);
         draft.set(String::new());
         busy.set(true);
@@ -404,7 +410,7 @@ pub(crate) fn ChatPanel(
         request.set_value(Some(controller.clone()));
         let expected_source = source.clone();
         let expected_roster = roster.clone();
-        let progress = Callback::new(move |call: wire::ToolCall| {
+        let progress = Callback::new(move |event: wire::Progress| {
             if !alive.try_with_value(|value| value.get()).unwrap_or(false)
                 || generation.try_with_value(|value| value.get()) != Some(current)
                 || identity.try_get_untracked().as_ref() != Some(&expected_source)
@@ -414,7 +420,12 @@ pub(crate) fn ChatPanel(
             {
                 return;
             }
-            tools.update(|tools| ToolTrace::record(tools, call));
+            match event {
+                wire::Progress::ModelRequestStarted { count } => model_requests.set(count),
+                wire::Progress::ToolCall(call) => {
+                    tools.update(|tools| ToolTrace::record(tools, call))
+                }
+            }
         });
         let alive = alive.get_value();
         let generation = generation.get_value();
@@ -429,6 +440,7 @@ pub(crate) fn ChatPanel(
             {
                 return;
             }
+            request.set_value(None);
             busy.set(false);
             match result {
                 Ok(wire::Response::Answer {
@@ -479,6 +491,8 @@ pub(crate) fn ChatPanel(
         pending_proposal.set(None);
         saved_proposal.set(None);
         tools.set(Vec::new());
+        model_requests.set(0);
+        analysis_cancelled.set(false);
         draft.set(String::new());
         error.set(String::new());
         reset_conversation.run(());
@@ -644,9 +658,19 @@ pub(crate) fn ChatPanel(
                         .collect_view()
                 }}
                 <ToolActivity tools display=tool_display counter=show_counter />
-                <Show when=move || busy.get()>
+                <Show when=move || { busy.get() || analysis_cancelled.get() || model_requests.get() > 0 }>
                     <p class="ai-chat-progress" role="status">
-                        "Analyzing…"
+                        {move || {
+                            let count = model_requests.get();
+                            let requests = if count == 1 { "1 model request".to_owned() } else { format!("{count} model requests") };
+                            if analysis_cancelled.get() {
+                                format!("Analysis canceled · {requests}")
+                            } else if busy.get() {
+                                format!("Analyzing… · {requests}")
+                            } else {
+                                requests
+                            }
+                        }}
                     </p>
                 </Show>
             </div>
@@ -776,22 +800,23 @@ pub(crate) fn ChatPanel(
                             class="button secondary"
                             type="button"
                             on:click=move |_| {
-                                cancel.run(());
-                                tools.update(|tools| ToolTrace::stop(tools, "Stopped."));
-                                messages
-                                    .update(|messages| {
-                                        if messages
-                                            .last()
-                                            .is_some_and(|message| message.role == wire::Role::User)
-                                        {
+                                if busy.get_untracked() {
+                                    cancel.run(());
+                                    tools.set(Vec::new());
+                                    analysis_cancelled.set(true);
+                                    messages.update(|messages| {
+                                        if messages.last().is_some_and(|message| message.role == wire::Role::User) {
                                             if let Some(message) = messages.pop() {
-                                                draft.set(message.content);
+                                                if draft.get_untracked().is_empty() {
+                                                    draft.set(message.content);
+                                                }
                                             }
                                         }
                                     });
+                                }
                             }
                         >
-                            "Stop"
+                            "Cancel analysis"
                         </button>
                     </Show>
                 </div>

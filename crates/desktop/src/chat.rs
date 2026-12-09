@@ -71,7 +71,7 @@ impl ChatState {
     async fn dispatch(
         &self,
         request: wire::Request,
-        observer: collagene_chat_host::ToolObserver,
+        observer: collagene_chat_host::ProgressObserver,
         lease: Arc<tokio::sync::OwnedSemaphorePermit>,
     ) -> wire::Response {
         if let Some(result) = self.personal.request(&request, "desktop", true).await {
@@ -241,8 +241,6 @@ pub async fn collagene_chat(
     if bytes.len() > wire::MAX_REQUEST_BYTES {
         return Err("AI request exceeds its size limit.".into());
     }
-    let decoded = wire::decode_request(bytes).map_err(|error| error.to_string())?;
-    let streaming = matches!(decoded, wire::Request::Chat { .. });
     let id = request
         .headers()
         .get("x-collagene-chat-request")
@@ -285,15 +283,18 @@ pub async fn collagene_chat(
         active: state.active.clone(),
         id,
     };
+    let decoded = wire::decode_request(bytes).map_err(|error| error.to_string())?;
+    let streaming = matches!(decoded, wire::Request::Chat { .. });
     let progress = channel.clone();
     let observer = Arc::new(move |call| {
-        if let Ok(frame) = wire::encode_stream_frame(&wire::Response::ToolCall(call)) {
+        if let Ok(frame) = wire::encode_stream_frame(&wire::Response::Progress(call)) {
             let _ = progress.send(tauri::ipc::Response::new(frame));
         }
     });
     let answer = tokio::select! {
-        result = tokio::time::timeout(collagene_chat_host::CHAT_BUDGET + std::time::Duration::from_secs(15), state.dispatch(decoded, observer, permit.clone())) => result.unwrap_or_else(|_| wire::Response::Failed { message: "The AI request timed out.".into() }),
+        biased;
         _ = cancelled => wire::Response::Failed { message: "AI request cancelled.".into() },
+        result = tokio::time::timeout(collagene_chat_host::CHAT_BUDGET + std::time::Duration::from_secs(15), state.dispatch(decoded, observer, permit.clone())) => result.unwrap_or_else(|_| wire::Response::Failed { message: "The AI request timed out.".into() }),
     };
     let bytes = if streaming {
         wire::encode_stream_frame(&answer)

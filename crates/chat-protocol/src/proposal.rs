@@ -67,12 +67,12 @@ mod tests {
         let mut expected = Vec::new();
         for index in 1..=crate::MAX_TOOL_CALLS as u32 {
             for stage in [crate::ToolStage::Started, crate::ToolStage::Completed] {
-                let event = Response::ToolCall(crate::ToolCall {
+                let event = Response::Progress(crate::Progress::ToolCall(crate::ToolCall {
                     index,
                     name: "t".repeat(128),
                     stage,
                     details: "d".repeat(crate::MAX_TOOL_DETAIL_BYTES),
-                });
+                }));
                 frame.extend(encode_stream_frame(&event).unwrap());
                 expected.push(event);
             }
@@ -143,7 +143,7 @@ mod tests {
     fn previous_wire_version_rejected_and_debug_omits_dna() {
         let answer = answer(b"PRIVATE_SEQUENCE".to_vec());
         let mut encoded = encode_response(&answer).unwrap();
-        encoded[crate::RESPONSE_MAGIC.len() - 1] = 9;
+        encoded[crate::RESPONSE_MAGIC.len() - 1] = 10;
         assert!(matches!(
             decode_response(&encoded),
             Err(crate::Error::Version)

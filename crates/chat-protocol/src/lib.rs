@@ -17,6 +17,7 @@ pub const MEDIA_TYPE: &str = "application/vnd.collagene.chat";
 pub const MAX_REQUEST_BYTES: usize = 16 << 20;
 pub const MAX_RESPONSE_BYTES: usize = MAX_WORKFLOW_BYTES + (128 << 10);
 pub const STREAM_MEDIA_TYPE: &str = "application/vnd.collagene.chat-stream";
+pub const MAX_MODEL_REQUESTS: u32 = 12;
 pub const MAX_TOOL_CALLS: usize = 48;
 pub const MAX_TOOL_DETAIL_BYTES: usize = 4096;
 pub const MAX_STREAM_BYTES: usize = MAX_RESPONSE_BYTES + (1 << 20);
@@ -42,7 +43,7 @@ fn planning_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Er
     bounded_text::<D, MAX_PLANNING_INSTRUCTION_BYTES>(d)
 }
 const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x0a";
-const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x0a";
+const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x0b";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -155,6 +156,12 @@ fn detail_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Erro
     bounded_text::<D, MAX_TOOL_DETAIL_BYTES>(d)
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Progress {
+    ModelRequestStarted { count: u32 },
+    ToolCall(ToolCall),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Response {
     PersonalSettings(PersonalSettings),
     ChatGptSignIn {
@@ -162,7 +169,7 @@ pub enum Response {
         url: String,
     },
     ChatGptPending,
-    ToolCall(ToolCall),
+    Progress(Progress),
     Settings(Settings),
     UserPreferences {
         #[serde(deserialize_with = "planning_text")]
@@ -316,7 +323,12 @@ impl Response {
                 }
             }
             Self::ChatGptPending => {}
-            Self::ToolCall(call) => {
+            Self::Progress(Progress::ModelRequestStarted { count }) => {
+                if !(1..=MAX_MODEL_REQUESTS).contains(count) {
+                    return Err(Error::Invalid);
+                }
+            }
+            Self::Progress(Progress::ToolCall(call)) => {
                 if call.index == 0
                     || call.index as usize > MAX_TOOL_CALLS
                     || call.name.is_empty()
@@ -407,6 +419,7 @@ pub struct StreamDecoder {
     total: usize,
     terminal: bool,
     calls: Vec<(String, bool)>,
+    model_requests: u32,
 }
 impl StreamDecoder {
     pub fn push(&mut self, bytes: &[u8]) -> Result<Vec<Response>, Error> {
@@ -434,7 +447,13 @@ impl StreamDecoder {
             }
             let response = decode_response(&self.pending[offset + 4..offset + 4 + length])?;
             match &response {
-                Response::ToolCall(call) => match call.stage {
+                Response::Progress(Progress::ModelRequestStarted { count }) => {
+                    if *count != self.model_requests + 1 {
+                        return Err(Error::Invalid);
+                    }
+                    self.model_requests = *count;
+                }
+                Response::Progress(Progress::ToolCall(call)) => match call.stage {
                     ToolStage::Started => {
                         if call.index as usize != self.calls.len() + 1 {
                             return Err(Error::Invalid);
@@ -648,7 +667,7 @@ mod tests {
         wrong[REQUEST_MAGIC.len() - 1] = 9;
         assert!(matches!(decode_request(&wrong), Err(Error::Version)));
         let mut old_response = encode_response(&Response::Models(ModelCatalog::default())).unwrap();
-        old_response[RESPONSE_MAGIC.len() - 1] = 9;
+        old_response[RESPONSE_MAGIC.len() - 1] = 10;
         assert!(matches!(
             decode_response(&old_response),
             Err(Error::Version)
@@ -773,20 +792,35 @@ mod tests {
         assert!(encode_response(&response).is_err());
     }
     #[test]
+    fn stream_rejects_skipped_repeated_and_out_of_range_model_request_counts() {
+        let request = |count| Response::Progress(Progress::ModelRequestStarted { count });
+        assert!(encode_stream_frame(&request(0)).is_err());
+        assert!(encode_stream_frame(&request(MAX_MODEL_REQUESTS + 1)).is_err());
+        let first = encode_stream_frame(&request(1)).unwrap();
+        let second = encode_stream_frame(&request(2)).unwrap();
+        let mut decoder = StreamDecoder::default();
+        assert!(decoder.push(&second).is_err());
+        let mut decoder = StreamDecoder::default();
+        assert_eq!(decoder.push(&first).unwrap(), vec![request(1)]);
+        assert_eq!(decoder.push(&second).unwrap(), vec![request(2)]);
+        assert!(decoder.push(&second).is_err());
+    }
+
+    #[test]
     fn stream_handles_split_frames_and_rejects_missing_or_repeated_completion() {
         let events = vec![
-            Response::ToolCall(ToolCall {
+            Response::Progress(Progress::ToolCall(ToolCall {
                 index: 1,
                 name: "translate_cds".into(),
                 stage: ToolStage::Started,
                 details: "Feature: 1".into(),
-            }),
-            Response::ToolCall(ToolCall {
+            })),
+            Response::Progress(Progress::ToolCall(ToolCall {
                 index: 1,
                 name: "translate_cds".into(),
                 stage: ToolStage::Completed,
                 details: "Protein length: 10".into(),
-            }),
+            })),
             Response::Answer {
                 message: "Done".into(),
                 model: "model".into(),

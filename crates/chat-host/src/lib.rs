@@ -30,7 +30,7 @@ use std::{
 pub use store::ConfigStore;
 use tokio::sync::{Mutex, Semaphore};
 pub use trace::{TraceEvent, TraceObserver};
-pub type ToolObserver = Arc<dyn Fn(collagene_chat_protocol::ToolCall) + Send + Sync>;
+pub type ProgressObserver = Arc<dyn Fn(collagene_chat_protocol::Progress) + Send + Sync>;
 
 struct Configuration {
     config: Config,
@@ -304,7 +304,7 @@ impl Host {
         messages: Vec<Message>,
         selection_model: ModelChoice,
         planning_instruction: String,
-        on_tool: ToolObserver,
+        on_progress: ProgressObserver,
         on_trace: TraceObserver,
     ) -> Response {
         let result = self
@@ -316,7 +316,7 @@ impl Host {
                 messages,
                 selection_model,
                 planning_instruction,
-                on_tool,
+                on_progress,
                 on_trace.clone(),
             )
             .await;
@@ -375,7 +375,7 @@ impl Host {
         messages: Vec<Message>,
         selection_model: ModelChoice,
         planning_instruction: String,
-        on_tool: ToolObserver,
+        on_progress: ProgressObserver,
         on_trace: TraceObserver,
     ) -> Result<Response, String> {
         collagene_chat_protocol::validate_chat(
@@ -413,7 +413,7 @@ impl Host {
             messages,
             &planning_instruction,
             permit,
-            &*on_tool,
+            &*on_progress,
             &*on_trace,
         )
         .await

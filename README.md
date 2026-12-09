@@ -2,7 +2,13 @@
 
 # Collagene 2
 
-A molecular cloning workspace in Rust, WebAssembly and Leptos, with WebGL2 maps and deterministic design verification. [MIT licensed](LICENSE). Version **0.0.4**, in active development.
+This software aims to be a complete package for all purposes of cloning. It can run both on your own computer, and via browser on shared server (lab-wide and university-wide)
+
+A key aim of this rewrite is to integrate agentic AI to plan your clonings (MCP and WebMCP), enabling user to focus on the big picture. And of course, by all means, you can just
+fork the repository and have AI add the features you always wanted (LIMS integration or whatever you need). This software is in early days and feedback is incredibly welcome (email or
+create an issue on GitHub).
+
+Collagene 2 replaces [the previous version that was written with Java+Qt](https://github.com/mahogny/collagene).
 
 ![Gibson workflow with backbone, promoter and gene](docs/images/collagene-assembly.png)
 
@@ -109,3 +115,7 @@ imports and analyses run on the server; Tauri uses its local engine offline.
 [Desktop installation/build](docs/TAURI_DESKTOP.md) · [Lab server setup](docs/LAB_SERVER_SETUP.md)
 
 [Implementation status](docs/IMPLEMENTATION_STATUS.md) · [Product plan](docs/PROJECT_PLAN.md)
+
+## License
+
+[MIT licensed](LICENSE)
